@@ -149,7 +149,17 @@ export async function POST(request: Request) {
 
     case "fulfil": {
       if (role === "desk") {
-        const order = await findOpenOrder(body.eventId, body.code);
+        // The desk screen sends the order code (O-0012): one small lookup for its station, instead
+        // of loading the whole order with its runners. A pigeonhole label falls back to the full lookup.
+        const term = body.code.trim().toUpperCase();
+        const { data: row } = await supabase
+          .from("kit_orders")
+          .select("code, station")
+          .eq("event_id", body.eventId)
+          .eq("code", term)
+          .in("status", ["picking", "ready"])
+          .maybeSingle();
+        const order = row ?? (await findOpenOrder(body.eventId, body.code));
         const refused = order ? otherDesk(order) : myDesk ? null : NO_DESK;
         if (refused) return NextResponse.json({ ok: false, message: refused });
       }

@@ -182,12 +182,28 @@ export default function DeskStation({
   }
 
   async function handOver(order: DeskOrder) {
-    setBusy(true);
-    const res = await postExpo({ action: "fulfil", eventId, code: order.code });
-    setBusy(false);
+    // Instant at the desk: the pop-up closes and the order moves to "handed over" on tap, and the
+    // scanner stays free for the next runner. The pop-up only offers this for a Ready order at this
+    // desk, so the server almost always agrees; if it doesn't, the error replaces the banner and the
+    // refresh below puts the order back.
+    latest.drop(); // a board poll already on its way would still list it as Ready
     setPreview(null);
-    setBanner(alertFrom(res.ok, res.message ?? (res.ok ? "Handed over" : "Could not hand over")));
-    if (!res.ok) buzz();
+    const handed: DeskOrder = { ...order, status: "fulfilled", fulfilledAt: new Date().toISOString() };
+    setBoard((b) =>
+      b && {
+        ...b,
+        open: b.open.filter((o) => o.id !== order.id),
+        recent: [handed, ...b.recent.filter((o) => o.id !== order.id)].slice(0, Math.max(b.recent.length, 1)),
+      }
+    );
+    setBanner({ tone: "done", title: `Handed over ${order.code}`, text: order.crate ? `Pigeonhole ${order.crate} is free` : undefined });
+
+    const res = await postExpo({ action: "fulfil", eventId, code: order.code });
+    latest.drop(); // a poll sent while this was on its way may predate the hand-over
+    if (!res.ok) {
+      setBanner(alertFrom(false, res.message ?? "Could not hand over"));
+      buzz();
+    }
     void refreshBoard();
   }
 
