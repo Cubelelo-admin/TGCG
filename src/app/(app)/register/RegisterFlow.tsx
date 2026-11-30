@@ -15,6 +15,7 @@ import {
 import type { Addon, TicketCategory, TicketGroup } from "@/lib/types";
 import type {} from "@/types/razorpay";
 import { CHECKOUT_MAX_BYTES, prepareGovtIdFile } from "@/lib/govt-id-upload";
+import { addGst } from "@/lib/event-profiles";
 
 const ACCENT = "#5b3fa0";
 
@@ -81,6 +82,7 @@ export default function RegisterFlow({
   childCategory,
   eventName,
   eventShortName,
+  gstPercent,
   initialCategoryId,
 }: {
   categories: TicketCategory[];
@@ -88,6 +90,8 @@ export default function RegisterFlow({
   childCategory: TicketCategory | null;
   eventName: string;
   eventShortName: string;
+  /** GST added on top at checkout (0 = prices charged as-is); /api/register applies the same rate. */
+  gstPercent: number;
   initialCategoryId?: string;
 }) {
   const router = useRouter();
@@ -180,6 +184,14 @@ export default function RegisterFlow({
   const otherTotal = otherAttendees.reduce((sum, a) => sum + attendeeTotal(a), 0);
   const childAmount = childCategory ? Number(childCategory.price_inr) : 0;
   const projectedTotal = otherTotal + draftTotal + (childRunner ? childAmount : 0);
+  // GST is added per registration, exactly as /api/register does, so this matches the Razorpay amount to the paisa.
+  const projectedPayable =
+    Math.round(
+      (otherAttendees.reduce((sum, a) => sum + addGst(attendeeTotal(a), gstPercent), 0) +
+        (draftCategory ? addGst(draftTotal, gstPercent) : 0) +
+        (childRunner ? addGst(childAmount, gstPercent) : 0)) *
+        100
+    ) / 100;
   const projectedCount = otherAttendees.length + (draftCategory ? 1 : 0) + (childRunner ? 1 : 0);
   // T-shirt tally for the "So Far" summary — the same saved attendees the
   // summary lists (Child Runner gets no T-shirt), in size-chart order.
@@ -728,8 +740,10 @@ export default function RegisterFlow({
         summaryItems={summaryItems}
         tshirtCounts={tshirtCounts}
         projectedTotal={projectedTotal}
+        projectedPayable={projectedPayable}
+        gstPercent={gstPercent}
         projectedCount={projectedCount}
-        checkoutLabel={submitting ? "Processing..." : `Checkout — Pay ₹${projectedTotal.toLocaleString("en-IN")}`}
+        checkoutLabel={submitting ? "Processing..." : `Checkout — Pay ₹${projectedPayable.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`}
         childCategory={childCategory}
         childRunner={childRunner}
         showChildForm={showChildForm}
@@ -792,6 +806,8 @@ function AttendeeStep({
   summaryItems,
   tshirtCounts,
   projectedTotal,
+  projectedPayable,
+  gstPercent,
   projectedCount,
   checkoutLabel,
   childCategory,
@@ -858,6 +874,8 @@ function AttendeeStep({
   summaryItems: SummaryItem[];
   tshirtCounts: { size: string; count: number }[];
   projectedTotal: number;
+  projectedPayable: number;
+  gstPercent: number;
   projectedCount: number;
   checkoutLabel: string;
   childCategory: TicketCategory | null;
@@ -891,6 +909,8 @@ function AttendeeStep({
             items={summaryItems}
             tshirtCounts={tshirtCounts}
             total={projectedTotal}
+            payable={projectedPayable}
+            gstPercent={gstPercent}
             itemCount={projectedCount}
           />
         )}
@@ -1815,14 +1835,21 @@ function SummaryCard({
   items,
   tshirtCounts,
   total,
+  payable,
+  gstPercent,
   itemCount,
 }: {
   title?: string;
   items?: SummaryItem[];
   tshirtCounts?: { size: string; count: number }[];
+  /** Sum of the listed prices, before GST. */
   total: number;
+  /** What Razorpay will charge: total plus GST. */
+  payable: number;
+  gstPercent: number;
   itemCount: number;
 }) {
+  const inr = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
   return (
     <div className="w-full shrink-0">
       <div className="rounded-md border border-[#e5e7eb] p-5">
@@ -1898,17 +1925,25 @@ function SummaryCard({
 
         <div className="mt-3 flex items-center justify-between text-sm text-[#6b7280]">
           <span>Price ({itemCount} item{itemCount === 1 ? "" : "s"})</span>
-          <span>₹{total.toLocaleString("en-IN")}</span>
+          <span>{inr(total)}</span>
         </div>
+        {gstPercent > 0 && (
+          <div className="mt-1 flex items-center justify-between text-sm text-[#6b7280]">
+            <span>GST ({gstPercent}%)</span>
+            <span>{inr(Math.round((payable - total) * 100) / 100)}</span>
+          </div>
+        )}
         <div className="mt-2 flex items-center justify-between border-t border-[#e5e7eb] pt-2">
           <span className="text-sm font-bold" style={{ color: ACCENT }}>
             Total Amount
           </span>
           <span className="text-sm font-bold" style={{ color: ACCENT }}>
-            ₹{total.toLocaleString("en-IN")}
+            {inr(payable)}
           </span>
         </div>
-        <p className="mt-1 text-xs text-[#9ca3af]">Prices are excluding GST and Booking Fees</p>
+        <p className="mt-1 text-xs text-[#9ca3af]">
+          {gstPercent > 0 ? `Total includes ${gstPercent}% GST` : "Prices are excluding GST and Booking Fees"}
+        </p>
       </div>
     </div>
   );

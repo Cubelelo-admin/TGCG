@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getChildRunnerCategory } from "@/lib/catalog";
 import { getRazorpayClient } from "@/lib/razorpay";
+import { addGst, getEventProfile } from "@/lib/event-profiles";
 import { uploadKycFileToDrive } from "@/lib/drive";
 import { OTP_VERIFIED_FRESHNESS_MINUTES } from "@/lib/otp";
 import {
@@ -205,13 +206,19 @@ export async function POST(request: Request) {
   }
   const { data: openEvent } = await supabase
     .from("events")
-    .select("id")
+    .select("id, slug")
     .eq("id", eventId)
     .eq("is_active", true)
     .maybeSingle();
   if (!openEvent) {
     return NextResponse.json({ error: "Registration is not open for this event" }, { status: 400 });
   }
+
+  // GST on top of the category/add-on prices (e.g. Raigarh: ₹500 + 18% = ₹590).
+  // Applied per registration so each row's amount_inr is what was actually
+  // charged, and the rows still sum exactly to the Razorpay order amount.
+  const { gstPercent } = getEventProfile(openEvent.slug);
+  for (const p of priced) p.amountInr = addGst(p.amountInr, gstPercent);
 
   // Child runner: looked up server-side by name, never trust a client-sent
   // price — same principle as every other ticket category above.
@@ -225,7 +232,7 @@ export async function POST(request: Request) {
       );
     }
   }
-  const childAmountInr = childCategory ? Number(childCategory.price_inr) : 0;
+  const childAmountInr = childCategory ? addGst(Number(childCategory.price_inr), gstPercent) : 0;
   const amountTotalInr = priced.reduce((sum, p) => sum + p.amountInr, 0) + childAmountInr;
 
   const { data: group, error: groupError } = await supabase

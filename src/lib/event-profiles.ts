@@ -42,7 +42,17 @@ export type EventProfile = {
    */
   aisensyRegistrationCampaignEnv: string;
   aisensyBookingSummaryCampaignEnv: string;
+  /**
+   * GST added on top of ticket + add-on prices at checkout (0 = the category prices are charged as-is).
+   * Applied server-side in /api/register; the stored amount_inr is the GST-inclusive amount actually charged.
+   */
+  gstPercent: number;
 };
+
+/** Amount including GST, rounded to the paisa. Shared by the checkout summary and /api/register so both agree. */
+export function addGst(amountInr: number, gstPercent: number): number {
+  return Math.round(amountInr * (100 + gstPercent)) / 100;
+}
 
 const PROFILES: Record<string, EventProfile> = {
   "tgcg-2026": {
@@ -64,6 +74,7 @@ const PROFILES: Record<string, EventProfile> = {
     showWaGroups: true,
     aisensyRegistrationCampaignEnv: "AISENSY_REGISTRATION_CAMPAIGN",
     aisensyBookingSummaryCampaignEnv: "AISENSY_BOOKING_SUMMARY_CAMPAIGN",
+    gstPercent: 0, // live pricing (₹1,750 / ₹1,450) is charged as-is — don't change without the organiser's say-so
   },
 
   // Keep in sync with the events row (supabase/migrations/0034_raigarh_2027_details.sql) and the public
@@ -80,6 +91,7 @@ const PROFILES: Record<string, EventProfile> = {
     showWaGroups: false,
     aisensyRegistrationCampaignEnv: "AISENSY_REGISTRATION_CAMPAIGN_RAIGARH",
     aisensyBookingSummaryCampaignEnv: "AISENSY_BOOKING_SUMMARY_CAMPAIGN_RAIGARH",
+    gstPercent: 18, // ₹500 + 18% GST = ₹590 per race
   },
 };
 
