@@ -31,6 +31,11 @@ export interface AdminSession {
   /** Pickers: the items the admin assigned (0033). Empty = none yet, or not a picker. */
   items: ExpoKind[];
   /**
+   * PIN accounts (src/lib/volunteer-account.ts): still on the PIN an admin set (new account or a reset),
+   * so the volunteer app sends them to /v/set-pin before anything else.
+   */
+  mustChangePin: boolean;
+  /**
    * Full admin (role 'admin'). Every pre-role check in the app reads this, so volunteers
    * are kept out of everything that existed before roles.
    */
@@ -94,8 +99,19 @@ export async function getAdminSession(): Promise<AdminSession | null> {
   const rawName = meta.full_name ?? meta.name;
   const name = typeof rawName === "string" && rawName.trim() ? rawName.trim() : null;
 
+  const appMeta = (claims?.app_metadata ?? {}) as Record<string, unknown>;
+  const mustChangePin = appMeta.pin_must_change === true;
+
   const entry = await allowlistEntry(email.toLowerCase());
-  return { email, name, role: entry.role, desk: entry.desk, items: entry.items, authorized: entry.role === "admin" };
+  return {
+    email,
+    name,
+    role: entry.role,
+    desk: entry.desk,
+    items: entry.items,
+    mustChangePin,
+    authorized: entry.role === "admin",
+  };
 }
 
 export function isVolunteer(role: AdminRole | null): role is VolunteerRole {
@@ -120,5 +136,6 @@ export async function requireVolunteerApp(): Promise<AdminSession & { role: Admi
   const session = await getAdminSession();
   if (!session) redirect("/v/login");
   if (!session.role) redirect("/v/denied");
+  if (session.mustChangePin) redirect("/v/set-pin");
   return session as AdminSession & { role: AdminRole };
 }

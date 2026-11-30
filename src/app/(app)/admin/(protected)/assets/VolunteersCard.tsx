@@ -9,6 +9,7 @@ import {
   DataTable,
   EmptyState,
   FieldLabel,
+  Modal,
   Select,
   StatusPill,
   TextField,
@@ -17,10 +18,16 @@ import {
 } from "@/components/ds";
 import type { VolunteerRole } from "@/lib/admin-auth";
 import type { ExpoKind } from "@/lib/expo";
+import { normalizeUserId, PIN_LENGTH, PIN_PATTERN, USER_ID_PATTERN, USER_ID_RULE } from "@/lib/volunteer-account";
 
 export type { VolunteerRole };
 export type Volunteer = {
+  /** The allowlist key: a PIN account's internal email, or an old Google email. Never shown for PIN accounts. */
   email: string;
+  /** Sign-in user ID; null = an old Google volunteer, who can no longer sign in (remove and re-add). */
+  userId: string | null;
+  /** Still on the PIN an admin set: hasn't signed in and chosen their own yet. */
+  pinPending: boolean;
   role: VolunteerRole;
   addedAt: string;
   /** Desk volunteers: the desk assigned to them (0033). */
@@ -41,8 +48,18 @@ const ITEMS: ExpoKind[] = ["bib", "tshirt", "pack"];
 const ITEM_LABEL: Record<ExpoKind, string> = { bib: "BIB", tshirt: "T-shirt", pack: "Pack" };
 
 type Body =
+  | { action: "create"; userId: string; pin: string; role: VolunteerRole; desk?: string | null; items?: ExpoKind[] }
   | { action: "set"; email: string; role: VolunteerRole; desk?: string | null; items?: ExpoKind[] }
+  | { action: "reset_pin"; email: string; pin: string }
   | { action: "remove"; email: string };
+
+/** A random 6-digit PIN for the admin to hand over (the volunteer replaces it at first sign-in). */
+function randomPin(): string {
+  const n = crypto.getRandomValues(new Uint32Array(1))[0] % 10 ** PIN_LENGTH;
+  return String(n).padStart(PIN_LENGTH, "0");
+}
+
+const onlyDigits = (v: string) => v.replace(/\D/g, "").slice(0, PIN_LENGTH);
 
 async function post(body: Body): Promise<string | null> {
   try {
@@ -105,9 +122,10 @@ function ItemChips({
 }
 
 /**
- * Volunteers: Google emails with a volunteer role, and the desk or items assigned to them. They
- * use the volunteer app (/v), which shows the screen for their role; a change here reaches their
- * phone within a few seconds. No runner contact details, no registrations list.
+ * Volunteers: user ID + PIN accounts with a volunteer role, and the desk or items assigned to them.
+ * The admin sets the first PIN; the volunteer chooses their own at first sign-in, and the admin can
+ * reset it. They use the volunteer app (/v), which shows the screen for their role; a change here
+ * reaches their phone within a few seconds. No runner contact details, no registrations list.
  */
 export default function VolunteersCard({
   volunteers,
@@ -120,16 +138,21 @@ export default function VolunteersCard({
   adminCount: number;
 }) {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [userId, setUserId] = useState("");
+  const [pin, setPin] = useState("");
   const [role, setRole] = useState<VolunteerRole>("picker");
   const [desk, setDesk] = useState("");
   const [items, setItems] = useState<ExpoKind[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [resetFor, setResetFor] = useState<Volunteer | null>(null);
+  const [resetPin, setResetPin] = useState("");
 
   async function run(key: string, body: Body, after?: () => void) {
     setBusy(key);
     setError(null);
+    setNotice(null);
     const err = await post(body);
     setBusy(null);
     if (err) {
@@ -175,7 +198,22 @@ export default function VolunteersCard({
   }
 
   const columns: ColumnDef<Volunteer>[] = [
-    { key: "email", header: "Google email", render: (v) => <span className="break-all">{v.email}</span> },
+    {
+      key: "user",
+      header: "User ID",
+      render: (v) =>
+        v.userId ? (
+          <div className="flex flex-col items-start gap-1">
+            <span className="break-all font-medium">{v.userId}</span>
+            {v.pinPending && <StatusPill tone="pending">First sign-in pending</StatusPill>}
+          </div>
+        ) : (
+          <div className="flex flex-col items-start gap-1">
+            <span className="break-all text-ink-tertiary">{v.email}</span>
+            <StatusPill tone="warning">Google sign-in removed: re-add with a user ID</StatusPill>
+          </div>
+        ),
+    },
     {
       key: "role",
       header: "Role",
@@ -199,12 +237,24 @@ export default function VolunteersCard({
                 if (next !== v.role) void run(`role:${v.email}`, { action: "set", email: v.email, role: next as VolunteerRole });
               }}
             />
+            {v.userId && (
+              <Button
+                size="sm"
+                disabled={busy !== null}
+                onClick={() => {
+                  setResetFor(v);
+                  setResetPin(randomPin());
+                }}
+              >
+                Reset PIN
+              </Button>
+            )}
             <Button
               size="sm"
               variant="red"
               disabled={busy !== null}
               onClick={() => {
-                if (window.confirm(`Remove ${v.email}? They lose access within a few seconds.`)) {
+                if (window.confirm(`Remove ${v.userId ?? v.email}? They lose access within a few seconds.`)) {
                   void run(`rm:${v.email}`, { action: "remove", email: v.email });
                 }
               }}
@@ -220,8 +270,9 @@ export default function VolunteersCard({
   return (
     <Card title="Volunteers" className="max-w-4xl">
       <p className="-mt-2 mb-4 text-14 text-ink-tertiary">
-        Volunteers open <span className="font-medium text-ink">/v</span> on their phone (installable as an app) and see
-        the screen for their role. Desk volunteers work at the desk you assign; pickers get tasks for the items you
+        Volunteers open <span className="font-medium text-ink">/v</span> on their phone (installable as an app), sign in
+        with the user ID and PIN you give them, choose their own PIN the first time, and see the screen for their role.
+        Forgotten PIN: use Reset PIN and give them the new one. Desk volunteers work at the desk you assign; pickers get tasks for the items you
         assign, plus anything waiting over 90 s. Desk sees runner name, BIB and size; pickers see items, sizes, BIBs
         and crates; handover sees company groups and box codes; restock sees empty bins. Nobody sees phone numbers,
         emails or the registrations list. {adminCount} admin{adminCount === 1 ? "" : "s"} not shown (admins are managed
@@ -232,17 +283,23 @@ export default function VolunteersCard({
         className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end"
         onSubmit={(e) => {
           e.preventDefault();
+          const id = normalizeUserId(userId);
+          if (!USER_ID_PATTERN.test(id)) return setError(`User ID: ${USER_ID_RULE}`);
+          const firstPin = pin;
           void run(
             "add",
             {
-              action: "set",
-              email,
+              action: "create",
+              userId: id,
+              pin: firstPin,
               role,
               ...(role === "desk" ? { desk: desk || null } : {}),
               ...(role === "picker" ? { items } : {}),
             },
             () => {
-              setEmail("");
+              setNotice(`Added ${id}. Give them user ID ${id} and PIN ${firstPin}; they choose their own PIN when they first sign in.`);
+              setUserId("");
+              setPin("");
               setDesk("");
               setItems([]);
             }
@@ -251,13 +308,29 @@ export default function VolunteersCard({
       >
         <div className="min-w-0 flex-1">
           <TextField
-            label="Google email"
-            type="email"
+            label="User ID"
             required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="volunteer@gmail.com"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            value={userId}
+            onChange={(e) => setUserId(e.target.value)}
+            placeholder="e.g. rahul.desk1"
           />
+        </div>
+        <div className="w-[150px]">
+          <TextField
+            label="First PIN"
+            required
+            inputMode="numeric"
+            autoComplete="off"
+            value={pin}
+            onChange={(e) => setPin(onlyDigits(e.target.value))}
+            placeholder="6 digits"
+          />
+          <button type="button" onClick={() => setPin(randomPin())} className="mt-1 text-12 font-medium text-link">
+            Generate
+          </button>
         </div>
         <Select
           label="Role"
@@ -281,7 +354,7 @@ export default function VolunteersCard({
             </div>
           </div>
         )}
-        <Button type="submit" variant="dark" disabled={busy !== null || !email.trim()}>
+        <Button type="submit" variant="dark" disabled={busy !== null || !userId.trim() || !PIN_PATTERN.test(pin)}>
           {busy === "add" ? "Adding…" : "Add volunteer"}
         </Button>
       </form>
@@ -291,6 +364,52 @@ export default function VolunteersCard({
           <Banner tone="danger">{error}</Banner>
         </div>
       )}
+      {notice && (
+        <div className="mb-4">
+          <Banner tone="info">{notice}</Banner>
+        </div>
+      )}
+
+      <Modal
+        open={resetFor !== null}
+        title={`Reset PIN for ${resetFor?.userId ?? ""}`}
+        icon="lock"
+        onClose={() => setResetFor(null)}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button onClick={() => setResetFor(null)}>Cancel</Button>
+            <Button
+              variant="dark"
+              disabled={busy !== null || !PIN_PATTERN.test(resetPin)}
+              onClick={() => {
+                const v = resetFor;
+                if (!v?.userId) return;
+                const newPin = resetPin;
+                void run(`reset:${v.email}`, { action: "reset_pin", email: v.email, pin: newPin }, () => {
+                  setResetFor(null);
+                  setNotice(`PIN for ${v.userId} reset to ${newPin}. They choose their own PIN when they next sign in.`);
+                });
+              }}
+            >
+              {busy?.startsWith("reset:") ? "Resetting…" : "Reset PIN"}
+            </Button>
+          </div>
+        }
+      >
+        <p className="mb-3 text-14 text-ink-tertiary">
+          Their old PIN stops working. Give them this one; they&apos;ll be asked to choose their own when they next sign in.
+        </p>
+        <TextField
+          label="New PIN"
+          inputMode="numeric"
+          autoComplete="off"
+          value={resetPin}
+          onChange={(e) => setResetPin(onlyDigits(e.target.value))}
+        />
+        <button type="button" onClick={() => setResetPin(randomPin())} className="mt-1 text-12 font-medium text-link">
+          Generate another
+        </button>
+      </Modal>
 
       <DataTable
         columns={columns}

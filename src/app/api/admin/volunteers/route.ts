@@ -5,6 +5,8 @@ import { getAdminSession } from "@/lib/admin-auth";
 import { getAdminEvent } from "@/lib/admin-event";
 import { listStations, type ExpoKind } from "@/lib/expo";
 import { createServiceClient } from "@/lib/supabase/server";
+import { PIN_PATTERN, USER_ID_PATTERN, USER_ID_RULE, volunteerEmail, volunteerUserId } from "@/lib/volunteer-account";
+import { deleteAccount, setAdminPin } from "@/lib/volunteer-auth-admin";
 
 export const runtime = "nodejs";
 
@@ -14,20 +16,33 @@ export const runtime = "nodejs";
  * created, changed or removed here, so nobody can lock an organiser out from the UI; promoting
  * someone to admin stays a deliberate SQL change.
  *
+ * Volunteers sign in with a user ID + PIN (src/lib/volunteer-account.ts). `create` makes the account
+ * with the admin's first PIN and adds it to the allowlist; `reset_pin` gives it a new admin PIN. Both
+ * make the volunteer choose their own PIN at the next sign-in. Rows are keyed by the account's
+ * internal email, which the admin screen never shows.
+ *
  * `set` keeps a desk only on a desk row and items only on a picker row: a role change clears the
  * other. A desk or items left out of the request keep their value while the role stays the same.
  */
 
 const ITEMS: readonly ExpoKind[] = ["bib", "tshirt", "pack"];
-const email = z.string().trim().toLowerCase().email("Enter a valid email").max(200);
+const role = z.enum(["desk", "picker", "handover", "restock"]);
+const desk = z.string().trim().min(1).max(10).nullable().optional();
+const items = z.array(z.enum(["bib", "tshirt", "pack"])).max(3).optional();
+const pin = z.string().regex(PIN_PATTERN, "The PIN must be exactly 6 digits");
+// Rows are addressed by their stored email: an internal PIN-account email, or an old Google one.
+const email = z.string().trim().toLowerCase().email().max(200);
 const bodySchema = z.discriminatedUnion("action", [
   z.object({
-    action: z.literal("set"),
-    email,
-    role: z.enum(["desk", "picker", "handover", "restock"]),
-    desk: z.string().trim().min(1).max(10).nullable().optional(),
-    items: z.array(z.enum(["bib", "tshirt", "pack"])).max(3).optional(),
+    action: z.literal("create"),
+    userId: z.string().trim().toLowerCase().regex(USER_ID_PATTERN, `User ID: ${USER_ID_RULE}`),
+    pin,
+    role,
+    desk,
+    items,
   }),
+  z.object({ action: z.literal("set"), email, role, desk, items }),
+  z.object({ action: z.literal("reset_pin"), email, pin }),
   z.object({ action: z.literal("remove"), email }),
 ]);
 
@@ -41,73 +56,98 @@ async function syncPicker(supabase: Service, address: string, items: ExpoKind[])
   return !error;
 }
 
+function fail(error: string, status: number) {
+  return NextResponse.json({ error }, { status });
+}
+
 export async function POST(request: Request) {
   const session = await getAdminSession();
-  if (!session?.authorized) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  if (!session?.authorized) return fail("Unauthorized", 401);
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
-  }
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid input", 400);
   const body = parsed.data;
   const supabase = createServiceClient();
+  const address = body.action === "create" ? volunteerEmail(body.userId) : body.email;
 
   const { data, error: readError } = await supabase
     .from("admin_allowlist")
     .select("role, desk, picker_items")
-    .eq("email", body.email)
+    .eq("email", address)
     .maybeSingle();
   if (readError) {
     console.error("volunteers read failed", readError);
-    return NextResponse.json({ error: "Could not read the allowlist" }, { status: 500 });
+    return fail("Could not read the allowlist", 500);
   }
   const existing = data as Existing | null;
-  if (existing?.role === "admin") {
-    return NextResponse.json({ error: `${body.email} is an admin; admins can't be changed here` }, { status: 409 });
-  }
+  if (existing?.role === "admin") return fail("That account is an admin; admins can't be changed here", 409);
   const wasPicker = existing?.role === "picker";
 
-  if (body.action === "set") {
+  if (body.action === "create" && existing) return fail(`User ID ${body.userId} is already taken`, 409);
+  if ((body.action === "set" || body.action === "reset_pin") && !existing) return fail("That volunteer no longer exists", 404);
+
+  if (body.action === "reset_pin") {
+    if (!volunteerUserId(address)) return fail("This volunteer used Google sign-in: remove them and add them again with a user ID", 400);
+    try {
+      await setAdminPin(supabase, address, body.pin);
+    } catch (err) {
+      console.error("volunteer PIN reset failed", err);
+      return fail("Couldn't reset the PIN: try again", 500);
+    }
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "create" || body.action === "set") {
     const sameRole = existing?.role === body.role;
-    const desk =
+    const deskValue =
       body.role !== "desk" ? null : body.desk !== undefined ? body.desk : sameRole ? (existing?.desk ?? null) : null;
     const wanted: readonly string[] =
       body.role !== "picker" ? [] : body.items !== undefined ? body.items : sameRole ? (existing?.picker_items ?? []) : [];
-    const items = ITEMS.filter((k) => wanted.includes(k));
+    const pickerItems = ITEMS.filter((k) => wanted.includes(k));
 
     // A newly chosen desk must be one of the current event's desks (kit_pigeonholes stations).
     if (body.role === "desk" && body.desk) {
       const { event } = await getAdminEvent();
       const stations = event ? await listStations(event.id) : [];
-      if (!stations.includes(body.desk)) {
-        return NextResponse.json({ error: `Desk ${body.desk} isn't set up for this event` }, { status: 400 });
+      if (!stations.includes(body.desk)) return fail(`Desk ${body.desk} isn't set up for this event`, 400);
+    }
+
+    // The sign-in account first: an allowlist row with no way to sign in would be useless.
+    if (body.action === "create") {
+      try {
+        await setAdminPin(supabase, address, body.pin);
+      } catch (err) {
+        console.error("volunteer account create failed", err);
+        return fail("Couldn't create the sign-in account: try again", 500);
       }
     }
 
     const { error } = await supabase
       .from("admin_allowlist")
-      .upsert({ email: body.email, role: body.role, desk, picker_items: items });
+      .upsert({ email: address, role: body.role, desk: deskValue, picker_items: pickerItems });
     if (error) {
       console.error("volunteers upsert failed", error);
-      return NextResponse.json({ error: "Save failed" }, { status: 500 });
+      return fail("Save failed", 500);
     }
 
     // Their phone follows at once: the next offer uses the new items; none left = paused.
-    if ((wasPicker || body.role === "picker") && !(await syncPicker(supabase, body.email, items))) {
+    if ((wasPicker || body.role === "picker") && !(await syncPicker(supabase, address, pickerItems))) {
       revalidateTag("admin-allowlist", { expire: 0 });
-      return NextResponse.json({ error: "Saved, but the picker's screen wasn't updated: save it again" }, { status: 500 });
+      return fail("Saved, but the picker's screen wasn't updated: save it again", 500);
     }
   } else {
     if (!existing) return NextResponse.json({ ok: true });
-    const { error } = await supabase.from("admin_allowlist").delete().eq("email", body.email).neq("role", "admin");
+    const { error } = await supabase.from("admin_allowlist").delete().eq("email", address).neq("role", "admin");
     if (error) {
       console.error("volunteers delete failed", error);
-      return NextResponse.json({ error: "Remove failed" }, { status: 500 });
+      return fail("Remove failed", 500);
     }
     // A removed picker is paused; an offer on their screen goes to someone else.
-    if (wasPicker) await syncPicker(supabase, body.email, []);
+    if (wasPicker) await syncPicker(supabase, address, []);
+    // Their PIN stops working too. Not fatal: off the allowlist they're already locked out.
+    if (volunteerUserId(address)) {
+      await deleteAccount(supabase, address).catch((err) => console.error("volunteer account delete failed", err));
+    }
   }
 
   // Drop the cached role and assignment now (not after up to 60 s), so a change reaches the

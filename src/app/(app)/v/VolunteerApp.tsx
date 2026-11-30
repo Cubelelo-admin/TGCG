@@ -1,5 +1,6 @@
 "use client";
 
+import { accountLabel } from "@/lib/volunteer-account";
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -115,7 +116,7 @@ export default function VolunteerApp({
                   open ? "bg-white text-dark" : "bg-white/15 text-white"
                 }`}
               >
-                {(email.trim()[0] ?? "?").toUpperCase()}
+                {(accountLabel(email).trim()[0] ?? "?").toUpperCase()}
               </button>
             )}
           >
@@ -124,7 +125,7 @@ export default function VolunteerApp({
                 <div className="rounded-4 bg-surface-tertiary px-3 py-2">
                   <p className="text-12 text-ink-tertiary">Signed in as</p>
                   <p className="truncate text-14 font-medium text-ink">
-                    {email}
+                    {accountLabel(email)}
                   </p>
                   <p className="text-12 text-ink-tertiary">
                     {isAdmin

@@ -3,71 +3,47 @@
 import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Banner, Button, Icon, TextField } from "@/components/ds";
+import { Banner, Button, TextField } from "@/components/ds";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { normalizeUserId, PIN_LENGTH, PIN_PATTERN, USER_ID_PATTERN, volunteerEmail } from "@/lib/volunteer-account";
 
 /**
- * Volunteer app sign-in. Email code first: it works everywhere, including an app installed to
- * an iPhone home screen, where a Google sign-in can end up in a separate Safari view. Google
- * stays available (fine in a browser tab and on Android).
+ * Volunteer app sign-in: the user ID and PIN an organiser gave them (src/lib/volunteer-account.ts).
+ * Typed inside the app, so it also works in an app installed to an iPhone home screen. The browser
+ * signs in directly, so Supabase's per-IP sign-in limit applies per phone, not to our server.
+ * First sign-in (or after an admin reset) continues to /v/set-pin via the /v page guard.
  */
 export default function VolunteerLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [step, setStep] = useState<"email" | "code">("email");
+  const [userId, setUserId] = useState("");
+  const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
 
-  async function sendCode() {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/v/otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(json.error ?? "Couldn't send the code: try again");
-      } else {
-        setInfo(json.message ?? "Check your email for the code.");
-        setStep("code");
-      }
-    } catch {
-      setError("No connection: try again");
+  async function signIn() {
+    const id = normalizeUserId(userId);
+    if (!USER_ID_PATTERN.test(id)) {
+      setError("That user ID doesn't look right. Check it with the organiser.");
+      return;
     }
-    setBusy(false);
-  }
-
-  async function verify() {
     setBusy(true);
     setError(null);
     const supabase = createBrowserSupabaseClient();
-    const { error: verifyError } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code, type: "email" });
-    if (verifyError) {
-      setError(/expired|invalid/i.test(verifyError.message) ? "That code is wrong or has expired. Request a new one." : verifyError.message);
+    const { error: signInError } = await supabase.auth.signInWithPassword({ email: volunteerEmail(id), password: pin });
+    if (signInError) {
+      setError(
+        signInError.status === 429 || /rate limit/i.test(signInError.message)
+          ? "Too many tries. Wait a few minutes and try again."
+          : /invalid login credentials/i.test(signInError.message)
+            ? "Wrong user ID or PIN. Forgot your PIN? Ask an organiser to reset it."
+            : "Couldn't sign in: check your connection and try again."
+      );
+      setPin("");
       setBusy(false);
       return;
     }
     router.replace("/v");
     router.refresh();
-  }
-
-  async function google() {
-    setBusy(true);
-    setError(null);
-    const supabase = createBrowserSupabaseClient();
-    const { error: oauthError } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback?next=/v` },
-    });
-    if (oauthError) {
-      setError(oauthError.message);
-      setBusy(false);
-    }
   }
 
   return (
@@ -76,84 +52,47 @@ export default function VolunteerLoginPage() {
         <div className="flex flex-col items-center text-center text-white">
           <Image src="/app-icons/volunteer-192.png" alt="" width={72} height={72} className="h-18 w-18 rounded-12 ring-1 ring-white/20" priority />
           <h1 className="mt-4 text-24 font-semibold">TGCG Volunteers</h1>
-          <p className="mt-1 text-14 text-white/70">Sign in with the email the organisers added.</p>
+          <p className="mt-1 text-14 text-white/70">Sign in with the user ID and PIN the organisers gave you.</p>
         </div>
 
-        <div className="mt-8 rounded-12 bg-white p-5 shadow-dock-xl">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void signIn();
+          }}
+          className="mt-8 flex flex-col gap-4 rounded-12 bg-white p-5 shadow-dock-xl"
+        >
           {error && (
-            <div role="alert" className="mb-4">
+            <div role="alert">
               <Banner tone="danger">{error}</Banner>
             </div>
           )}
-
-          {step === "email" ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void sendCode();
-              }}
-              className="flex flex-col gap-4"
-            >
-              <TextField
-                label="Email"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@gmail.com"
-              />
-              <Button type="submit" variant="dark" disabled={busy || !email.trim()} className="h-12! text-16!">
-                {busy ? "Sending…" : "Email me a code"}
-              </Button>
-            </form>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void verify();
-              }}
-              className="flex flex-col gap-4"
-            >
-              {info && <p className="text-14 text-ink-secondary">{info}</p>}
-              <TextField
-                label="6-digit code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                required
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 8))}
-                placeholder="123456"
-              />
-              <Button type="submit" variant="dark" disabled={busy || code.length < 6} className="h-12! text-16!">
-                {busy ? "Checking…" : "Sign in"}
-              </Button>
-              <button
-                type="button"
-                onClick={() => {
-                  setStep("email");
-                  setCode("");
-                  setInfo(null);
-                }}
-                className="text-14 font-medium text-link"
-              >
-                Use a different email
-              </button>
-            </form>
-          )}
-
-          <div className="my-5 flex items-center gap-3 text-12 text-ink-muted">
-            <span className="h-px flex-1 bg-line-secondary" />
-            or
-            <span className="h-px flex-1 bg-line-secondary" />
-          </div>
-          <Button type="button" onClick={google} disabled={busy} className="h-12! w-full">
-            <Icon name="globe" size={18} />
-            Continue with Google
+          <TextField
+            label="User ID"
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            required
+            value={userId}
+            onChange={(e) => setUserId(e.target.value)}
+            placeholder="e.g. rahul.desk1"
+          />
+          <TextField
+            label="PIN"
+            type="password"
+            inputMode="numeric"
+            autoComplete="current-password"
+            required
+            value={pin}
+            onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, PIN_LENGTH))}
+            placeholder="6 digits"
+          />
+          <Button type="submit" variant="dark" disabled={busy || !userId.trim() || !PIN_PATTERN.test(pin)} className="h-12! text-16!">
+            {busy ? "Signing in…" : "Sign in"}
           </Button>
-          <p className="mt-3 text-12 text-ink-muted">On an iPhone home-screen app, use the email code.</p>
-        </div>
+          <p className="text-12 text-ink-muted">Forgot your PIN? Ask an organiser to reset it.</p>
+        </form>
       </div>
     </main>
   );

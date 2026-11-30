@@ -10,6 +10,8 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { getAdminEvent } from "@/lib/admin-event";
 import { listStations } from "@/lib/expo";
 import type { IconName } from "@/components/ds";
+import { volunteerUserId } from "@/lib/volunteer-account";
+import { emailsPendingPinChange } from "@/lib/volunteer-auth-admin";
 
 const TABS = [
   { id: "race-assets", label: "Race Assets" },
@@ -105,12 +107,18 @@ async function WaGroupTab() {
 }
 
 async function VolunteersTab() {
-  const [{ data, error }, { event }] = await Promise.all([
-    createServiceClient()
+  const service = createServiceClient();
+  const [{ data, error }, { event }, pendingPin] = await Promise.all([
+    service
       .from("admin_allowlist")
       .select("email, role, added_at, desk, picker_items")
       .order("added_at", { ascending: true }),
     getAdminEvent(),
+    // Who hasn't chosen their own PIN yet. Only a hint on the list, so a failure just hides it.
+    emailsPendingPinChange(service).catch((err) => {
+      console.error("volunteer PIN status load failed", err);
+      return new Set<string>();
+    }),
   ]);
   if (error) {
     console.error("volunteers load failed", error);
@@ -133,6 +141,8 @@ async function VolunteersTab() {
     .filter((r) => (VOLUNTEER_ROLES as readonly string[]).includes(r.role))
     .map((r) => ({
       email: r.email,
+      userId: volunteerUserId(r.email),
+      pinPending: pendingPin.has(r.email.toLowerCase()),
       role: r.role as Volunteer["role"],
       addedAt: r.added_at,
       desk: r.desk,

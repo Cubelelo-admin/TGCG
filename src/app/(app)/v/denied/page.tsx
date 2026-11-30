@@ -2,9 +2,10 @@ import Image from "next/image";
 import { redirect } from "next/navigation";
 import { Icon } from "@/components/ds";
 import { getAdminSession } from "@/lib/admin-auth";
+import { accountLabel } from "@/lib/volunteer-account";
 import SignOutButton from "../../admin/(protected)/SignOutButton";
 
-/** Signed in, but the email isn't on the volunteer list. Renders no data. */
+/** Signed in, but the account isn't on the volunteer list (e.g. removed by an admin). Renders no data. */
 export default async function VolunteerDeniedPage() {
   const session = await getAdminSession();
   if (!session) redirect("/v/login");
@@ -19,8 +20,8 @@ export default async function VolunteerDeniedPage() {
         </span>
         <h1 className="mt-3 text-20 font-semibold text-ink">Not on the volunteer list</h1>
         <p className="mt-2 text-14 text-ink-tertiary">
-          <span className="break-all font-medium text-ink">{session.email}</span> is signed in but hasn&apos;t been added
-          as a volunteer. Ask an organiser to add this email in Configuration → Volunteers.
+          <span className="break-all font-medium text-ink">{accountLabel(session.email)}</span> is signed in but isn&apos;t on the
+          volunteer list. Ask an organiser to add you in Configuration → Volunteers.
         </p>
         <SignOutButton variant="dark" to="/v/login" className="mt-6 h-12! w-full" />
       </div>
