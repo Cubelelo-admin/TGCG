@@ -51,7 +51,8 @@ export function Select({
       {label && <FieldLabel label={label} required={required} />}
       <Popover
         className="w-full"
-        width={width}
+        // Never narrower than the options' 180px min width, or the active row's highlight spills past the panel.
+        width={width === undefined ? undefined : Math.max(width, 180)}
         defaultOpen={defaultOpen}
         trigger={({ open, toggle }) => (
           <button

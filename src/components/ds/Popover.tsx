@@ -1,6 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+
+const noopSubscribe = () => () => {};
 
 interface PopoverProps {
   /** Renders the trigger; call `toggle` from its onClick. */
@@ -15,15 +18,56 @@ interface PopoverProps {
   defaultOpen?: boolean;
 }
 
-/** Dock floating panel: white, 1px #E5E7EB border, 8px radius, xl shadow. Closes on outside click and Esc. */
+type PanelPos = { left?: number; right?: number; top?: number; bottom?: number };
+
+const GAP = 4;
+
+/**
+ * Dock floating panel: white, 1px #E5E7EB border, 8px radius, xl shadow. Closes on outside click and Esc.
+ * The panel is portaled to <body> with fixed positioning so a scrolling/overflow-hidden ancestor (e.g. a
+ * DataTable row) can't clip it; it opens upward when there's no room below the trigger.
+ */
 export function Popover({ trigger, children, align = 'left', width, className = '', defaultOpen = false }: PopoverProps) {
   const [open, setOpen] = useState(defaultOpen);
+  // false during SSR and hydration, true on the client — the portal needs document.body.
+  const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const ref = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // Place the panel against the trigger before paint, and again on any scroll (capture catches scrolling
+  // ancestors) or resize. Written straight to the panel's style: it's DOM measurement, not React state.
+  useLayoutEffect(() => {
+    if (!open || !mounted) return;
+    const place = () => {
+      const anchor = ref.current?.getBoundingClientRect();
+      const panel = panelRef.current;
+      if (!anchor || !panel) return;
+      const vw = document.documentElement.clientWidth;
+      const vh = window.innerHeight;
+      const fitsBelow = anchor.bottom + GAP + panel.offsetHeight <= vh;
+      const fitsAbove = anchor.top - GAP - panel.offsetHeight >= 0;
+      const pos: PanelPos = align === 'right' ? { right: vw - anchor.right } : { left: anchor.left };
+      if (fitsBelow || !fitsAbove) pos.top = anchor.bottom + GAP;
+      else pos.bottom = vh - anchor.top + GAP;
+      for (const side of ['left', 'right', 'top', 'bottom'] as const) {
+        panel.style[side] = pos[side] === undefined ? '' : `${pos[side]}px`;
+      }
+    };
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+  }, [open, mounted, align]);
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (ref.current?.contains(t) || panelRef.current?.contains(t)) return;
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
@@ -41,17 +85,20 @@ export function Popover({ trigger, children, align = 'left', width, className = 
   return (
     <div ref={ref} className={`relative inline-flex ${className}`}>
       {trigger({ open, toggle: () => setOpen((o) => !o) })}
-      {open && (
-        <div
-          role="dialog"
-          className={`absolute top-full z-50 mt-1 rounded-8 border border-line-secondary bg-white shadow-dock-xl ${
-            align === 'right' ? 'right-0' : 'left-0'
-          }`}
-          style={width ? { width } : undefined}
-        >
-          {children(close)}
-        </div>
-      )}
+      {open &&
+        mounted &&
+        createPortal(
+          <div
+            ref={panelRef}
+            role="dialog"
+            // z above Modal/drawer (z-[200]) so a Select inside a modal still shows its options.
+            className="fixed z-[300] rounded-8 border border-line-secondary bg-white shadow-dock-xl"
+            style={width ? { width } : undefined}
+          >
+            {children(close)}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
