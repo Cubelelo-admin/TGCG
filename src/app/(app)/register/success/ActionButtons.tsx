@@ -158,7 +158,17 @@ export default function ActionButtons({
             <p className="mb-1.5 text-xs font-bold uppercase tracking-wide" style={{ color: ACCENT }}>
               Collect Your BIB At
             </p>
-            <p className="mb-3.5 text-base font-bold text-[#111827]">{bibCollection.venue}</p>
+            <div className="mb-3.5 flex items-start gap-3">
+              {bibCollection.image && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={bibCollection.image} alt={bibCollection.venue} width={300} height={250} className="h-[68px] w-[82px] shrink-0 rounded-lg object-cover" />
+              )}
+              <div>
+                <p className="text-base font-bold text-[#111827]">{bibCollection.venue}</p>
+                {bibCollection.address && <p className="mt-0.5 text-sm text-[#4b5563]">{bibCollection.address}</p>}
+                {bibCollection.parking && <p className="mt-1 text-sm text-[#4b5563]">Parking: {bibCollection.parking}</p>}
+              </div>
+            </div>
 
             {bibCollection.mapsUrl && (
               <a

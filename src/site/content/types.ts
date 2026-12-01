@@ -112,6 +112,7 @@ export type EventConfig = {
     lat?: number;
     lng?: number;
     bbox?: string; // OpenStreetMap embed bounding box "minLng,minLat,maxLng,maxLat"
+    mapsUrl?: string; // Google Maps link to the venue; every "Get directions" button opens it (else lat/lng directions)
   };
   links: {
     register?: string; // external registration form; page shows "opening soon" when absent
@@ -139,6 +140,9 @@ export type EventConfig = {
   prizes?: PrizeTable;
   bibCollection?: {
     venue: string;
+    address?: string; // second line under the venue name
+    image?: { src: string; alt: string; width: number; height: number }; // small photo to recognise the venue
+    parking?: string;
     slots: { day: string; time: string }[];
     note?: string;
     noteHi?: string;

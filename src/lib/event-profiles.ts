@@ -10,6 +10,11 @@ export const DEFAULT_EVENT_SLUG = "tgcg-2026";
 export type BibCollectionInfo = {
   schedule: { date: string; time: string }[];
   venue: string;
+  /** Second line under the venue name. */
+  address?: string;
+  /** Small photo of the venue (path under /public) so runners recognise it. */
+  image?: string;
+  parking?: string;
   mapsUrl: string | null;
 };
 
@@ -23,6 +28,8 @@ export type EventProfile = {
   venueShort: string;
   /** One-line date/time for emails, e.g. "20 Dec 2026, 4:00 AM IST". */
   dateTimeLine: string;
+  /** Event logo in the ticket header (a path under /public, with its pixel size for the aspect ratio). */
+  ticketLogo: { src: string; alt: string; width: number; height: number };
   /** Split date for the ticket card's date badge. */
   ticketDate: { day: string; month: string; year: string; weekday: string };
   /** null hides the "View BIB Collection Details" button. */
@@ -61,14 +68,18 @@ const PROFILES: Record<string, EventProfile> = {
     fullName: "LetsRun TGCG 2026",
     venueShort: "CBD Square, Naya Raipur",
     dateTimeLine: "20 Dec 2026, 4:00 AM IST",
+    ticketLogo: { src: "/events/raipur/logo-tgcg-raipur.png", alt: "HIRA The Great Chhattisgarh Run", width: 2067, height: 862 },
     ticketDate: { day: "20", month: "DEC", year: "2026", weekday: "SUNDAY" },
     bibCollection: {
       schedule: [
-        { date: "18 Dec 2026", time: "11 AM – 5 PM" },
-        { date: "19 Dec 2026", time: "10 AM – 3 PM" },
+        { date: "18 Dec 2026", time: "12 PM – 7 PM" },
+        { date: "19 Dec 2026", time: "11 AM – 3 PM" },
       ],
-      venue: "Vrindavan Hall, Civil Lines, Raipur CG",
-      mapsUrl: "https://maps.app.goo.gl/W2gAj4VL5e9mHaE78",
+      venue: "Town Hall",
+      address: "Collectorate Garden, Kachari Chowk, Raipur, Chhattisgarh 492001",
+      image: "/events/raipur/bib-venue-townhall.jpg",
+      parking: "Multi level parking",
+      mapsUrl: "https://maps.app.goo.gl/yWgNTQfqKScXoh917",
     },
     raceBookletHref: "/api/assets/race-information",
     showWaGroups: true,
@@ -85,6 +96,7 @@ const PROFILES: Record<string, EventProfile> = {
     fullName: "LetsRun TGCG Raigarh 2027",
     venueShort: "Mini Stadium, Raigarh",
     dateTimeLine: "7 Feb 2027, 6:00 AM IST",
+    ticketLogo: { src: "/events/raigarh/logo-tgcg-raigarh.png", alt: "Singhal The Great Run Chhattisgarh, Raigarh", width: 3678, height: 1801 },
     ticketDate: { day: "07", month: "FEB", year: "2027", weekday: "SUNDAY" },
     bibCollection: null, // TODO: schedule + venue + maps link once the organiser confirms them
     raceBookletHref: "/api/assets/raigarh-race-information", // the race-info page until its PDF is uploaded

@@ -3,7 +3,7 @@ import { SITE_URL } from "@/site/lib/event";
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: "*", allow: "/", disallow: ["/admin", "/api/"] },
+    rules: { userAgent: "*", allow: "/", disallow: ["/admin", "/api/", "/register/success"] },
     sitemap: `${SITE_URL}/sitemap.xml`,
     host: SITE_URL,
   };

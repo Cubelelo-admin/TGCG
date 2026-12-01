@@ -48,6 +48,7 @@ export default function EventJsonLd({ e }: { e: EventConfig }) {
       ...(e.venue.lat != null && e.venue.lng != null
         ? { geo: { "@type": "GeoCoordinates", latitude: e.venue.lat, longitude: e.venue.lng } }
         : {}),
+      ...(e.venue.mapsUrl ? { hasMap: e.venue.mapsUrl } : {}),
     },
     organizer: { "@type": "Organization", name: organiser.name, url: SITE_URL, email: organiser.email },
     ...(e.fees.length

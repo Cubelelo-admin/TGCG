@@ -60,6 +60,7 @@ async function GroupTicket({ group }: { group: GroupSummary }) {
           color: { dark: "#111827", light: "#ffffff" },
         }),
         venueText: profile.venueShort,
+        logo: profile.ticketLogo,
         eventDate: profile.ticketDate,
       }))
   );

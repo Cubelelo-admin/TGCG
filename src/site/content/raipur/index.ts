@@ -22,15 +22,18 @@ export const raipur: EventConfig = {
   dateLabelHi: "रविवार, 20 दिसम्बर 2026",
   registrationDeadline: "10 December 2026",
   registrationDeadlineHi: "अंतिम पंजीकरण तिथि: 10 दिसम्बर 2026",
-  registrationDeadlineDate: "2026-12-10T23:59:59+05:30",  logo: { src: img("logo-tgcg-black.png"), width: 987, height: 508 },
+  registrationDeadlineDate: "2026-12-10T23:59:59+05:30",
+  logo: { src: img("logo-tgcg-raipur.png"), width: 2067, height: 862 },
   venue: {
     name: "CBD Square",
     nameHi: "सीबीडी स्क्वायर",
     detail: "Naya Raipur, Chhattisgarh 492001",
-    // Start & Finish point for all races, taken from the course GPX files (course-map/gpx)
-    lat: 21.165654,
-    lng: 81.774223,
+    // The organiser's TGCG venue pin (map marker, directions, weather). The race start/finish flag on the
+    // course map comes from the GPX files instead (course-map/data/config.js → startFinish).
+    lat: 21.1660951,
+    lng: 81.772543,
     bbox: "81.766,21.159,81.783,21.172",
+    mapsUrl: "https://maps.app.goo.gl/KZfuojbGrsgDeLm98",
   },
   courseMap: "/events/raipur/course-map/index.html",
   rules: raipurRules,
@@ -48,7 +51,7 @@ export const raipur: EventConfig = {
     policies: "/policies",
     raceInfoPdf: "https://tgcg.vercel.app/api/assets/race-information",
     hotelsMap: "https://maps.app.goo.gl/DqvNrUkrCBEdKjzy9",
-    bibVenueMap: "https://maps.app.goo.gl/W2gAj4VL5e9mHaE78",
+    bibVenueMap: "https://maps.app.goo.gl/yWgNTQfqKScXoh917",
     // results: "https://<timing-partner>/results?bib={bib}",  // add when the timing partner shares the link
   },
   contact: {
@@ -224,10 +227,13 @@ export const raipur: EventConfig = {
     // "Same for men and women" is now shown as a banner above the tables (PrizeTable.tsx)
   },
   bibCollection: {
-    venue: "Vrindavan Hall, Civil Lines, Raipur CG",
+    venue: "Town Hall",
+    address: "Collectorate Garden, Kachari Chowk, Raipur, Chhattisgarh 492001",
+    image: { src: img("bib-venue-townhall.jpg"), alt: "Town Hall, Raipur", width: 300, height: 250 },
+    parking: "Multi level parking",
     slots: [
-      { day: "18 December 2026", time: "11 AM – 5 PM" },
-      { day: "19 December 2026", time: "10 AM – 3 PM" },
+      { day: "18 December 2026", time: "12 PM – 7 PM" },
+      { day: "19 December 2026", time: "11 AM – 3 PM" },
     ],
     note: "If you registered through your company / HR / corporate, collect your BIB from them — not from the venue above.",
     noteHi:
@@ -351,7 +357,7 @@ export const raipur: EventConfig = {
   },
   images: {
     hero: img("gallery/23.jpg"),
-    card: img("gallery/10.jpg"),
+    card: img("card.jpg"),
     facilities: img("facilities.webp"),
     schedule: img("race-schedule.png"),
     ageEligibility: img("age-eligibility.png"),

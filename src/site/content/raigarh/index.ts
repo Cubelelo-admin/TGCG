@@ -14,7 +14,7 @@ export const raigarh: EventConfig = {
   shortName: "TGCG Raigarh",
   city: "Raigarh",
   cityHi: "रायगढ़",
-  logo: { src: img("logo-tgcg-raigarh-black.png"), width: 3817, height: 1857 },
+  logo: { src: img("logo-tgcg-raigarh.png"), width: 3678, height: 1801 },
   edition: 2027,
   date: "2027-02-07T06:00:00+05:30", // first race start (21 KM, 6:00 AM)
   durationHours: 3.5, // until the last course closes (9:30 AM)
@@ -204,7 +204,7 @@ export const raigarh: EventConfig = {
   videos: { gallery: [] },
   images: {
     // hero: img("hero.jpg"),
-    // card: img("card.jpg"),
+    card: img("card.jpg"),
   },
 };
 

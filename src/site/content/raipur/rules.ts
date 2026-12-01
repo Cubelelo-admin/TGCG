@@ -1,3 +1,4 @@
+import { declarations } from "../declarations";
 import type { EventRules } from "../types";
 
 // Rules, regulations and FAQ for TGCG Raipur 2026.
@@ -117,6 +118,13 @@ export const raipurRules: EventRules = {
       ],
     },
     {
+      id: "declarations",
+      title: "Declarations you agree to when registering",
+      titleHi: "पंजीकरण पर घोषणाएँ",
+      intro: "Every runner ticks these declarations on the registration form.",
+      items: declarations.map((d) => `${d.title}: ${d.text}`),
+    },
+    {
       id: "refunds-transfers",
       title: "Refunds & transfers",
       titleHi: "रिफंड और ट्रांसफर",
@@ -213,8 +221,9 @@ export const raipurRules: EventRules = {
         {
           q: "Where and when is race kit and BIB collection?",
           a: [
-            "Address: Vrindavan Hall, Civil Lines, Raipur CG.",
-            "Dates: 18 & 19 December 2026. Timings will be emailed and sent by SMS.",
+            "Venue: Town Hall, Collectorate Garden, Kachari Chowk, Raipur, Chhattisgarh 492001.",
+            "18 December 2026: 12 PM – 7 PM. 19 December 2026: 11 AM – 3 PM.",
+            "Parking: Multi level parking.",
             "This is your only opportunity to collect your BIB; no requests will be entertained later.",
           ],
           link: { href: "/race-info#bib", label: "BIB collection details" },

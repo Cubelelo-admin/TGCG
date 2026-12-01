@@ -5,7 +5,7 @@ export function hasVenueMap(e: EventConfig) {
 }
 
 export function directionsUrl(e: EventConfig) {
-  return `https://www.google.com/maps/dir/?api=1&destination=${e.venue.lat},${e.venue.lng}`;
+  return e.venue.mapsUrl ?? `https://www.google.com/maps/dir/?api=1&destination=${e.venue.lat},${e.venue.lng}`;
 }
 
 export default function VenueMap({ e }: { e: EventConfig }) {

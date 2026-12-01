@@ -11,7 +11,7 @@ window.CONFIG = {
     date: "SUN 20 DEC 2026",
     city: "Nava Raipur",
     venue: "CBD Square, Nava Raipur",   // provisional — exact spot to be confirmed
-    venueLink: "https://maps.app.goo.gl/fLr5WbfjqKnmfwtt7",
+    venueLink: "https://maps.app.goo.gl/KZfuojbGrsgDeLm98",
     // Common Start & Finish point for ALL tracks (where the flag is drawn)
     startFinish: { lat: 21.165654, lng: 81.774223 },
     footerNote: "Follow marshals and course signage on race day.",

@@ -4,6 +4,7 @@ import PageHero from "@/site/components/PageHero";
 import RegisterCta from "@/site/components/RegisterCta";
 import FacilityIcon from "@/site/components/FacilityIcon";
 import VenueMap,{ directionsUrl, hasVenueMap } from "@/site/components/VenueMap";
+import BibVenue from "@/site/components/BibVenue";
 import type { EventConfig } from "@/site/content/types";
 import { allDayCalendarUrl, googleCalendarUrl, isPlaceholderTime, SITE_URL } from "@/site/lib/event";
 
@@ -30,7 +31,7 @@ export default function RaceInfoView({ e }: { e: EventConfig }) {
       labelHi: "बिब कलेक्शन",
       day: s.day,
       sub: s.time,
-      cal: allDayCalendarUrl(`${e.shortName}: BIB collection${isPlaceholderTime(s.time) ? "" : ` (${s.time})`}`, s.day, `${SITE_URL}${e.basePath}/race-info#bib`, e.bibCollection!.venue),
+      cal: allDayCalendarUrl(`${e.shortName}: BIB collection${isPlaceholderTime(s.time) ? "" : ` (${s.time})`}`, s.day, `${SITE_URL}${e.basePath}/race-info#bib`, [e.bibCollection!.venue, e.bibCollection!.address].filter(Boolean).join(", ")),
     }),
   );
   keyDates.push({ label: "Race day", labelHi: "रेस डे", day: e.dateLabel, sub: timed[0]?.start ? `First flag-off ${timed[0].start}` : undefined, cal: googleCalendarUrl(e, SITE_URL), tone: "race" });
@@ -175,9 +176,7 @@ export default function RaceInfoView({ e }: { e: EventConfig }) {
                     </li>
                   ))}
                 </ul>
-                <p>
-                  <strong className="text-red">{e.bibCollection.venue}</strong>
-                </p>
+                <BibVenue bib={e.bibCollection} />
                 {e.links.bibVenueMap && (
                   <a href={e.links.bibVenueMap} target="_blank" rel="noopener noreferrer" className="link">
                     Open in Google Maps ↗

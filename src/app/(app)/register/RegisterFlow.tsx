@@ -16,6 +16,7 @@ import type { Addon, TicketCategory, TicketGroup } from "@/lib/types";
 import type {} from "@/types/razorpay";
 import { CHECKOUT_MAX_BYTES, prepareGovtIdFile } from "@/lib/govt-id-upload";
 import { addGst } from "@/lib/event-profiles";
+import { declarations } from "@/site/content/declarations";
 
 const ACCENT = "#5b3fa0";
 
@@ -1073,7 +1074,14 @@ function AttendeeStep({
           <div className="space-y-3">
             <label className="flex items-start gap-3 text-sm text-[#374151]">
               <input type="checkbox" {...register("acceptedWaiver")} className="mt-1" style={{ accentColor: ACCENT }} />
-              Accident Waiver &amp; Swachh Bharat Abhiyan
+              <span className="space-y-2">
+                <span className="block font-medium text-[#111827]">Accident Waiver &amp; Swachh Bharat Abhiyan</span>
+                {declarations.map((d) => (
+                  <span key={d.title} className="block text-[13px] leading-relaxed text-[#4b5563]">
+                    <span className="font-semibold text-[#374151]">{d.title}:</span> {d.text}
+                  </span>
+                ))}
+              </span>
             </label>
             {errors.acceptedWaiver && <p className={errorClass}>{errors.acceptedWaiver.message}</p>}
 

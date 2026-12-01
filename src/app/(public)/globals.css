@@ -214,6 +214,28 @@ p {
 .text-red {
   color: var(--primary-text);
 }
+/* BIB collection venue: small photo beside the venue name, address and parking */
+.bib-venue {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 12px 0;
+}
+.bib-venue p {
+  margin: 0;
+}
+.bib-venue-img {
+  flex: none;
+  width: 96px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.bib-venue-address {
+  font-size: 0.9em;
+  color: var(--muted, #5b6470);
+  margin-top: 4px !important;
+}
 .sr-only {
   position: absolute;
   width: 1px;

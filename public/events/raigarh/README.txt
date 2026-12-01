@@ -1,12 +1,13 @@
 TGCG RAIGARH - all Raigarh images and assets go in THIS folder.
 Raigarh is a separate event: never use Raipur photos or files here.
 
-  logo-tgcg-raigarh-black.png   main logo at the top of the Raigarh home page
+  logo-tgcg-raigarh.png         Raigarh logo: top of the Raigarh home page and the ticket
+                                (also copied to course-map\assets\logo-black.png)
   gallery\                      race photos (01.jpg, 02.jpg, ...)
   sponsors\                     sponsor logos / sponsor poster
   testimonials\                 runner photos for quotes
   hero.jpg  (add later)         wide photo behind the Raigarh home page top section
-  card.jpg  (add later)         photo on the Raigarh card on the first page
+  card.jpg                      photo on the Raigarh card on the first page
 
 A file here at  public\events\raigarh\hero.jpg
 is used in code as  img("hero.jpg")

@@ -4,6 +4,17 @@ const nextConfig: NextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
   },
+  async headers() {
+    return [
+      // Keep the Vercel default domain out of search results so Google only indexes tgcg.run.
+      // (Not a redirect: webhooks and embeds may still point at it.)
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "tgcg.vercel.app" }],
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+      },
+    ];
+  },
   async redirects() {
     return [
       // The standalone rules page was merged into /policies.

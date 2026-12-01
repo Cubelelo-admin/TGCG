@@ -1,3 +1,4 @@
+import { declarations } from "../declarations";
 import type { EventRules } from "../types";
 
 // Rules, regulations and FAQ for TGCG Raigarh 2027.
@@ -118,6 +119,13 @@ export const raigarhRules: EventRules = {
       items: [
         "If you have any medical condition, mark the front of your number with a prominent waterproof cross, and write brief details of the condition and your medication on the back of your number.",
       ],
+    },
+    {
+      id: "declarations",
+      title: "Declarations you agree to when registering",
+      titleHi: "पंजीकरण पर घोषणाएँ",
+      intro: "Every runner ticks these declarations on the registration form.",
+      items: declarations.map((d) => `${d.title}: ${d.text}`),
     },
     {
       id: "refunds-transfers",

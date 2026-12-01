@@ -16,8 +16,24 @@ export const metadata: Metadata = {
     default: "TGCG.run | The Great Chhattisgarh Run",
     template: "%s | TGCG.run",
   },
-  description: "The Great Chhattisgarh Run events by LetsRun: TGCG Raipur and TGCG Raigarh. Choose your run and register.",
-  openGraph: { type: "website", siteName: "TGCG.run" },
+  description:
+    "The Great Chhattisgarh Run (TGCG) by LetsRun: marathon, half marathon, 10K and fun runs in Raipur and Raigarh, Chhattisgarh. Choose your run and register.",
+  applicationName: "TGCG.run",
+  keywords: [
+    "The Great Chhattisgarh Run",
+    "TGCG",
+    "Raipur marathon",
+    "Raigarh marathon",
+    "Chhattisgarh marathon",
+    "Naya Raipur half marathon",
+    "Raipur 10K",
+    "LetsRun",
+    "running events Chhattisgarh",
+  ],
+  openGraph: { type: "website", siteName: "TGCG.run", locale: "en_IN" },
+  // Google Search Console HTML-tag verification: set GOOGLE_SITE_VERIFICATION in Vercel to the
+  // token from the <meta name="google-site-verification"> tag Search Console gives you.
+  verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
   twitter: { card: "summary_large_image" },
   icons: { icon: "/shared/letsrun-logo.png" },
 };

@@ -91,7 +91,7 @@ function calendarParts(e: EventConfig, siteUrl: string) {
   const lines = [`${e.name} ${e.edition}`, `Race information: ${siteUrl}${e.basePath}/race-day`];
   if (e.bibCollection) {
     lines.push(
-      `BIB collection at ${e.bibCollection.venue}: ${e.bibCollection.slots
+      `BIB collection at ${[e.bibCollection.venue, e.bibCollection.address].filter(Boolean).join(", ")}: ${e.bibCollection.slots
         .map((s) => (isPlaceholderTime(s.time) ? s.day : `${s.day} ${s.time}`))
         .join("; ")}`,
     );

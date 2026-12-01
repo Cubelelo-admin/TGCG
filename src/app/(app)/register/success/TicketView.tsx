@@ -38,6 +38,8 @@ export type TicketData = {
   tshirtSize: string | null;
   /** Short venue line in the ticket header, from the event's profile. */
   venueText: string;
+  /** The event's logo for the ticket header, from the event's profile. */
+  logo: { src: string; alt: string; width: number; height: number };
   eventDate: TicketEventDate;
 };
 
@@ -194,9 +196,11 @@ function TicketCard({
         <div className="relative z-10 rounded-xl bg-white px-5 py-4 shadow-sm">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/tgcg-logo-full.png"
-            alt="HIRA — The Great Chhattisgarh Run"
-            className="mx-auto block w-4/5"
+            src={ticket.logo.src}
+            alt={ticket.logo.alt}
+            width={ticket.logo.width}
+            height={ticket.logo.height}
+            className="mx-auto block h-auto max-h-28 w-4/5 object-contain"
           />
         </div>
 
@@ -392,7 +396,8 @@ const PAD = 32;
 
 // Header: logo scaled to fill (matching the on-screen w-4/5 chip), venue
 // line below it, no date line (date moved to the closing illustration).
-// Matches tgcg-logo-full.png's actual 1891x844 aspect ratio.
+// The logo box's fixed aspect ratio; each event's logo is fitted (contain) and centred inside it,
+// so the canvas height stays the same whatever the logo's shape.
 const LOGO_ASPECT = 1891 / 844;
 const HEADER_PAD_X = 44;
 const HEADER_PAD_TOP = 34;
@@ -510,7 +515,7 @@ async function renderTicketCanvas(ticket: TicketData): Promise<HTMLCanvasElement
   if (!ctx) return canvas;
 
   const [logo, qr, illustration] = await Promise.all([
-    loadImage("/tgcg-logo-full.png").catch(() => null),
+    loadImage(ticket.logo.src).catch(() => null),
     loadImage(ticket.qrDataUrl),
     loadImage("/Illustration.png").catch(() => null),
   ]);
@@ -568,13 +573,10 @@ async function renderTicketCanvas(ticket: TicketData): Promise<HTMLCanvasElement
   ctx.restore();
 
   if (logo) {
-    ctx.drawImage(
-      logo,
-      chipX + (chipW - LOGO_IMG_W) / 2,
-      chipY + LOGO_CHIP_PAD_Y,
-      LOGO_IMG_W,
-      LOGO_IMG_H
-    );
+    const scale = Math.min(LOGO_IMG_W / logo.naturalWidth, LOGO_IMG_H / logo.naturalHeight);
+    const w = logo.naturalWidth * scale;
+    const h = logo.naturalHeight * scale;
+    ctx.drawImage(logo, chipX + (chipW - w) / 2, chipY + LOGO_CHIP_PAD_Y + (LOGO_IMG_H - h) / 2, w, h);
   }
 
   ctx.font = "bold 17px Arial, sans-serif";

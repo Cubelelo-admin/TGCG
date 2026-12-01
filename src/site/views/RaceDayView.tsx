@@ -4,6 +4,7 @@ import Bi from "@/site/components/Bi";
 import PageHero from "@/site/components/PageHero";
 import RegisterCta from "@/site/components/RegisterCta";
 import VenueMap, { directionsUrl, hasVenueMap } from "@/site/components/VenueMap";
+import BibVenue from "@/site/components/BibVenue";
 import Weather from "@/site/components/Weather";
 import type { EventConfig } from "@/site/content/types";
 import { routeLink, waLink } from "@/site/lib/event";
@@ -185,9 +186,7 @@ export default function RaceDayView({ e }: { e: EventConfig }) {
                       </li>
                     ))}
                   </ul>
-                  <p className="text-red">
-                    <strong>{e.bibCollection.venue}</strong>
-                  </p>
+                  <BibVenue bib={e.bibCollection} />
                   {e.links.bibVenueMap && (
                     <a href={e.links.bibVenueMap} target="_blank" rel="noopener noreferrer" className="link">
                       Open in Google Maps ↗

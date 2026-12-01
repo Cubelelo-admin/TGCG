@@ -5,13 +5,43 @@ import DaysChip from "@/site/components/DaysChip";
 import RevealObserver from "@/site/components/RevealObserver";
 import { events } from "@/site/content/events";
 import { organiser } from "@/site/content/organiser";
-import { registrationStatus, waLink } from "@/site/lib/event";
+import { registrationStatus, SITE_URL, waLink } from "@/site/lib/event";
 
 // Event chooser — the first thing runners see. Each card leads into a fully separate event section.
 // All text is shown in English and Hindi together.
+// WebSite + Organization structured data: lets Google show "TGCG.run" as the site name and
+// tie the site to the organiser's social profiles.
+const siteLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      url: SITE_URL,
+      name: "TGCG.run",
+      alternateName: ["The Great Chhattisgarh Run", "TGCG"],
+      inLanguage: ["en-IN", "hi-IN"],
+      publisher: { "@id": `${SITE_URL}/#organization` },
+    },
+    {
+      "@type": "SportsOrganization",
+      "@id": `${SITE_URL}/#organization`,
+      name: organiser.name,
+      alternateName: "LetsRun",
+      url: SITE_URL,
+      logo: `${SITE_URL}/shared/letsrun-logo.png`,
+      email: organiser.email,
+      telephone: organiser.whatsappNumber.replace(/\s/g, ""),
+      address: { "@type": "PostalAddress", addressLocality: "Raipur", addressRegion: "Chhattisgarh", postalCode: "492001", addressCountry: "IN" },
+      sameAs: [...new Set(events.flatMap((e) => e.socials.map((s) => s.url)))],
+    },
+  ],
+};
+
 export default function ChooseEvent() {
   return (
     <div className="chooser">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteLd) }} />
       <main>
         <header className="chooser-head container reveal">
           <Image src="/shared/letsrun-logo.png" alt="LetsRun" width={72} height={72} className="chooser-logo" priority />

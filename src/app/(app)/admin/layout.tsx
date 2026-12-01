@@ -12,6 +12,7 @@ const lexend = Lexend({ weight: ["400", "500", "600"], subsets: ["latin", "latin
 // browsers fetch it without cookies, and the middleware sends cookie-less /admin requests to login.
 export const metadata: Metadata = {
   title: "TGCG Admin",
+  robots: { index: false, follow: false },
   manifest: "/manifests/admin.webmanifest",
   appleWebApp: { capable: true, title: "TGCG Admin", statusBarStyle: "default" },
   icons: { apple: "/app-icons/admin-apple-180.png" },
