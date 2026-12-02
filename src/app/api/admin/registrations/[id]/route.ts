@@ -334,3 +334,39 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   return NextResponse.json({ ok: true });
 }
+
+const deleteSchema = z.object({ reason: z.string().trim().min(3, "Give a reason (at least 3 characters)").max(300) });
+
+/**
+ * Delete a registration (0036): it moves to registrations_deleted, its BIB goes back into the pool for
+ * the next registration in that distance, and its amount drops out of every channel total. No refund
+ * is sent. Refused when the kit was collected or the runner is in an active kit order.
+ */
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const session = await getAdminSession();
+  if (!session?.authorized) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const parsed = deleteSchema.safeParse(await request.json().catch(() => ({})));
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid request" }, { status: 400 });
+  }
+
+  const { id } = await params;
+  const supabase = createServiceClient();
+  const { data, error } = await supabase.rpc("delete_registration", {
+    p_id: id,
+    p_reason: parsed.data.reason,
+    p_admin: session.email,
+  });
+  if (error) {
+    console.error("delete_registration failed", id, error);
+    return NextResponse.json({ error: "Delete failed. Try again." }, { status: 500 });
+  }
+  const result = data as { ok: boolean; message: string; bib?: string | null };
+  if (!result.ok) {
+    return NextResponse.json({ error: result.message }, { status: 409 });
+  }
+  return NextResponse.json({ ok: true, message: result.message, bib: result.bib ?? null });
+}

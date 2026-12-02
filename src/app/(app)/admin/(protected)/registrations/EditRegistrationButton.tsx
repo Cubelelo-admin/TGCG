@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { GENDERS, TSHIRT_SIZES } from "@/lib/registration-schema";
 import type { TicketCategory } from "@/lib/types";
 import { MANUAL_PAYMENT_MODE_LABELS, MANUAL_PAYMENT_MODES, type ManualPaymentMode } from "@/lib/manual-payment";
-import { Banner, Button, Checkbox, Drawer, FieldLabel, Icon, TextField, inputClass } from "@/components/ds";
+import { Banner, Button, Checkbox, Drawer, FieldLabel, Icon, Modal, TextField, inputClass } from "@/components/ds";
 
 export type EditableRegistration = {
   id: string;
@@ -35,6 +35,7 @@ export default function EditRegistrationButton({
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Child Runner has no phone/gender/city/t-shirt of its own (never
   // collected — see 0014_child_runner.sql) and its category is fixed: it's
@@ -210,6 +211,17 @@ export default function EditRegistrationButton({
         onClose={dismissDialog}
         footer={
           <>
+            <Button
+              type="button"
+              size="sm"
+              variant="red"
+              onClick={() => setConfirmDelete(true)}
+              disabled={saving || loading}
+              className="mr-auto"
+            >
+              <Icon name="trash" size={14} />
+              Delete
+            </Button>
             <Button type="button" size="sm" onClick={closeDialog} disabled={saving}>
               Cancel
             </Button>
@@ -440,7 +452,101 @@ export default function EditRegistrationButton({
           </div>
         </form>
       </Drawer>
+      {confirmDelete && (
+        <DeleteRegistrationModal
+          registration={registration}
+          onClose={() => setConfirmDelete(false)}
+          onDeleted={() => {
+            setConfirmDelete(false);
+            setOpen(false);
+            router.refresh();
+          }}
+        />
+      )}
     </>
+  );
+}
+
+/**
+ * Confirm + reason for deleting a registration (0036). The server refuses when the kit was collected or the
+ * runner is in an active kit order, and says why.
+ */
+function DeleteRegistrationModal({
+  registration,
+  onClose,
+  onDeleted,
+}: {
+  registration: EditableRegistration;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const paid = registration.payment_status === "paid";
+
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    const res = await fetch(`/api/admin/registrations/${registration.id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
+    const body = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) {
+      setError(body.error ?? "Delete failed");
+      return;
+    }
+    onDeleted();
+  }
+
+  return (
+    <Modal
+      open
+      title={`Delete ${registration.full_name}?`}
+      subtitle="The registration moves to Deleted registrations. This can't be undone from the admin."
+      icon="trash"
+      onClose={() => !busy && onClose()}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button onClick={onClose} disabled={busy}>
+            Keep registration
+          </Button>
+          <Button variant="red" onClick={submit} disabled={busy || reason.trim().length < 3}>
+            {busy ? "Deleting…" : "Delete registration"}
+          </Button>
+        </div>
+      }
+    >
+      <ul className="mb-4 flex list-disc flex-col gap-1 pl-5 text-14 text-ink-secondary">
+        {paid ? (
+          <li>Its amount comes off the total of the channel it was paid through. No refund is sent: refund separately if needed.</li>
+        ) : (
+          <li>It is not paid, so no totals change.</li>
+        )}
+        {registration.bib_number && registration.bib_number !== "SUPERHERO" ? (
+          <li>
+            BIB <span className="font-mono font-semibold text-ink">{registration.bib_number}</span> becomes free and goes to the next
+            person who registers in {registration.ticket_categories?.name ?? "this category"}.
+          </li>
+        ) : null}
+      </ul>
+      <TextField
+        label="Reason"
+        required
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="e.g. duplicate registration"
+        maxLength={300}
+      />
+      {error && (
+        <div className="mt-3">
+          <Banner tone="danger">{error}</Banner>
+        </div>
+      )}
+    </Modal>
   );
 }
 
