@@ -107,7 +107,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## 7. Deploy to Vercel
 
-Live at **https://www.tgcg.run** (`tgcg.run` redirects there; `tgcg.vercel.app` still
+Live at **https://tgcg.run** (`www.tgcg.run` redirects there; `tgcg.vercel.app` still
 serves the same deployment). Vercel project `harsh-cubelelo/tgcg`,
 linked via `.vercel/project.json`). Deployment protection (Vercel SSO) is
 disabled on this project since it's a public site — don't re-enable it, or
@@ -125,8 +125,8 @@ Env vars live in Vercel Project Settings → Environment Variables
 The Razorpay webhook (step 2) already points at
 `https://tgcg.vercel.app/api/razorpay/webhook`, which keeps working because
 `tgcg.vercel.app` is not redirected. `NEXT_PUBLIC_SITE_URL` should be
-`https://www.tgcg.run`, and Supabase Auth → URL Configuration must allow
-`https://www.tgcg.run/**` or Google sign-in to /admin fails.
+`https://tgcg.run`, and Supabase Auth → URL Configuration must allow
+`https://tgcg.run/**` or Google sign-in to /admin fails.
 
 ## How registration + payment works
 

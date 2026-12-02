@@ -47,9 +47,9 @@ export const raipur: EventConfig = {
     },
   ],
   links: {
-    register: "https://www.tgcg.run/register",
+    register: "https://tgcg.run/register",
     policies: "/policies",
-    raceInfoPdf: "https://www.tgcg.run/api/assets/race-information",
+    raceInfoPdf: "https://tgcg.run/api/assets/race-information",
     hotelsMap: "https://maps.app.goo.gl/DqvNrUkrCBEdKjzy9",
     bibVenueMap: "https://maps.app.goo.gl/yWgNTQfqKScXoh917",
     // results: "https://<timing-partner>/results?bib={bib}",  // add when the timing partner shares the link

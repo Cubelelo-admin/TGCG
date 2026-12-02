@@ -29,7 +29,7 @@ function campaignFor(envName: string): string | null {
  */
 function ticketUrl(bookingCode: string | null | undefined): string | null {
   if (!bookingCode) return null;
-  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.tgcg.run";
+  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "https://tgcg.run";
   return `${base.replace(/\/$/, "")}/register/success?group=${bookingCode}`;
 }
 

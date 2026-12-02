@@ -11,7 +11,7 @@ const hindi = Noto_Sans_Devanagari({ subsets: ["devanagari"], weight: ["400", "6
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://www.tgcg.run"),
+  metadataBase: new URL("https://tgcg.run"),
   title: {
     default: "TGCG.run | The Great Chhattisgarh Run",
     template: "%s | TGCG.run",

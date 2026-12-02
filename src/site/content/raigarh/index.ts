@@ -36,7 +36,7 @@ export const raigarh: EventConfig = {
   courseMap: "/events/raigarh/course-map/index.html",
   rules: raigarhRules,
   links: {
-    register: "https://www.tgcg.run/register/raigarh-2027", // the registration app's Raigarh form (events.slug raigarh-2027)
+    register: "https://tgcg.run/register/raigarh-2027", // the registration app's Raigarh form (events.slug raigarh-2027)
     // results: "https://<timing-partner>/results?bib={bib}",
   },
   contact: {
