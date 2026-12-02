@@ -2,7 +2,7 @@ import { declarations } from "../declarations";
 import type { EventRules } from "../types";
 
 // Rules, regulations and FAQ for TGCG Raigarh 2027.
-// Copied from TGCG Raipur (src/content/raipur/rules.ts) and adapted to Raigarh: 21/10/6 KM, ₹500 + tax,
+// Copied from TGCG Raipur (src/content/raipur/rules.ts) and adapted to Raigarh: 21/10/6 KM, ₹500,
 // competitive 21 & 10 KM (prize amounts to be announced), BIB collection at Srijan Sabhakaksh, 6:00 / 6:45 / 7:30 AM starts.
 // Not included (Raipur-only until confirmed for Raigarh): late registration window.
 export const raigarhRules: EventRules = {
@@ -184,7 +184,7 @@ export const raigarhRules: EventRules = {
         {
           q: "What is the registration fee?",
           a: [
-            "₹500 + tax for every race, competitive or non-competitive. सभी दौड़ों के लिए ₹500 + टैक्स।",
+            "₹500 for every race, competitive or non-competitive. सभी दौड़ों के लिए ₹500।",
             "Competitive (cash prizes): 21 KM and 10 KM.",
             "Non-competitive: 21 KM, 10 KM and 6 KM.",
           ],

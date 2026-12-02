@@ -165,15 +165,13 @@ export const raigarh: EventConfig = {
       },
     ],
   },
-  // ₹500 + tax for every race. Competitive (prize money): 21 & 10 KM. Non-competitive: 21, 10 & 6 KM.
+  // ₹500 flat for every race (no tax line). Competitive (prize money): 21 & 10 KM. Non-competitive: 21, 10 & 6 KM.
   fees: [
     {
       title: "Competitive",
       titleHi: "नकद पुरस्कार (इनाम) इच्छुक पंजीकरण",
       badge: "Cash prizes",
       price: 500,
-      tax: "+ tax",
-      taxHi: "₹500 + टैक्स",
       categories: ["21 KM Half Marathon", "10 KM Beginners Delight"],
       note: "Register in this category if you are running for prize money. Prize amounts to be announced.",
       featured: true,
@@ -183,8 +181,6 @@ export const raigarh: EventConfig = {
       titleHi: "सामान्य पंजीकरण (बिना इनाम के)",
       badge: "No prizes",
       price: 500,
-      tax: "+ tax",
-      taxHi: "₹500 + टैक्स",
       categories: ["21 KM Half Marathon", "10 KM Beginners Delight", "6 KM Dream Run"],
       note: "Same race, timed, without prize money.",
     },

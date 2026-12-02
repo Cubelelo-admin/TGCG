@@ -40,6 +40,7 @@ export default async function RegisterPageContent({
           eventName={event.name}
           eventShortName={getEventProfile(event.slug).shortName}
           gstPercent={getEventProfile(event.slug).gstPercent}
+          priceNote={getEventProfile(event.slug).priceNote}
           initialCategoryId={initialCategoryId}
         />
       </div>

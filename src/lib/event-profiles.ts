@@ -54,6 +54,8 @@ export type EventProfile = {
    * Applied server-side in /api/register; the stored amount_inr is the GST-inclusive amount actually charged.
    */
   gstPercent: number;
+  /** Small print under the checkout total when no GST is added; null shows nothing. */
+  priceNote: string | null;
 };
 
 /** Amount including GST, rounded to the paisa. Shared by the checkout summary and /api/register so both agree. */
@@ -86,6 +88,7 @@ const PROFILES: Record<string, EventProfile> = {
     aisensyRegistrationCampaignEnv: "AISENSY_REGISTRATION_CAMPAIGN",
     aisensyBookingSummaryCampaignEnv: "AISENSY_BOOKING_SUMMARY_CAMPAIGN",
     gstPercent: 0, // live pricing (₹1,750 / ₹1,450) is charged as-is — don't change without the organiser's say-so
+    priceNote: "Prices are excluding GST and Booking Fees",
   },
 
   // Keep in sync with the events row (supabase/migrations/0034_raigarh_2027_details.sql) and the public
@@ -103,7 +106,8 @@ const PROFILES: Record<string, EventProfile> = {
     showWaGroups: false,
     aisensyRegistrationCampaignEnv: "AISENSY_REGISTRATION_CAMPAIGN_RAIGARH",
     aisensyBookingSummaryCampaignEnv: "AISENSY_BOOKING_SUMMARY_CAMPAIGN_RAIGARH",
-    gstPercent: 18, // ₹500 + 18% GST = ₹590 per race
+    gstPercent: 0, // flat ₹500 per race, no tax line (organiser, 2 Dec 2026)
+    priceNote: null,
   },
 };
 

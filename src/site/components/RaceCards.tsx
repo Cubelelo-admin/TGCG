@@ -6,7 +6,7 @@ type Prices = Record<string, { from: number; competitive?: number; tax?: string;
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
 // "Entry from" only when the competitive entry really costs more (Raipur ₹1,450 / ₹1,750); when both cost the
-// same (Raigarh ₹500 + tax) the card gives one fee and says the competitive entry is the one with prizes.
+// same (Raigarh ₹500) the card gives one fee and says the competitive entry is the one with prizes.
 function RacePrice({ p }: { p: Prices[string] }) {
   const dearer = p.competitive !== undefined && p.competitive > p.from;
   return (

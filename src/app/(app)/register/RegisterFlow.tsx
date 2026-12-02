@@ -84,6 +84,7 @@ export default function RegisterFlow({
   eventName,
   eventShortName,
   gstPercent,
+  priceNote,
   initialCategoryId,
 }: {
   categories: TicketCategory[];
@@ -93,6 +94,8 @@ export default function RegisterFlow({
   eventShortName: string;
   /** GST added on top at checkout (0 = prices charged as-is); /api/register applies the same rate. */
   gstPercent: number;
+  /** Small print under the checkout total when no GST is added (null = none). */
+  priceNote: string | null;
   initialCategoryId?: string;
 }) {
   const router = useRouter();
@@ -743,6 +746,7 @@ export default function RegisterFlow({
         projectedTotal={projectedTotal}
         projectedPayable={projectedPayable}
         gstPercent={gstPercent}
+        priceNote={priceNote}
         projectedCount={projectedCount}
         checkoutLabel={submitting ? "Processing..." : `Checkout — Pay ₹${projectedPayable.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`}
         childCategory={childCategory}
@@ -809,6 +813,7 @@ function AttendeeStep({
   projectedTotal,
   projectedPayable,
   gstPercent,
+  priceNote,
   projectedCount,
   checkoutLabel,
   childCategory,
@@ -877,6 +882,7 @@ function AttendeeStep({
   projectedTotal: number;
   projectedPayable: number;
   gstPercent: number;
+  priceNote: string | null;
   projectedCount: number;
   checkoutLabel: string;
   childCategory: TicketCategory | null;
@@ -912,6 +918,7 @@ function AttendeeStep({
             total={projectedTotal}
             payable={projectedPayable}
             gstPercent={gstPercent}
+            priceNote={priceNote}
             itemCount={projectedCount}
           />
         )}
@@ -1845,6 +1852,7 @@ function SummaryCard({
   total,
   payable,
   gstPercent,
+  priceNote,
   itemCount,
 }: {
   title?: string;
@@ -1855,6 +1863,7 @@ function SummaryCard({
   /** What Razorpay will charge: total plus GST. */
   payable: number;
   gstPercent: number;
+  priceNote: string | null;
   itemCount: number;
 }) {
   const inr = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
@@ -1949,9 +1958,9 @@ function SummaryCard({
             {inr(payable)}
           </span>
         </div>
-        <p className="mt-1 text-xs text-[#9ca3af]">
-          {gstPercent > 0 ? `Total includes ${gstPercent}% GST` : "Prices are excluding GST and Booking Fees"}
-        </p>
+        {(gstPercent > 0 || priceNote) && (
+          <p className="mt-1 text-xs text-[#9ca3af]">{gstPercent > 0 ? `Total includes ${gstPercent}% GST` : priceNote}</p>
+        )}
       </div>
     </div>
   );
