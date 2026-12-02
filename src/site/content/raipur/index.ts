@@ -74,18 +74,18 @@ export const raipur: EventConfig = {
     feedUrl: "https://feeds.behold.so/RllO5qQan1FzSiBbO2Hh",
   },
   nav: [
-    // Order follows tgcg.run: Registration (header button) → Race Information → Comrades Qualifier → Training → Gallery → Contacts
+    // Order: the first six show in the header bar; the rest sit under "More".
     { href: "/race-info", label: "Race Info", labelHi: "जानकारी" },
     { href: "/course-map", label: "Course Map", labelHi: "रूट मैप" },
-    { href: "/comrades-qualifier", label: "Comrades Qualifier" },
-    { href: "/training", label: "Training", labelHi: "ट्रेनिंग" },
+    { href: "/races", label: "Races & Fees", labelHi: "दौड़" },
+    { href: "/race-day", label: "Race Day", labelHi: "रेस डे" },
+    { href: "/pace-calculator", label: "Pace Calculator", labelHi: "पेस कैलकुलेटर" },
     { href: "/gallery", label: "Gallery", labelHi: "गैलरी" },
-    { href: "/contact", label: "Contact", labelHi: "संपर्क" },
-    { href: "/races", label: "Races & Fees", labelHi: "दौड़", more: true },
-    { href: "/race-day", label: "Race Day", labelHi: "रेस डे", more: true },
+    { href: "/comrades-qualifier", label: "Comrades Qualifier", more: true },
+    { href: "/training", label: "Training", labelHi: "ट्रेनिंग", more: true },
     { href: "/rules", label: "Rules & FAQ", labelHi: "नियम", more: true },
-    { href: "/pace-calculator", label: "Pace Calculator", labelHi: "पेस कैलकुलेटर", more: true },
     { href: "/results", label: "Results & Certificates", labelHi: "परिणाम", more: true },
+    { href: "/contact", label: "Contact", labelHi: "संपर्क", more: true },
   ],
   races: [
     {

@@ -58,17 +58,17 @@ export const raigarh: EventConfig = {
     // feedUrl: "https://feeds.behold.so/XXXXXXXX",
   },
   nav: [
-    // Same order as Raipur / tgcg.run: Registration (header button) → Race Information → Training → Gallery → Contacts
+    // Order: the first six show in the header bar; the rest sit under "More".
     { href: "/race-info", label: "Race Info", labelHi: "जानकारी" },
     { href: "/course-map", label: "Course Map", labelHi: "रूट मैप" },
-    { href: "/training", label: "Training", labelHi: "ट्रेनिंग" },
+    { href: "/races", label: "Races & Fees", labelHi: "दौड़" },
+    { href: "/race-day", label: "Race Day", labelHi: "रेस डे" },
+    { href: "/pace-calculator", label: "Pace Calculator", labelHi: "पेस कैलकुलेटर" },
     { href: "/gallery", label: "Gallery", labelHi: "गैलरी" },
-    { href: "/contact", label: "Contact", labelHi: "संपर्क" },
-    { href: "/races", label: "Races & Fees", labelHi: "दौड़", more: true },
-    { href: "/race-day", label: "Race Day", labelHi: "रेस डे", more: true },
+    { href: "/training", label: "Training", labelHi: "ट्रेनिंग", more: true },
     { href: "/rules", label: "Rules & FAQ", labelHi: "नियम", more: true },
-    { href: "/pace-calculator", label: "Pace Calculator", labelHi: "पेस कैलकुलेटर", more: true },
     { href: "/results", label: "Results & Certificates", labelHi: "परिणाम", more: true },
+    { href: "/contact", label: "Contact", labelHi: "संपर्क", more: true },
   ],
   // 21 / 10 / 6 KM. Same timing pattern as the series, with 21 KM starting 6:00 AM and 10 KM 6:45 AM
   // (assembly, warm-up and course-close shifted with the start). Min. ages same as Raipur.

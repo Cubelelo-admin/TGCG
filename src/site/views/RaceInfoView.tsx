@@ -4,6 +4,7 @@ import PageHero from "@/site/components/PageHero";
 import RegisterCta from "@/site/components/RegisterCta";
 import FacilityIcon from "@/site/components/FacilityIcon";
 import VenueMap,{ directionsUrl, hasVenueMap } from "@/site/components/VenueMap";
+import BibSearch from "@/site/components/BibSearch";
 import BibVenue from "@/site/components/BibVenue";
 import type { EventConfig } from "@/site/content/types";
 import { allDayCalendarUrl, googleCalendarUrl, isPlaceholderTime, SITE_URL } from "@/site/lib/event";
@@ -40,6 +41,7 @@ export default function RaceInfoView({ e }: { e: EventConfig }) {
     ["#dates", "Key dates"],
     ...(timed.length ? [["#timings", "Timings"]] : []),
     ["#bib", "BIB collection"],
+    ["#find-bib", "Find your BIB"],
     ["#course", "Course"],
     ...(e.rules ? [["#rules", "Rules & FAQ"]] : []),
     ...(e.facilities ? [["#facilities", "Facilities"]] : []),
@@ -138,6 +140,40 @@ export default function RaceInfoView({ e }: { e: EventConfig }) {
                 </tbody>
               </table>
             </div>
+            <div className="course-strip reveal" id="course">
+              <div>
+                <h3>Interactive course map</h3>
+                <p className="hi">सभी दौड़ों का रूट मैप</p>
+                <p className="muted">Route, km markers, U-turns, elevation and parking for every race. Tap your distance:</p>
+              </div>
+              {e.courseMap ? (
+                <div className="btn-row">
+                  {e.races
+                    .filter((r) => r.courseMapId)
+                    .map((r) => (
+                      <Link
+                        key={r.slug}
+                        href={`${e.basePath}/course-map#${r.courseMapId}`}
+                        className="btn btn-ghost"
+                        style={{ "--race": r.color } as React.CSSProperties}
+                      >
+                        <span className="race-dot" aria-hidden="true" />
+                        {r.distance.replace(/.d+/, "").replace(" KM", "K")}
+                      </Link>
+                    ))}
+                </div>
+              ) : routes.length ? (
+                <div className="btn-row">
+                  {routes.map((r) => (
+                    <a key={r.slug} href={r.routeUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
+                      {r.distance.replace(/.d+/, "").replace(" KM", "K")} ↗
+                    </a>
+                  ))}
+                </div>
+              ) : (
+                <p className="muted">Route maps will be published soon.</p>
+              )}
+            </div>
             <div className="center mt">
               <Link href={`${e.basePath}/race-day`} className="link">
                 Full race-morning timeline →
@@ -204,54 +240,21 @@ export default function RaceInfoView({ e }: { e: EventConfig }) {
             )}
           </article>
 
-          {e.courseMap ? (
-            <article className="info-card course-map-card reveal" id="course">
-              <h3>Interactive course map</h3>
-              <p className="hi">सभी दौड़ों का रूट मैप</p>
-              <p className="muted">Route, km markers, U-turns, elevation and parking for every race. Tap your distance:</p>
-              <div className="btn-row">
-                {e.races
-                  .filter((r) => r.courseMapId)
-                  .map((r) => (
-                    <Link
-                      key={r.slug}
-                      href={`${e.basePath}/course-map#${r.courseMapId}`}
-                      className="btn btn-ghost"
-                      style={{ "--race": r.color } as React.CSSProperties}
-                    >
-                      <span className="race-dot" aria-hidden="true" />
-                      {r.distance.replace(/\.\d+/, "").replace(" KM", "K")}
-                    </Link>
-                  ))}
-              </div>
-              <Link href={`${e.basePath}/course-map`} className="link">
-                Open the course map →
-              </Link>
-            </article>
-          ) : (
-          <article className="info-card reveal" id="course">
-            <h3>Run tracks</h3>
-            {routes.length ? (
-              <ul className="plain">
-                {routes.map((r) => (
-                  <li key={r.slug}>
-                    <a href={r.routeUrl} target="_blank" rel="noopener noreferrer" className="link">
-                      {r.name} ({r.distance}){r.track ? ` · ${r.track}` : ""} ↗
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="muted">Route maps will be published soon.</p>
-            )}
-          </article>
-          )}
+          <BibSearch />
 
           <article className="info-card reveal">
             <h3>Before you register</h3>
             <ul className="plain">
-              <li>All runs are timed and finishers get a timing certificate.</li>
-              {e.prizes && <li>Running for prize money? Register in the competitive category.</li>}
+              <li>
+                All runs are timed and finishers get a timing certificate.
+                <span className="hi">सभी दौड़ टाइम्ड हैं और फ़िनिश करने वालों को टाइमिंग सर्टिफ़िकेट मिलेगा।</span>
+              </li>
+              {e.prizes && (
+                <li>
+                  Running for prize money? Register in the competitive category.
+                  <span className="hi">इनामी राशि के लिए दौड़ रहे हैं? कॉम्पिटिटिव श्रेणी में पंजीकरण करें।</span>
+                </li>
+              )}
               <li>
                 Please read the{" "}
                 {e.rules ? (
@@ -262,8 +265,12 @@ export default function RaceInfoView({ e }: { e: EventConfig }) {
                   "rules, regulations and FAQ"
                 )}{" "}
                 before registering.
+                <span className="hi">पंजीकरण से पहले नियम, शर्तें और FAQ ज़रूर पढ़ें।</span>
               </li>
-              <li>The form is in English. Ask someone for help if you need it; every section must be filled in.</li>
+              <li>
+                The form is in English. Ask someone for help if you need it; every section must be filled in.
+                <span className="hi">फ़ॉर्म अंग्रेज़ी में है। ज़रूरत हो तो किसी की मदद लें; हर हिस्सा भरना ज़रूरी है।</span>
+              </li>
             </ul>
           </article>
         </div>

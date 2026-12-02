@@ -3322,6 +3322,44 @@ iframe {
   height: 100%;
   border: 0;
 }
+/* Course map strip under the timings table on Race Info */
+.course-strip {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  background: var(--white);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  box-shadow: var(--shadow);
+}
+.course-strip h3 {
+  margin: 0;
+}
+.course-strip .muted {
+  margin: 6px 0 0;
+}
+.course-strip .btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.course-strip .btn-row .btn {
+  padding: 8px 14px;
+  font-size: 0.88rem;
+}
+/* Find your BIB (placeholder until the lookup is connected) */
+.bib-search .results-row input {
+  font-size: 1rem;
+  min-width: 0;
+}
+.bib-search input:disabled,
+.bib-search button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 .course-map-card .btn-row {
   display: flex;
   flex-wrap: wrap;
