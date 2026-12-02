@@ -442,3 +442,70 @@ async function sendEmailConfirmation(
     });
   }
 }
+
+/**
+ * "Kit collected" WhatsApp (kit flow v2, 0037): after the desk's third scan, each runner in the
+ * order with a phone gets one message. Child runners have no phone and are skipped. Template
+ * params, in order: name, BIB, T-shirt size, time collected (IST). Unset campaign env var = skipped.
+ * Never throws: the kit is already handed over, a failed message only goes to wa_message_log.
+ */
+export async function notifyKitCollected(registrationIds: string[]) {
+  if (registrationIds.length === 0) return;
+  const supabase = createServiceClient();
+  const { data } = await supabase
+    .from("registrations")
+    .select("id, full_name, phone, phone_country_code, bib_number, tshirt_size, events(slug)")
+    .in("id", registrationIds);
+  type Row = {
+    id: string;
+    full_name: string;
+    phone: string | null;
+    phone_country_code: string;
+    bib_number: string | null;
+    tshirt_size: string | null;
+    events: { slug: string } | null;
+  };
+  const at = new Date().toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+  await Promise.all(
+    ((data ?? []) as unknown as Row[]).map(async (r) => {
+      if (!r.phone) return;
+      const profile = getEventProfile(r.events?.slug);
+      const campaignName = campaignFor(profile.aisensyKitCollectedCampaignEnv);
+      if (!campaignName) {
+        console.warn(`${profile.aisensyKitCollectedCampaignEnv} not set — skipping kit-collected WhatsApp`);
+        return;
+      }
+      try {
+        const result = await sendWhatsAppTemplate({
+          campaignName,
+          destinationPhoneE164: `${r.phone_country_code}${r.phone}`,
+          userName: r.full_name,
+          templateParams: [r.full_name, r.bib_number ?? "—", r.tshirt_size ?? "—", at],
+        });
+        await supabase.from("wa_message_log").insert({
+          registration_id: r.id,
+          channel: "whatsapp",
+          template_name: campaignName,
+          status: "sent",
+          provider_message_id: (result.submitted_message_id as string) ?? null,
+        });
+      } catch (err) {
+        console.error("AiSensy kit-collected send failed", err);
+        await supabase.from("wa_message_log").insert({
+          registration_id: r.id,
+          channel: "whatsapp",
+          template_name: campaignName,
+          status: "failed",
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    })
+  );
+}

@@ -8,13 +8,22 @@ import { KIND_LABEL, buzz, chime, elapsed, postExpo, useLatestReply, usePoll } f
 
 const MAX_RUNNERS = 10;
 const STATION_KEY = "tgcg.desk.station";
-/** Crate label (D1-S2 / D1-L1) or order code (O-0012): the handover path. Anything else is a runner pass / BIB. */
-const HANDOVER_CODE = /^(D\d+-[SL]\d+|O-\d+)$/i;
+/**
+ * Pigeonhole label (A1..C4 since 0037; D1-S2 / D1-L1 before) or order code (O-0012): the handover
+ * path. Anything else is a runner pass / BIB. Registration and booking codes (TGCG-0001,
+ * TGCG-G-0001) and numeric BIBs never match.
+ */
+const HANDOVER_CODE = /^([A-Z]{1,3}\d{1,2}|D\d+-[SL]\d+|O-\d+)$/i;
+/** A bag box (BAG-A) or a carton (CT-000123): never the first scan at the desk. */
+const STOCK_CODE = /^(BAG-[A-Z]+|CT-\d+)$/i;
+
+/** The desk's bag box. Same rule as bagBoxCode in lib/expo (server-only) and kit_handover (0037). */
+const bagBox = (station: string) => `BAG-${station.toUpperCase()}`;
 
 /**
- * kit_create_order (0030) still says "crate" when the desk is full: "No free [large ]crate at D1:
- * wait for one to be handed over". Changing it would mean replacing the function, so the desk
- * recognises it and words it itself (spec §4.4).
+ * Before 0037, kit_create_order said "crate" when the desk was full: "No free [large ]crate at D1:
+ * wait for one to be handed over". The desk recognises it and words it itself (spec §4.4). Since
+ * 0037 the message already says "pigeonhole".
  */
 function noFreePigeonhole(message: string): Alert | null {
   const m = /^No free (large )?crate at ([^\s:]+)/.exec(message);
@@ -68,7 +77,8 @@ export default function DeskStation({
   const [busy, setBusy] = useState(false);
   const [lookup, setLookup] = useState<DeskLookup | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
-  const [preview, setPreview] = useState<DeskOrder | null>(null);
+  // The order in the handover pop-up; holeScanned = opened by scanning its pigeonhole (1st of the 3 scans done).
+  const [preview, setPreview] = useState<{ order: DeskOrder; holeScanned: boolean } | null>(null);
   const [cancelling, setCancelling] = useState<DeskOrder | null>(null);
   const readySeen = useRef<Set<string> | null>(null);
   const latest = useLatestReply();
@@ -129,6 +139,11 @@ export default function DeskStation({
   async function onScan(raw: string) {
     if (!station) return;
     const value = raw.trim();
+    if (STOCK_CODE.test(value)) {
+      setBanner({ tone: "warn", title: `${value.toUpperCase()} isn't a runner or a pigeonhole`, text: "Scan the pigeonhole first, then the bag box." });
+      buzz();
+      return;
+    }
     setBusy(true);
     if (HANDOVER_CODE.test(value)) {
       const res = await postExpo<{ order?: DeskOrder }>({ action: "order-preview", eventId, code: value });
@@ -139,7 +154,8 @@ export default function DeskStation({
         return;
       }
       setBanner(null);
-      setPreview(res.order);
+      // Scanning the pigeonhole label is the handover's 1st scan; the order code is not.
+      setPreview({ order: res.order, holeScanned: value.toUpperCase() === res.order.crate?.toUpperCase() });
       return;
     }
 
@@ -181,11 +197,11 @@ export default function DeskStation({
     void refreshBoard();
   }
 
-  async function handOver(order: DeskOrder) {
-    // Instant at the desk: the pop-up closes and the order moves to "handed over" on tap, and the
-    // scanner stays free for the next runner. The pop-up only offers this for a Ready order at this
-    // desk, so the server almost always agrees; if it doesn't, the error replaces the banner and the
-    // refresh below puts the order back.
+  async function handOver(order: DeskOrder, bags: number, runnerCode: string) {
+    // Instant at the desk: on the runner's QR (the 3rd scan) the pop-up closes, the order moves to
+    // "handed over" and the scanner is free for the next runner. The pop-up has already checked the
+    // pigeonhole, the bag box and the QR against the order, so the server almost always agrees; if
+    // it doesn't, the error replaces the banner and the refresh below puts the order back.
     latest.drop(); // a board poll already on its way would still list it as Ready
     setPreview(null);
     const handed: DeskOrder = { ...order, status: "fulfilled", fulfilledAt: new Date().toISOString() };
@@ -194,11 +210,25 @@ export default function DeskStation({
         ...b,
         open: b.open.filter((o) => o.id !== order.id),
         recent: [handed, ...b.recent.filter((o) => o.id !== order.id)].slice(0, Math.max(b.recent.length, 1)),
+        bagBox: b.bagBox && { ...b.bagBox, count: Math.max(0, b.bagBox.count - bags) },
       }
     );
-    setBanner({ tone: "done", title: `Handed over ${order.code}`, text: order.crate ? `Pigeonhole ${order.crate} is free` : undefined });
+    setBanner({
+      tone: "done",
+      title: `Handed over ${order.code}`,
+      text: [order.crate ? `Pigeonhole ${order.crate} is free` : null, bags ? `${bags} bag${bags === 1 ? "" : "s"} from ${bagBox(order.station)}` : null]
+        .filter(Boolean)
+        .join(" · "),
+    });
 
-    const res = await postExpo({ action: "fulfil", eventId, code: order.code });
+    const res = await postExpo({
+      action: "fulfil",
+      eventId,
+      code: order.code,
+      bagCode: bags > 0 ? bagBox(order.station) : null,
+      bags,
+      runnerCode,
+    });
     latest.drop(); // a poll sent while this was on its way may predate the hand-over
     if (!res.ok) {
       setBanner(alertFrom(false, res.message ?? "Could not hand over"));
@@ -210,7 +240,7 @@ export default function DeskStation({
   if (initialStations.length === 0) {
     return (
       <Banner tone="danger" title="No pigeonholes set up for this event">
-        Seed the desk pigeonholes first (kit_seed_pigeonholes in 0030), then reload this page.
+        An admin sets up the desks under Kit → Stock &amp; desks, then reload this page.
       </Banner>
     );
   }
@@ -247,6 +277,12 @@ export default function DeskStation({
             Free pigeonholes: {board.crates.free.small}/{board.crates.total.small} small · {board.crates.free.large}/
             {board.crates.total.large} large
           </span>
+        )}
+        {board?.bagBox && (
+          <StatusPill tone={board.bagBox.count < board.bagBox.threshold ? "warning" : "active"}>
+            {board.bagBox.code}: {board.bagBox.count} bag{board.bagBox.count === 1 ? "" : "s"}
+            {board.bagBox.count < board.bagBox.threshold ? " · restock called" : ""}
+          </StatusPill>
         )}
         {boardError && <StatusPill tone="expired">Connection problem: retrying</StatusPill>}
       </div>
@@ -299,7 +335,7 @@ export default function DeskStation({
                     <li key={o.id}>
                       <button
                         type="button"
-                        onClick={() => setPreview(o)}
+                        onClick={() => setPreview({ order: o, holeScanned: false })}
                         className="flex w-full items-center gap-3 rounded-8 border border-[#ABEFC6] bg-tint-green px-4 py-3 text-left hover:border-[#75E0A7]"
                       >
                         <span className="font-mono text-24 font-semibold text-on-tint-green">{o.crate}</span>
@@ -367,17 +403,20 @@ export default function DeskStation({
         </div>
       )}
 
-      <HandoverModal
-        order={preview}
-        busy={busy}
-        canCancel={canCancel}
-        onClose={() => setPreview(null)}
-        onConfirm={handOver}
-        onCancelOrder={(o) => {
-          setPreview(null);
-          setCancelling(o);
-        }}
-      />
+      {preview && (
+        <HandoverModal
+          key={`${preview.order.id}:${preview.holeScanned}`}
+          order={preview.order}
+          holeScanned={preview.holeScanned}
+          canCancel={canCancel}
+          onClose={() => setPreview(null)}
+          onConfirm={handOver}
+          onCancelOrder={(o) => {
+            setPreview(null);
+            setCancelling(o);
+          }}
+        />
+      )}
       <CancelModal
         order={cancelling}
         onClose={() => setCancelling(null)}
@@ -487,44 +526,117 @@ function NewOrderCard({
   );
 }
 
+type HandoverStep = "hole" | "bags" | "runner";
+
+/**
+ * The handover (kit flow v2, 0037): 3 scans. 1) the pigeonhole (done already when the pop-up was
+ * opened by scanning it), 2) the desk's bag box once per runner who gets a bag (none for a child
+ * runner), 3) the runner's QR, or their booking's: that scan hands over. Each scan is checked here
+ * first; kit_handover checks all three again.
+ */
 function HandoverModal({
   order,
-  busy,
+  holeScanned,
   canCancel,
   onClose,
   onConfirm,
   onCancelOrder,
 }: {
-  order: DeskOrder | null;
-  busy: boolean;
+  order: DeskOrder;
+  holeScanned: boolean;
   canCancel: boolean;
   onClose: () => void;
-  onConfirm: (o: DeskOrder) => void;
+  onConfirm: (o: DeskOrder, bags: number, runnerCode: string) => void;
   onCancelOrder: (o: DeskOrder) => void;
 }) {
-  if (!order) return null;
+  const need = order.bagsNeeded;
+  const afterHole: HandoverStep = need > 0 ? "bags" : "runner";
+  const [step, setStep] = useState<HandoverStep>(holeScanned ? afterHole : "hole");
+  const [bags, setBags] = useState(0);
+  const [alert, setAlert] = useState<Alert | null>(null);
   const isReady = order.status === "ready";
+  const box = bagBox(order.station);
+  const hole = (order.crate ?? order.code).toUpperCase();
+
+  function wrong(title: string, text: string) {
+    setAlert({ tone: "error", title, text });
+    buzz();
+  }
+
+  function onScan(raw: string) {
+    const v = raw.trim().toUpperCase();
+    if (step === "hole") {
+      if (v === hole || v === order.code.toUpperCase()) {
+        setStep(afterHole);
+        setAlert({ tone: "done", title: `Pigeonhole ${hole} ✓` });
+      } else if (HANDOVER_CODE.test(v)) wrong(`Wrong pigeonhole: ${v}`, `This order is in ${hole}.`);
+      else wrong(`Scan pigeonhole ${hole} first`, "Then the bag box and the runner's QR.");
+      return;
+    }
+    if (step === "bags") {
+      if (v === box) {
+        const n = bags + 1;
+        setBags(n);
+        if (n >= need) setStep("runner");
+        setAlert({ tone: "done", title: `Bag ${n} of ${need} ✓`, text: n >= need ? "Now scan the runner's QR." : undefined });
+      } else if (/^BAG-/.test(v)) wrong(`Wrong bag box: ${v}`, `Bags for desk ${order.station} come from ${box}.`);
+      else wrong(`Scan the bag box ${box}`, `Once for each bag: ${need - bags} to go.`);
+      return;
+    }
+    // step === "runner"
+    if (v === box) {
+      wrong(`All ${need} bag${need === 1 ? "" : "s"} already scanned`, "Now scan the runner's QR.");
+      return;
+    }
+    const match = order.runners.some((r) => r.registrationCode?.toUpperCase() === v || r.bookingCode?.toUpperCase() === v);
+    // An order with no runner lines (a child runner alone) has nobody to match: as before 0037.
+    if (!match && order.runners.length > 0) {
+      wrong(`Not a runner of ${order.code}: ${v}`, "Scan the QR on the runner's ticket (or their booking).");
+      return;
+    }
+    onConfirm(order, bags, v);
+  }
+
+  const steps: { key: HandoverStep; label: string; done: boolean }[] = [
+    { key: "hole", label: `Scan pigeonhole ${hole}`, done: step !== "hole" },
+    ...(need > 0
+      ? [{ key: "bags" as const, label: `Scan bag box ${box} for each bag (${Math.min(bags, need)} of ${need})`, done: step === "runner" }]
+      : []),
+    { key: "runner", label: "Scan the runner's QR to hand over", done: false },
+  ];
+  const prompt = steps.find((s) => s.key === step)?.label ?? "";
+
   return (
     <Modal
       open
       title={`Pigeonhole ${order.crate ?? "—"} · ${order.code}`}
-      subtitle={isReady ? "Check the name and BIB with the runner, then hand over." : "Still being picked: not ready yet."}
+      subtitle={
+        isReady
+          ? `Check the name and BIB with the runner. ${need > 0 ? `${need} kit bag${need === 1 ? "" : "s"} from ${box}.` : "No kit bag (child runner)."}`
+          : "Still being picked: not ready yet."
+      }
       icon="handover"
       width={560}
       onClose={onClose}
       footer={
         <div className="flex w-full flex-wrap items-center justify-end gap-2">
           {canCancel && (
-            <Button variant="red" onClick={() => onCancelOrder(order)} disabled={busy} className="mr-auto">
+            <Button variant="red" onClick={() => onCancelOrder(order)} className="mr-auto">
               Cancel order
             </Button>
           )}
-          <Button onClick={onClose} disabled={busy}>
-            Close
-          </Button>
-          <Button variant="green" onClick={() => onConfirm(order)} disabled={busy || !isReady}>
-            {busy ? "Handing over…" : `Hand over ${order.runners.length} kit${order.runners.length === 1 ? "" : "s"}`}
-          </Button>
+          {isReady && (step !== (holeScanned ? afterHole : "hole") || bags > 0) && (
+            <Button
+              onClick={() => {
+                setStep(holeScanned ? afterHole : "hole");
+                setBags(0);
+                setAlert(null);
+              }}
+            >
+              Start again
+            </Button>
+          )}
+          <Button onClick={onClose}>Close</Button>
         </div>
       }
     >
@@ -548,6 +660,29 @@ function HandoverModal({
               {KIND_LABEL[t.kind]} {t.status === "done" ? "in pigeonhole" : "being picked"}
             </StatusPill>
           ))}
+        </div>
+      )}
+      {isReady && (
+        <div className="mt-4 flex flex-col gap-3 border-t border-line-secondary pt-4">
+          <ol className="flex flex-col gap-1.5">
+            {steps.map((s, i) => (
+              <li
+                key={s.key}
+                className={`flex items-center gap-2 text-14 ${s.key === step ? "font-semibold text-ink" : s.done ? "text-on-tint-green" : "text-ink-muted"}`}
+              >
+                <span
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-12 font-semibold ${
+                    s.done ? "bg-tint-green text-on-tint-green" : s.key === step ? "bg-dark text-white" : "bg-surface-tertiary text-ink-muted"
+                  }`}
+                >
+                  {s.done ? <Icon name="check" size={14} /> : i + 1}
+                </span>
+                {s.label}
+              </li>
+            ))}
+          </ol>
+          <ScanInput label={prompt} onScan={onScan} />
+          <ResultBanner banner={alert} />
         </div>
       )}
     </Modal>

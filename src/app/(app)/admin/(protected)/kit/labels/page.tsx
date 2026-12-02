@@ -4,7 +4,7 @@ import Link from "next/link";
 import { getAdminEvent } from "@/lib/admin-event";
 import { createServiceClient } from "@/lib/supabase/server";
 import { KIT_BIN_CODES } from "@/lib/kit";
-import { loadBibFileLabels, loadCrateLabels } from "@/lib/expo";
+import { loadBibFileLabels, loadCartonLabels, loadCrateLabels, loadStock } from "@/lib/expo";
 import { Card, EmptyState, PageHeader } from "@/components/ds";
 import PrintButton from "./PrintButton";
 
@@ -15,26 +15,26 @@ const qr = (text: string) => QRCode.toDataURL(text, { margin: 1, width: 220, err
 export default async function KitLabelsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; group?: string }>;
+  searchParams: Promise<{ type?: string; group?: string; from?: string; to?: string }>;
 }) {
   await requireAdmin();
-  const { type = "bags", group } = await searchParams;
+  const { type = "bags", group, from, to } = await searchParams;
   const { event } = await getAdminEvent();
   if (!event) return <EmptyState title="No event found." />;
 
   const labels: Label[] = [];
 
-  // Bins and crates are scanned by pickers and restock on the expo floor: bigger labels.
-  const large = type === "bins" || type === "crates";
+  // Bins, crates and cartons are scanned on the expo floor: bigger labels.
+  const large = type === "bins" || type === "crates" || type === "cartons";
 
   if (type === "bins") {
+    // T-shirt size boxes. No PACK bin since kit flow v2 (0037): the kit bag comes from each desk's bag box.
     for (const code of KIT_BIN_CODES) {
-      labels.push({
-        code,
-        title: code,
-        lines: [code === "PACK" ? "Accessory pack: clips, bottle, bag, napkin" : `T-shirt size ${code.slice(3)}`],
-        qr: await qr(code),
-      });
+      if (code === "PACK") continue;
+      labels.push({ code, title: code, lines: [`T-shirt size ${code.slice(3)}`, "Size box"], qr: await qr(code) });
+    }
+    for (const b of (await loadStock(event.id)).filter((s) => s.kind === "bag")) {
+      labels.push({ code: b.code, title: b.code, lines: [`Kit bags for desk ${b.station}`, "Scan once per bag at handover"], qr: await qr(b.code) });
     }
     // BIB files (files of 100 numbers): one per file holding an expo runner's BIB.
     for (const f of await loadBibFileLabels(event.id)) {
@@ -57,6 +57,16 @@ export default async function KitLabelsPage({
         // Short lines: the label prints at text-14 and truncates anything longer.
         lines: [`Desk ${c.station} pigeonhole`, c.size === "small" ? "Small: one runner" : "Large: group order"],
         qr: await qr(c.label),
+      });
+    }
+  } else if (type === "cartons") {
+    // Unused cartons (0037), or one batch's code range.
+    for (const c of await loadCartonLabels(event.id, from, to)) {
+      labels.push({
+        code: c.code,
+        title: c.kind === "tshirt" ? `${c.qty} × T-shirt ${c.size}` : `${c.qty} × kit bag`,
+        lines: [c.kind === "tshirt" ? `Goes into TS-${c.size}` : "Goes into a desk bag box", "Scan with the box at restock"],
+        qr: await qr(c.code),
       });
     }
   } else {
@@ -110,13 +120,22 @@ export default async function KitLabelsPage({
       <div className="print:hidden">
         <PageHeader
           title={
-            type === "bins" ? "Bin labels" : type === "crates" ? "Pigeonhole labels" : type === "groups" ? "Group-box labels" : "Expo bag labels"
+            type === "bins"
+              ? "Bin and box labels"
+              : type === "crates"
+                ? "Pigeonhole labels"
+                : type === "cartons"
+                  ? "Carton labels"
+                  : type === "groups"
+                    ? "Group-box labels"
+                    : "Expo bag labels"
           }
           subtitle={
             <>
               {labels.length} labels. Print on A4 sticker sheets (turn headers and footers off in the print dialog).{" "}
               {type === "bins" &&
-                "BIB files are worked out from today's paid expo runners: reprint after registrations close so every file has a label. "}
+                "BIB files are worked out from today's paid expo runners: reprint after registrations close so every file has a label. Bag boxes appear once the desks are set up. "}
+              {type === "cartons" && `Unused cartons${from || to ? ` ${from ?? "…"} to ${to ?? "…"}` : ""}. `}
               <Link href="/admin/kit" className="text-link underline decoration-dashed underline-offset-4">
                 Back to kit
               </Link>

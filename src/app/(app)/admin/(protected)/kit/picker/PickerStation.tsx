@@ -8,7 +8,8 @@ import { KIND_LABEL, buzz, chime, postExpo, useLatestReply, usePoll } from "../e
 import TaskScreen from "./TaskScreen";
 import { itemCount } from "./steps";
 
-const ALL_KINDS: ExpoKind[] = ["bib", "tshirt", "pack"];
+// Kit flow v2 (0037): no pack task any more, the kit bag is added at the desk.
+const ALL_KINDS: ExpoKind[] = ["bib", "tshirt"];
 
 /** How serious each task-scan answer is (kit_task_scan, 0035; spec §4.3). */
 const SCAN_TONE: Record<TaskScanResult, AlertTone> = {

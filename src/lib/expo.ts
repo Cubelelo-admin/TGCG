@@ -12,6 +12,14 @@ import { createServiceClient } from "@/lib/supabase/server";
 
 export type ExpoKind = "bib" | "tshirt" | "pack";
 export const KIND_LABEL: Record<ExpoKind, string> = { bib: "BIB", tshirt: "T-shirt", pack: "Accessory pack" };
+/**
+ * What pickers fetch since kit flow v2 (0037): the BIB and the T-shirt. The kit bag comes from the
+ * desk's bag box at handover; "pack" stays in ExpoKind for orders created before 0037.
+ */
+export const PICK_KINDS: ExpoKind[] = ["bib", "tshirt"];
+
+/** The desk's bag box, scanned at handover once per runner who gets a bag (0037). */
+export const bagBoxCode = (station: string) => `BAG-${station.toUpperCase()}`;
 
 /** Calls the dispatcher (expired offers → queue, queued tasks → free pickers). Every poll does this. */
 export async function dispatch(eventId: string) {
@@ -138,8 +146,31 @@ export interface DeskOrder {
   createdAt: string;
   readyAt: string | null;
   fulfilledAt: string | null;
-  runners: { name: string; bib: string | null; tshirt: string | null; category: string | null }[];
+  runners: {
+    name: string;
+    bib: string | null;
+    tshirt: string | null;
+    category: string | null;
+    /** The runner's QR (registration code) and their booking's code: either one completes the handover. */
+    registrationCode: string | null;
+    bookingCode: string | null;
+  }[];
   tasks: { kind: ExpoKind; status: TaskStatus }[];
+  /** Kit bags handed over from the desk's bag box: runners without a bag yet, child runners excluded. Mirrors kit_bag_runners (0037). */
+  bagsNeeded: number;
+}
+
+/** One stock box (0037): a T-shirt size box (TS-M) or a desk's bag box (BAG-A). */
+export interface StockBox {
+  code: string;
+  kind: "tshirt" | "bag";
+  size: string | null;
+  station: string | null;
+  count: number;
+  /** Below this the box has a refill alert. */
+  threshold: number;
+  /** The box size (settings), for a fill bar. */
+  cap: number;
 }
 
 export interface DeskBoard {
@@ -149,6 +180,8 @@ export interface DeskBoard {
   /** Last few handed over at this station, newest first. */
   recent: DeskOrder[];
   crates: { free: { small: number; large: number }; total: { small: number; large: number } };
+  /** This desk's bag box, null before the desks are set up (0037). */
+  bagBox: StockBox | null;
 }
 
 type OrderRow = {
@@ -164,23 +197,37 @@ type OrderRow = {
   kit_order_lines: {
     registration_id: string;
     status: string;
-    registrations: { full_name: string; bib_number: string | null; tshirt_size: string | null; ticket_categories: { name: string } | null } | null;
+    kind: ExpoKind;
+    registrations: {
+      full_name: string;
+      bib_number: string | null;
+      tshirt_size: string | null;
+      registration_code: string | null;
+      ticket_categories: { name: string } | null;
+      registration_groups: { booking_code: string | null } | null;
+    } | null;
   }[];
 };
 const ORDER_COLS =
-  "id, code, station, status, created_at, ready_at, fulfilled_at, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label), kit_tasks!kit_tasks_order_id_fkey(kind, status), kit_order_lines!kit_order_lines_order_id_fkey(registration_id, status, registrations(full_name, bib_number, tshirt_size, ticket_categories(name)))";
+  "id, code, station, status, created_at, ready_at, fulfilled_at, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label), kit_tasks!kit_tasks_order_id_fkey(kind, status), kit_order_lines!kit_order_lines_order_id_fkey(registration_id, status, kind, registrations(full_name, bib_number, tshirt_size, registration_code, ticket_categories(name), registration_groups(booking_code)))";
 
 function toDeskOrder(o: OrderRow): DeskOrder {
   const seen = new Set<string>();
   const runners: DeskOrder["runners"] = [];
-  for (const l of o.kit_order_lines) {
+  const live = o.kit_order_lines.filter((l) => l.status !== "cancelled");
+  const hasBag = new Set(live.filter((l) => l.kind === "pack").map((l) => l.registration_id));
+  let bagsNeeded = 0;
+  for (const l of live) {
     if (seen.has(l.registration_id) || !l.registrations) continue;
     seen.add(l.registration_id);
+    if (l.registrations.bib_number !== "SUPERHERO" && !hasBag.has(l.registration_id)) bagsNeeded += 1;
     runners.push({
       name: l.registrations.full_name,
       bib: l.registrations.bib_number,
       tshirt: l.registrations.tshirt_size,
       category: l.registrations.ticket_categories?.name ?? null,
+      registrationCode: l.registrations.registration_code,
+      bookingCode: l.registrations.registration_groups?.booking_code ?? null,
     });
   }
   const kindOrder: ExpoKind[] = ["bib", "tshirt", "pack"];
@@ -194,14 +241,141 @@ function toDeskOrder(o: OrderRow): DeskOrder {
     readyAt: o.ready_at,
     fulfilledAt: o.fulfilled_at,
     runners: runners.sort((a, b) => a.name.localeCompare(b.name)),
-    tasks: [...o.kit_tasks].sort((a, b) => kindOrder.indexOf(a.kind) - kindOrder.indexOf(b.kind)),
+    tasks: [...o.kit_tasks]
+      .filter((t) => t.status !== "cancelled")
+      .sort((a, b) => kindOrder.indexOf(a.kind) - kindOrder.indexOf(b.kind)),
+    bagsNeeded,
   };
 }
 
+/**
+ * Pigeonholes still in use: retired ones (0037, kit_setup_desks) are left out. Before 0037 there is
+ * no retired_at column, so a failed filter falls back to every pigeonhole.
+ */
+async function currentHoles<T>(eventId: string, cols: string, station?: string): Promise<T[]> {
+  const supabase = createServiceClient();
+  const base = () => {
+    const q = supabase.from("kit_pigeonholes").select(cols).eq("event_id", eventId);
+    return station ? q.eq("station", station) : q;
+  };
+  const first = await base().is("retired_at", null);
+  if (!first.error) return (first.data ?? []) as T[];
+  const all = await base();
+  if (all.error) console.error("kit_pigeonholes read failed", all.error);
+  return (all.data ?? []) as T[];
+}
+
+/** The desks: stations with a current pigeonhole, plus a retired desk that still has an open order to finish. */
 export async function listStations(eventId: string): Promise<string[]> {
-  const { data, error } = await createServiceClient().from("kit_pigeonholes").select("station").eq("event_id", eventId);
-  if (error) console.error("listStations failed", error);
-  return [...new Set(((data ?? []) as { station: string }[]).map((r) => r.station))].sort();
+  const [holes, open] = await Promise.all([
+    currentHoles<{ station: string }>(eventId, "station"),
+    createServiceClient()
+      .from("kit_orders")
+      .select("station, pigeonhole_id")
+      .eq("event_id", eventId)
+      .in("status", ["picking", "ready"])
+      .limit(500),
+  ]);
+  const set = new Set(holes.map((r) => r.station));
+  // Desk-collect orders (station "S") have no pigeonhole and are never open; skip anything without one.
+  for (const r of (open.data ?? []) as { station: string; pigeonhole_id: string | null }[]) if (r.pigeonhole_id) set.add(r.station);
+  return [...set].sort();
+}
+
+/* ------------------------------------------------------------------ stock */
+
+/** Stock settings (0037), or the defaults when the event has none yet. */
+export interface StockSettings {
+  tshirtCap: number;
+  bagCap: number;
+  thresholdPct: number;
+}
+export const DEFAULT_STOCK_SETTINGS: StockSettings = { tshirtCap: 40, bagCap: 30, thresholdPct: 30 };
+
+/** Same rule as kit_stock_threshold (0037): below ceil(box size × % / 100) the box has an alert. */
+export function stockThreshold(s: StockSettings, kind: "tshirt" | "bag") {
+  return Math.ceil(((kind === "tshirt" ? s.tshirtCap : s.bagCap) * s.thresholdPct) / 100);
+}
+
+export async function loadStockSettings(eventId: string): Promise<StockSettings> {
+  const { data } = await createServiceClient()
+    .from("kit_stock_settings")
+    .select("tshirt_cap, bag_cap, threshold_pct")
+    .eq("event_id", eventId)
+    .maybeSingle();
+  return data ? { tshirtCap: data.tshirt_cap, bagCap: data.bag_cap, thresholdPct: data.threshold_pct } : { ...DEFAULT_STOCK_SETTINGS };
+}
+
+const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
+
+/** Every stock box: T-shirt sizes in size order, then the bag boxes by desk. Empty until the desks are set up. */
+export async function loadStock(eventId: string, settings?: StockSettings): Promise<StockBox[]> {
+  const [rows, s] = await Promise.all([
+    createServiceClient().from("kit_stock").select("code, kind, size, station, count").eq("event_id", eventId),
+    settings ?? loadStockSettings(eventId),
+  ]);
+  if (rows.error) return []; // before 0037
+  type Row = { code: string; kind: "tshirt" | "bag"; size: string | null; station: string | null; count: number };
+  const rank = (b: Row) => (b.kind === "tshirt" ? SIZE_ORDER.indexOf(b.size ?? "") : 100);
+  return ((rows.data ?? []) as Row[])
+    .sort((a, b) => rank(a) - rank(b) || a.code.localeCompare(b.code))
+    .map((b) => ({ ...b, threshold: stockThreshold(s, b.kind), cap: b.kind === "tshirt" ? s.tshirtCap : s.bagCap }));
+}
+
+export interface CartonBatch {
+  kind: "tshirt" | "bag";
+  size: string | null;
+  qty: number;
+  first: string;
+  last: string;
+  total: number;
+  unused: number;
+  createdAt: string;
+}
+
+/** Cartons grouped into the batches they were made in (same minute, kind, size and quantity), newest first. */
+export async function loadCartonBatches(eventId: string): Promise<CartonBatch[]> {
+  const { data, error } = await createServiceClient()
+    .from("kit_cartons")
+    .select("code, kind, size, qty, status, created_at")
+    .eq("event_id", eventId)
+    .order("code", { ascending: true })
+    .limit(5000);
+  if (error) return [];
+  type Row = { code: string; kind: "tshirt" | "bag"; size: string | null; qty: number; status: string; created_at: string };
+  const batches = new Map<string, CartonBatch>();
+  for (const c of (data ?? []) as Row[]) {
+    const key = `${c.created_at.slice(0, 16)}|${c.kind}|${c.size}|${c.qty}`;
+    const b = batches.get(key) ?? { kind: c.kind, size: c.size, qty: c.qty, first: c.code, last: c.code, total: 0, unused: 0, createdAt: c.created_at };
+    b.last = c.code;
+    b.total += 1;
+    if (c.status === "new") b.unused += 1;
+    batches.set(key, b);
+  }
+  return [...batches.values()].sort((a, b) => b.first.localeCompare(a.first));
+}
+
+export interface CartonLabel {
+  code: string;
+  kind: "tshirt" | "bag";
+  size: string | null;
+  qty: number;
+}
+
+/** Unused cartons for printing, optionally one code range (a batch). */
+export async function loadCartonLabels(eventId: string, from?: string, to?: string): Promise<CartonLabel[]> {
+  let q = createServiceClient()
+    .from("kit_cartons")
+    .select("code, kind, size, qty")
+    .eq("event_id", eventId)
+    .eq("status", "new")
+    .order("code")
+    .limit(2000);
+  if (from) q = q.gte("code", from.toUpperCase());
+  if (to) q = q.lte("code", to.toUpperCase());
+  const { data, error } = await q;
+  if (error) return [];
+  return (data ?? []) as CartonLabel[];
 }
 
 export async function loadDeskBoard(eventId: string, station: string | null): Promise<DeskBoard> {
@@ -209,10 +383,10 @@ export async function loadDeskBoard(eventId: string, station: string | null): Pr
   const stations = await listStations(eventId);
   const empty = { small: 0, large: 0 };
   if (!station || !stations.includes(station)) {
-    return { stations, open: [], recent: [], crates: { free: { ...empty }, total: { ...empty } } };
+    return { stations, open: [], recent: [], crates: { free: { ...empty }, total: { ...empty } }, bagBox: null };
   }
 
-  const [open, recent, holes] = await Promise.all([
+  const [open, recent, holes, stock] = await Promise.all([
     supabase
       .from("kit_orders")
       .select(ORDER_COLS)
@@ -229,12 +403,13 @@ export async function loadDeskBoard(eventId: string, station: string | null): Pr
       .eq("status", "fulfilled")
       .order("fulfilled_at", { ascending: false })
       .limit(5),
-    supabase.from("kit_pigeonholes").select("size, status").eq("event_id", eventId).eq("station", station),
+    currentHoles<{ size: "small" | "large"; status: string }>(eventId, "size, status", station),
+    loadStock(eventId),
   ]);
-  for (const r of [open, recent, holes]) if (r.error) console.error("loadDeskBoard failed", r.error);
+  for (const r of [open, recent]) if (r.error) console.error("loadDeskBoard failed", r.error);
 
   const crates = { free: { ...empty }, total: { ...empty } };
-  for (const h of (holes.data ?? []) as { size: "small" | "large"; status: string }[]) {
+  for (const h of holes) {
     crates.total[h.size] += 1;
     if (h.status === "free") crates.free[h.size] += 1;
   }
@@ -243,6 +418,7 @@ export async function loadDeskBoard(eventId: string, station: string | null): Pr
     open: ((open.data ?? []) as unknown as OrderRow[]).map(toDeskOrder),
     recent: ((recent.data ?? []) as unknown as OrderRow[]).map(toDeskOrder),
     crates,
+    bagBox: stock.find((b) => b.code === bagBoxCode(station)) ?? null,
   };
 }
 
@@ -430,6 +606,8 @@ export interface BinAlert {
   /** How many times pickers flagged it while open. */
   reports: number;
   resolvedAt: string | null;
+  /** Raised by the stock count (0037: below the refill level), not by a picker. */
+  system: boolean;
 }
 
 export interface RestockBoard {
@@ -437,13 +615,15 @@ export interface RestockBoard {
   open: BinAlert[];
   /** The last few refills, newest first. */
   recent: BinAlert[];
+  /** Counted boxes (0037). A box here is refilled from a carton, not with the Refilled button. */
+  stock: StockBox[];
 }
 
-/** Bins pickers flagged empty (0031). No runner data: bin codes and times only. */
+/** Bins pickers flagged empty (0031), low stock boxes (0037) and the box counts. No runner data. */
 export async function loadRestockBoard(eventId: string): Promise<RestockBoard> {
   const supabase = createServiceClient();
-  const cols = "id, bin_code, raised_at, reports, resolved_at";
-  const [open, recent] = await Promise.all([
+  const cols = "id, bin_code, raised_at, raised_by, reports, resolved_at";
+  const [open, recent, stock] = await Promise.all([
     supabase.from("kit_bin_alerts").select(cols).eq("event_id", eventId).eq("status", "open").order("raised_at").limit(100),
     supabase
       .from("kit_bin_alerts")
@@ -452,11 +632,26 @@ export async function loadRestockBoard(eventId: string): Promise<RestockBoard> {
       .eq("status", "resolved")
       .order("resolved_at", { ascending: false })
       .limit(8),
+    loadStock(eventId),
   ]);
   if (open.error) console.error("loadRestockBoard failed", open.error);
-  type Row = { id: string; bin_code: string; raised_at: string; reports: number; resolved_at: string | null };
-  const map = (r: Row): BinAlert => ({ id: r.id, bin: r.bin_code, raisedAt: r.raised_at, reports: r.reports, resolvedAt: r.resolved_at });
-  return { open: ((open.data ?? []) as Row[]).map(map), recent: ((recent.data ?? []) as Row[]).map(map) };
+  type Row = { id: string; bin_code: string; raised_at: string; raised_by: string; reports: number; resolved_at: string | null };
+  return {
+    open: ((open.data ?? []) as Row[]).map(toBinAlert),
+    recent: ((recent.data ?? []) as Row[]).map(toBinAlert),
+    stock,
+  };
+}
+
+function toBinAlert(r: { id: string; bin_code: string; raised_at: string; raised_by: string; reports: number; resolved_at: string | null }): BinAlert {
+  return {
+    id: r.id,
+    bin: r.bin_code,
+    raisedAt: r.raised_at,
+    reports: r.reports,
+    resolvedAt: r.resolved_at,
+    system: r.raised_by === "system",
+  };
 }
 
 /* ------------------------------------------------------------------ floor */
@@ -506,6 +701,8 @@ export interface FloorBoard {
   pickers: FloorPicker[];
   crates: { station: string; small: { free: number; total: number }; large: { free: number; total: number } }[];
   alerts: FloorAlert[];
+  /** Counted boxes (0037): T-shirt sizes and desk bag boxes. */
+  stock: StockBox[];
   handedOver: { total: number; lastHour: number };
   /** Average minutes over the last 20 handovers (null when there are none). */
   avgMinutes: { toReady: number | null; toHandover: number | null };
@@ -518,7 +715,7 @@ export async function loadFloorBoard(eventId: string): Promise<FloorBoard> {
   const fulfilled = () =>
     supabase.from("kit_orders").select("id", { count: "exact", head: true }).eq("event_id", eventId).eq("status", "fulfilled");
 
-  const [orders, pickers, holes, total, lastHour, recent, alerts] = await Promise.all([
+  const [orders, pickers, holes, total, lastHour, recent, alerts, stock] = await Promise.all([
     supabase
       .from("kit_orders")
       .select(
@@ -533,7 +730,7 @@ export async function loadFloorBoard(eventId: string): Promise<FloorBoard> {
       .select("id, email, name, active, specialties, current_task_id, free_since")
       .eq("event_id", eventId)
       .order("email"),
-    supabase.from("kit_pigeonholes").select("station, size, status").eq("event_id", eventId),
+    currentHoles<{ station: string; size: "small" | "large"; status: string }>(eventId, "station, size, status"),
     fulfilled(),
     fulfilled().gte("fulfilled_at", hourAgo),
     supabase
@@ -550,8 +747,9 @@ export async function loadFloorBoard(eventId: string): Promise<FloorBoard> {
       .eq("status", "open")
       .order("raised_at")
       .limit(100),
+    loadStock(eventId),
   ]);
-  for (const r of [orders, pickers, holes, total, lastHour, recent, alerts]) {
+  for (const r of [orders, pickers, total, lastHour, recent, alerts]) {
     if (r.error) console.error("loadFloorBoard failed", r.error);
   }
 
@@ -630,7 +828,7 @@ export async function loadFloorBoard(eventId: string): Promise<FloorBoard> {
   pickerList.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 
   const crateMap = new Map<string, FloorBoard["crates"][number]>();
-  for (const h of (holes.data ?? []) as { station: string; size: "small" | "large"; status: string }[]) {
+  for (const h of holes) {
     const c = crateMap.get(h.station) ?? { station: h.station, small: { free: 0, total: 0 }, large: { free: 0, total: 0 } };
     c[h.size].total += 1;
     if (h.status === "free") c[h.size].free += 1;
@@ -665,8 +863,10 @@ export async function loadFloorBoard(eventId: string): Promise<FloorBoard> {
       raisedBy: nameByEmail.get(a.raised_by) ?? a.raised_by,
       reports: a.reports,
       resolvedAt: a.resolved_at,
+      system: a.raised_by === "system",
       orderCode: a.task_id ? (taskById.get(a.task_id)?.orderCode ?? null) : null,
     })),
+    stock,
     handedOver: { total: total.count ?? 0, lastHour: lastHour.count ?? 0 },
     avgMinutes: {
       toReady: avg(recentRows.map((r) => mins(r.created_at, r.ready_at))),
@@ -752,10 +952,6 @@ export interface CrateLabel {
 }
 
 export async function loadCrateLabels(eventId: string): Promise<CrateLabel[]> {
-  const { data, error } = await createServiceClient()
-    .from("kit_pigeonholes")
-    .select("label, station, size")
-    .eq("event_id", eventId);
-  if (error) console.error("loadCrateLabels failed", error);
-  return ((data ?? []) as CrateLabel[]).sort((a, b) => a.label.localeCompare(b.label, "en", { numeric: true }));
+  const holes = await currentHoles<CrateLabel>(eventId, "label, station, size");
+  return holes.sort((a, b) => a.label.localeCompare(b.label, "en", { numeric: true }));
 }

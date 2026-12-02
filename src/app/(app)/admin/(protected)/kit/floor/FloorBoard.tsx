@@ -5,6 +5,7 @@ import { Button, Card, EmptyState, Icon, KpiCard, Modal, StatusPill, type Status
 import type { ExpoKind, FloorBoard as Board, FloorOrder, FloorPicker, FloorTask } from "@/lib/expo";
 import { ResultBanner, type Banner } from "../ScanInput";
 import { CancelModal } from "../desk/DeskStation";
+import { StockCard } from "../restock/RestockStation";
 import { KIND_LABEL, buzz, chime, elapsed, postExpo, useLatestReply, usePoll } from "../expo-client";
 
 /** An accepted task older than this is flagged stuck (design doc: 5-min soft timeout). */
@@ -215,6 +216,7 @@ export default function FloorBoard({ eventId }: { eventId: string }) {
         <div className="flex flex-col gap-4">
           <PickersCard pickers={board.pickers} serverNow={serverNow} onRelease={askRelease} />
           <CratesCard crates={board.crates} />
+          {board.stock.length > 0 && <StockCard stock={board.stock} />}
         </div>
       </div>
 
@@ -298,7 +300,20 @@ function findIssues(board: Board, now: number): Issue[] {
     }
   }
 
+  const stockByCode = new Map(board.stock.map((b) => [b.code, b]));
   for (const a of board.alerts) {
+    const box = stockByCode.get(a.bin);
+    if (box) {
+      // A counted box (0037): restock refills it from a carton, so no Refilled button here.
+      out.push({
+        key: `bin:${a.id}`,
+        red: box.count === 0 || secondsSince(a.raisedAt, now) >= BIN_URGENT_S,
+        title: a.system ? `${a.bin} low: ${box.count} left` : `${a.bin} flagged empty by ${a.raisedBy} (count says ${box.count})`,
+        detail: `Below ${box.threshold}: restock refills it from a carton. Waiting`,
+        since: a.raisedAt,
+      });
+      continue;
+    }
     out.push({
       key: `bin:${a.id}`,
       red: secondsSince(a.raisedAt, now) >= BIN_URGENT_S,

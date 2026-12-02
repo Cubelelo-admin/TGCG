@@ -44,7 +44,8 @@ const ROLE_OPTIONS: { value: VolunteerRole; label: string }[] = [
 ];
 const ROLE_LABEL: Record<VolunteerRole, string> = { desk: "Desk", picker: "Picker", handover: "Handover", restock: "Restock" };
 const ROLE_TONE: Record<VolunteerRole, StatusTone> = { desk: "info", picker: "warning", handover: "active", restock: "pending" };
-const ITEMS: ExpoKind[] = ["bib", "tshirt", "pack"];
+// Kit flow v2 (0037): the kit bag comes from the desk's bag box, so pickers get BIB and T-shirt only.
+const ITEMS: ExpoKind[] = ["bib", "tshirt"];
 const ITEM_LABEL: Record<ExpoKind, string> = { bib: "BIB", tshirt: "T-shirt", pack: "Pack" };
 
 type Body =
@@ -76,7 +77,7 @@ async function post(body: Body): Promise<string | null> {
   }
 }
 
-/** Turns one item on or off, keeping the BIB, T-shirt, Pack order. */
+/** Turns one item on or off, keeping the BIB, T-shirt order (an old "pack" is dropped). */
 function toggle(items: ExpoKind[], k: ExpoKind): ExpoKind[] {
   return items.includes(k) ? items.filter((x) => x !== k) : ITEMS.filter((x) => x === k || items.includes(x));
 }
@@ -87,7 +88,7 @@ function deskOptions(stations: string[], current: string | null) {
   return [{ value: "", label: "Not assigned" }, ...stations.map((s) => ({ value: s, label: `Desk ${s}` })), ...extra];
 }
 
-/** BIB / T-shirt / Pack toggles: the look of the DS FilterChip, which has no disabled state. */
+/** BIB / T-shirt toggles: the look of the DS FilterChip, which has no disabled state. */
 function ItemChips({
   items,
   disabled,
@@ -190,7 +191,7 @@ export default function VolunteersCard({
               void run(`items:${v.email}`, { action: "set", email: v.email, role: "picker", items: toggle(v.items, k) })
             }
           />
-          {v.items.length === 0 && <StatusPill tone="warning">Not assigned</StatusPill>}
+          {!v.items.some((k) => ITEMS.includes(k)) && <StatusPill tone="warning">Not assigned</StatusPill>}
         </div>
       );
     }

@@ -9,6 +9,7 @@ const STATUSES = ["open", "ready", "staged", "handed_over", "collected"] as cons
 
 const STATIONS: { href: string; label: string; icon: IconName }[] = [
   { href: "/admin/kit/floor", label: "Floor board", icon: "eye" },
+  { href: "/admin/kit/stock", label: "Stock & desks", icon: "package" },
   { href: "/admin/kit/pick", label: "Pick & pack", icon: "scan" },
   { href: "/admin/kit/handover", label: "Stage / day-0 handover", icon: "handover" },
   { href: "/admin/kit/counter", label: "Expo counter", icon: "userCheck" },
@@ -18,8 +19,9 @@ const STATIONS: { href: string; label: string; icon: IconName }[] = [
 const LABEL_LINKS: { href: string; label: string }[] = [
   { href: "/admin/kit/labels?type=bags", label: "Print bag labels" },
   { href: "/admin/kit/labels?type=groups", label: "Print group-box labels" },
-  { href: "/admin/kit/labels?type=bins", label: "Print bin labels" },
+  { href: "/admin/kit/labels?type=bins", label: "Print bin & box labels" },
   { href: "/admin/kit/labels?type=crates", label: "Print pigeonhole labels" },
+  { href: "/admin/kit/labels?type=cartons", label: "Print carton labels" },
 ];
 
 export default async function KitPage() {

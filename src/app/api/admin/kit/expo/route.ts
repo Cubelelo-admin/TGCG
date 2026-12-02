@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { getAdminSession, type AdminRole } from "@/lib/admin-auth";
 import { createServiceClient } from "@/lib/supabase/server";
 import { deskLookup, dispatch, findOpenOrder, loadDeskBoard, loadFloorBoard, loadPickerState, loadRestockBoard } from "@/lib/expo";
+import { notifyKitCollected } from "@/lib/notify";
 
 export const runtime = "nodejs";
 
@@ -15,6 +16,9 @@ export const runtime = "nodejs";
  * the station or specialties their screen sends are ignored. Admins are not restricted.
  * Every scan during a picker's task goes to task-scan (kit_task_scan, 0035), one call per scan. pick-bin, pick-item and
  * put-away stay so a phone still on the old screen keeps working; the new screen doesn't use them.
+ * Kit flow v2 (0037): fulfil is the desk's 3-scan handover (kit_handover: pigeonhole, bag box × bags, runner's QR), and
+ * each runner then gets the "kit collected" WhatsApp after the response. Restock refills a box from a carton (refill).
+ * Stock settings, cartons, count corrections and desk setup are admin-only.
  */
 
 const NO_DESK = "No desk assigned yet: ask the supervisor";
@@ -31,7 +35,15 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("desk-lookup"), eventId, code }),
   z.object({ action: z.literal("create-order"), eventId, station, registrationIds: z.array(uuid).min(1).max(10) }),
   z.object({ action: z.literal("order-preview"), eventId, code }),
-  z.object({ action: z.literal("fulfil"), eventId, code }),
+  // bagCode / bags / runnerCode: the handover's 2nd and 3rd scans (0037). Missing = a screen from before the update.
+  z.object({
+    action: z.literal("fulfil"),
+    eventId,
+    code,
+    bagCode: z.string().trim().max(60).nullable().optional(),
+    bags: z.number().int().min(0).max(20).optional(),
+    runnerCode: z.string().trim().max(60).optional(),
+  }),
   // support
   z.object({ action: z.literal("cancel-order"), orderId: uuid, reason: z.string().trim().min(3, "A reason is required").max(200) }),
   // supervisor
@@ -50,6 +62,30 @@ const bodySchema = z.discriminatedUnion("action", [
   // restock
   z.object({ action: z.literal("restock-board"), eventId }),
   z.object({ action: z.literal("bin-refilled"), eventId, bin: code }),
+  z.object({ action: z.literal("refill"), eventId, carton: code, box: code }),
+  // admin: stock and desks (0037)
+  z.object({
+    action: z.literal("stock-settings"),
+    eventId,
+    tshirtCap: z.number().int().min(1).max(10000),
+    bagCap: z.number().int().min(1).max(10000),
+    thresholdPct: z.number().int().min(1).max(100),
+  }),
+  z.object({
+    action: z.literal("create-cartons"),
+    eventId,
+    kind: z.enum(["tshirt", "bag"]),
+    size: z.enum(["XS", "S", "M", "L", "XL", "XXL", "XXXL"]).nullable(),
+    qty: z.number().int().min(1).max(1000),
+    count: z.number().int().min(1).max(200),
+  }),
+  z.object({ action: z.literal("stock-set"), eventId, code, count: z.number().int().min(0).max(100000) }),
+  z.object({
+    action: z.literal("setup-desks"),
+    eventId,
+    stations: z.array(z.string().trim().regex(/^[A-Za-z]{1,3}$/, "Desk names are 1 to 3 letters")).min(1).max(10),
+    small: z.number().int().min(1).max(20),
+  }),
 ]);
 
 type Body = z.infer<typeof bodySchema>;
@@ -65,7 +101,7 @@ const PICKER_ACTIONS = new Set<Body["action"]>([
   "task-scan",
   "bin-empty",
 ]);
-const RESTOCK_ACTIONS = new Set<Body["action"]>(["restock-board", "bin-refilled"]);
+const RESTOCK_ACTIONS = new Set<Body["action"]>(["restock-board", "bin-refilled", "refill"]);
 
 function allowed(role: AdminRole | null, action: Body["action"]): boolean {
   if (role === "admin") return true;
@@ -163,7 +199,30 @@ export async function POST(request: Request) {
         const refused = order ? otherDesk(order) : myDesk ? null : NO_DESK;
         if (refused) return NextResponse.json({ ok: false, message: refused });
       }
-      return rpc("kit_fulfil_order", { p_event_id: body.eventId, p_code: body.code, p_photo: null, p_admin: email });
+      if (body.runnerCode === undefined || body.bags === undefined) {
+        return NextResponse.json({ ok: false, message: "This screen is out of date: reload the page" });
+      }
+      const { data, error } = await supabase.rpc("kit_handover", {
+        p_event_id: body.eventId,
+        p_code: body.code,
+        p_bag_code: body.bagCode ?? null,
+        p_bags: body.bags,
+        p_runner_code: body.runnerCode,
+        p_admin: email,
+      });
+      if (error) {
+        console.error("kit_handover failed", error);
+        return NextResponse.json({ ok: false, message: "Server error: try again" }, { status: 500 });
+      }
+      const result = data as RpcResult & { registrationIds?: string[] };
+      // The "kit collected" WhatsApp goes after the response, so the desk is never kept waiting.
+      if (result.ok && result.registrationIds?.length) {
+        const ids = result.registrationIds;
+        after(() => notifyKitCollected(ids));
+      }
+      const reply = { ...result };
+      delete reply.registrationIds; // runner ids stay on the server
+      return NextResponse.json(reply);
     }
 
     case "cancel-order":
@@ -231,5 +290,39 @@ export async function POST(request: Request) {
 
     case "bin-refilled":
       return rpc("kit_bin_refilled", { p_event_id: body.eventId, p_bin: body.bin, p_email: email });
+
+    case "refill":
+      // The two scans in either order: kit_refill tells the carton (CT-…) from the box.
+      return rpc("kit_refill", { p_event_id: body.eventId, p_carton: body.carton, p_box: body.box, p_email: email });
+
+    case "stock-settings":
+      return rpc("kit_stock_save_settings", {
+        p_event_id: body.eventId,
+        p_tshirt_cap: body.tshirtCap,
+        p_bag_cap: body.bagCap,
+        p_threshold_pct: body.thresholdPct,
+        p_admin: email,
+      });
+
+    case "create-cartons":
+      return rpc("kit_create_cartons", {
+        p_event_id: body.eventId,
+        p_kind: body.kind,
+        p_size: body.kind === "tshirt" ? body.size : null,
+        p_qty: body.qty,
+        p_count: body.count,
+        p_admin: email,
+      });
+
+    case "stock-set":
+      return rpc("kit_stock_set", { p_event_id: body.eventId, p_code: body.code, p_count: body.count, p_admin: email });
+
+    case "setup-desks":
+      return rpc("kit_setup_desks", {
+        p_event_id: body.eventId,
+        p_stations: body.stations.map((s) => s.toUpperCase()),
+        p_small: body.small,
+        p_admin: email,
+      });
   }
 }

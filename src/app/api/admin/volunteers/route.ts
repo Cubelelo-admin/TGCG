@@ -3,7 +3,7 @@ import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/admin-auth";
 import { getAdminEvent } from "@/lib/admin-event";
-import { listStations, type ExpoKind } from "@/lib/expo";
+import { PICK_KINDS, listStations, type ExpoKind } from "@/lib/expo";
 import { createServiceClient } from "@/lib/supabase/server";
 import { PIN_PATTERN, USER_ID_PATTERN, USER_ID_RULE, volunteerEmail, volunteerUserId } from "@/lib/volunteer-account";
 import { deleteAccount, setAdminPin } from "@/lib/volunteer-auth-admin";
@@ -25,7 +25,8 @@ export const runtime = "nodejs";
  * other. A desk or items left out of the request keep their value while the role stays the same.
  */
 
-const ITEMS: readonly ExpoKind[] = ["bib", "tshirt", "pack"];
+// Pickers fetch the BIB and the T-shirt only since kit flow v2 (0037); "pack" from an old screen is dropped.
+const ITEMS: readonly ExpoKind[] = PICK_KINDS;
 const role = z.enum(["desk", "picker", "handover", "restock"]);
 const desk = z.string().trim().min(1).max(10).nullable().optional();
 const items = z.array(z.enum(["bib", "tshirt", "pack"])).max(3).optional();
