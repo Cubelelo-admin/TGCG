@@ -154,4 +154,4 @@ export function buildIcs(e: EventConfig, siteUrl: string) {
   ].join("\r\n");
 }
 
-export const SITE_URL = "https://tgcg.run";
+export const SITE_URL = "https://www.tgcg.run";
