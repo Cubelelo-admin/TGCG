@@ -1,3 +1,4 @@
+import BackToTop from "@/site/components/BackToTop";
 import Footer from "@/site/components/Footer";
 import Header from "@/site/components/Header";
 import RevealObserver from "@/site/components/RevealObserver";
@@ -32,6 +33,7 @@ export default function EventShell({ e, children }: { e: EventConfig; children: 
         dateLabel={e.dateLabel.replace(/^\w+, /, "")}
         status={status}
       />
+      <BackToTop />
       <RevealObserver />
     </div>
   );

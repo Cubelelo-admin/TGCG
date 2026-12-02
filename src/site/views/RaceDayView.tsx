@@ -246,7 +246,7 @@ export default function RaceDayView({ e }: { e: EventConfig }) {
               </a>
             )}
             <div className="weather-box">
-              <h3>Race-morning weather</h3>
+              <h3>Morning weather</h3>
               {hasMap ? (
                 <Weather lat={e.venue.lat!} lng={e.venue.lng!} date={e.date} />
               ) : (

@@ -32,7 +32,7 @@ export default function Sponsors({ e }: { e: EventConfig }) {
             })}
           </ul>
         ) : (
-          <Image src={e.images!.sponsors!} alt="Event sponsors and partners" width={1080} height={1179} className="sponsors-img reveal" />
+          <Image src={e.images!.sponsors!} alt="Event sponsors and partners" width={1754} height={1894} className="sponsors-img reveal" />
         )}
       </div>
     </section>

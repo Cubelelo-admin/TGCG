@@ -366,7 +366,7 @@ export const raipur: EventConfig = {
     ageEligibility: img("age-eligibility.png"),
     // medal: img("medal-photo.jpg"),  // add a real photo of the finisher medal to show it on the home page
     prizeMoney: img("medal.jpg"), // (file is the prize money poster)
-    sponsors: img("sponsors/sponsors-2026.png"),
+    sponsors: img("sponsors/partners-2026.png"),
   },
 };
 
