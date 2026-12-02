@@ -1179,6 +1179,9 @@ html .race-card {
 .split-top {
   align-items: start;
 }
+.split > * {
+  min-width: 0; /* let wide children (weather, tables) shrink instead of stretching the column */
+}
 @media (max-width: 860px) {
   .split {
     grid-template-columns: 1fr;
@@ -2059,17 +2062,16 @@ html .race-card {
   box-shadow: var(--shadow);
 }
 .weather {
-  display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  padding-bottom: 4px;
+  /* tiles wrap into rows so the box never gets wider than the screen */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  gap: 8px;
 }
 .weather-cell {
-  flex: 0 0 auto;
-  min-width: 78px;
+  min-width: 0;
   background: var(--sand);
   border-radius: 12px;
-  padding: 10px;
+  padding: 10px 4px;
   text-align: center;
   display: flex;
   flex-direction: column;
