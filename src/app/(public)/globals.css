@@ -214,6 +214,56 @@ p {
 .text-red {
   color: var(--primary-text);
 }
+/* World Athletics measured course: badge on race cards, band on the course page */
+.wa-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--white, #fff);
+  border: 1px solid color-mix(in srgb, var(--race, #888) 25%, transparent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #1e1e1e;
+}
+.wa-badge img {
+  height: 14px;
+  width: auto;
+}
+.wa-band {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin: 0 0 20px;
+  padding: 16px 20px;
+  border-radius: var(--radius, 16px);
+  background: var(--white, #fff);
+  box-shadow: var(--shadow);
+}
+.wa-band img {
+  flex: none;
+  width: 160px;
+  height: auto;
+}
+.wa-band p {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+@media (max-width: 600px) {
+  .wa-band {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .wa-band img {
+    width: 130px;
+  }
+}
+
 /* BIB collection venue: small photo beside the venue name, address and parking */
 .bib-venue {
   display: flex;

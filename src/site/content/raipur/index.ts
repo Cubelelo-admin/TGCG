@@ -108,6 +108,7 @@ export const raipur: EventConfig = {
       courseNoteHi: "42 KM धावक 21.1 KM का लूप दो बार दौड़ेंगे (2 × 21.1 KM)",
       color: "#d93a3a",
       motto: "Run the Extraordinary",
+      waMeasured: true,
     },
     {
       slug: "half-marathon",
@@ -129,6 +130,7 @@ export const raipur: EventConfig = {
       courseNoteHi: "21.1 KM धावक 10.54 KM मार्क से U-टर्न लेंगे",
       color: "#1f8fb3",
       motto: "Strong Steps, Brighter Tomorrows",
+      waMeasured: true,
     },
     {
       slug: "10k",
@@ -150,6 +152,7 @@ export const raipur: EventConfig = {
       courseNoteHi: "10 KM धावक 5 KM मार्क से U-टर्न लेंगे",
       color: "#2e9a4c",
       motto: "Start Today, Go Further",
+      waMeasured: true,
     },
     {
       slug: "6k",

@@ -2,6 +2,7 @@ import Link from "next/link";
 import CourseMapFrame from "@/site/components/CourseMapFrame";
 import PageHero from "@/site/components/PageHero";
 import RegisterCta from "@/site/components/RegisterCta";
+import { WaMeasuredBand } from "@/site/components/WaMeasured";
 import { directionsUrl, hasVenueMap } from "@/site/components/VenueMap";
 import type { EventConfig } from "@/site/content/types";
 import { waLink } from "@/site/lib/event";
@@ -36,6 +37,7 @@ export default function CourseMapView({ e }: { e: EventConfig }) {
 
       <section className="section course-map-section">
         <div className="container">
+          <WaMeasuredBand races={e.races} />
           {e.courseMap ? (
             <>
               <CourseMapFrame src={e.courseMap} title={`${e.shortName} interactive course map`} />

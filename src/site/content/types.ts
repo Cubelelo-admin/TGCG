@@ -20,6 +20,7 @@ export type Race = {
   gpx?: string; // course GPX in /public; the pace calculator measures distance & U-turns from it
   color: string;
   motto?: string;
+  waMeasured?: boolean; // course is World Athletics measured: shows the WA badge on race cards and the course page
 };
 
 export type GalleryVideo = {

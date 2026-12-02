@@ -72,6 +72,7 @@ export default function CoursePreview({ e }: { e: EventConfig }) {
                 <span>
                   {r.track ? `${r.track} · ` : ""}
                   {t.uturnsKm.length ? `U-turn ${t.uturnsKm.map(fmtKm).join(" & ")} km` : "loop"}
+                  {r.waMeasured ? " · WA measured" : ""}
                 </span>
               </Link>
             ))}

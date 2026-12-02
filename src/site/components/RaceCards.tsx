@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Race } from "@/site/content/types";
+import { WaBadge } from "@/site/components/WaMeasured";
 
 type Prices = Record<string, { from: number; competitive?: number; tax?: string; noPrizes?: boolean }>;
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
@@ -59,6 +60,7 @@ export default function RaceCards({
             <span className="race-distance">{r.distance}</span>
             <h3>{r.name}</h3>
             {r.nameHi && <span className="hi">{r.nameHi}</span>}
+            {r.waMeasured && <WaBadge />}
           </div>
           <dl className="race-facts">
             <div>
