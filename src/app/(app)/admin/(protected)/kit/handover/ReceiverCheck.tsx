@@ -1,0 +1,340 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Button, Card, Icon, StatusPill, TextField } from "@/components/ds";
+import { shrinkImage } from "@/lib/image-shrink";
+import { postKit } from "../ScanInput";
+
+/**
+ * Day-0 handover, 0042 (docs/corporate-receiver-check-design.md): pick one of the group's authorised receivers,
+ * verify a WhatsApp code sent to them (or an admin's override code), then photograph them with the boxes.
+ * The volunteer sees names and the last 4 digits only.
+ */
+
+export interface ReceiverCheckState {
+  receiverId: string;
+  receiverName: string;
+  codeId: string;
+  photoPath: string;
+}
+
+type Receiver = { id: string; name: string; mobileLast4: string };
+type Note = { ok: boolean; text: string } | null;
+
+const PHOTO = { maxSide: 1280, quality: 0.8, fallbackName: "handover" };
+
+function NoteLine({ note }: { note: Note }) {
+  if (!note) return null;
+  return (
+    <p
+      role={note.ok ? "status" : "alert"}
+      className={`mt-3 flex items-start gap-2 rounded-8 px-3 py-2 text-14 font-medium ${
+        note.ok ? "bg-tint-green text-on-tint-green" : "bg-tint-orange text-on-tint-orange"
+      }`}
+    >
+      <Icon name={note.ok ? "checkCircle" : "warning"} size={18} className="mt-px shrink-0" />
+      <span className="min-w-0">{note.text}</span>
+    </p>
+  );
+}
+
+export default function ReceiverCheck({
+  eventId,
+  group,
+  receivers,
+  ready,
+  codeRejected,
+  photoRejected,
+  onRefresh,
+  onChange,
+}: {
+  eventId: string;
+  group: string;
+  receivers: Receiver[];
+  /** Every box is scanned out: only then can a code be sent (a verified code lasts 15 minutes). */
+  ready: boolean;
+  /** Bumped by the station when kit_handover refused the code or the photo, to make the volunteer redo it. */
+  codeRejected: number;
+  photoRejected: number;
+  onRefresh: () => void;
+  onChange: (state: ReceiverCheckState | null) => void;
+}) {
+  const [receiverId, setReceiverId] = useState("");
+  const [mode, setMode] = useState<"otp" | "admin">("otp");
+  const [sentCodeId, setSentCodeId] = useState("");
+  const [code, setCode] = useState("");
+  const [verified, setVerified] = useState<{ codeId: string; by: "otp" | "override" } | null>(null);
+  const [resendIn, setResendIn] = useState(0);
+  const [codeNote, setCodeNote] = useState<Note>(null);
+  const [photo, setPhoto] = useState<{ path: string; preview: string } | null>(null);
+  const [photoNote, setPhotoNote] = useState<Note>(null);
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // A refusal from kit_handover (stale or used code, photo not recognised): redo that step.
+  const [seenCode, setSeenCode] = useState(codeRejected);
+  const [seenPhoto, setSeenPhoto] = useState(photoRejected);
+  if (seenCode !== codeRejected) {
+    setSeenCode(codeRejected);
+    setVerified(null);
+    setSentCodeId("");
+    setCode("");
+    setResendIn(0);
+  }
+  if (seenPhoto !== photoRejected) {
+    setSeenPhoto(photoRejected);
+    setPhoto(null);
+  }
+
+  const receiver = receivers.find((r) => r.id === receiverId) ?? null;
+
+  // Tell the station whenever the check is complete (or no longer is).
+  useEffect(() => {
+    onChange(
+      receiver && verified && photo
+        ? { receiverId: receiver.id, receiverName: receiver.name, codeId: verified.codeId, photoPath: photo.path }
+        : null,
+    );
+  }, [receiver, verified, photo, onChange]);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  useEffect(() => () => {
+    if (photo) URL.revokeObjectURL(photo.preview);
+  }, [photo]);
+
+  function pick(id: string) {
+    if (id === receiverId) return;
+    setReceiverId(id);
+    setSentCodeId("");
+    setCode("");
+    setVerified(null);
+    setResendIn(0);
+    setCodeNote(null);
+  }
+
+  async function sendCode() {
+    setBusy(true);
+    const res = await postKit<{ codeId?: string; resendAfterSeconds?: number; retryAfterSeconds?: number }>({
+      action: "handover-send-code",
+      eventId,
+      group,
+      receiverId,
+    });
+    setBusy(false);
+    setCodeNote({ ok: res.ok, text: res.message ?? (res.ok ? "Code sent" : "Could not send the code") });
+    if (res.ok && res.codeId) {
+      setSentCodeId(res.codeId);
+      setCode("");
+      setResendIn(res.resendAfterSeconds ?? 30);
+    } else if (res.retryAfterSeconds) {
+      setResendIn(res.retryAfterSeconds);
+    }
+  }
+
+  async function checkCode() {
+    setBusy(true);
+    const res = await postKit<{ codeId?: string; verifiedBy?: "otp" | "override" }>(
+      mode === "otp"
+        ? { action: "handover-verify-code", codeId: sentCodeId, code }
+        : { action: "handover-admin-code", eventId, group, code },
+    );
+    setBusy(false);
+    if (res.ok && res.codeId) {
+      setVerified({ codeId: res.codeId, by: res.verifiedBy ?? (mode === "otp" ? "otp" : "override") });
+      setCodeNote(null);
+    } else {
+      setCodeNote({ ok: false, text: res.message ?? "That code doesn't match" });
+    }
+  }
+
+  async function takePhoto(file: File | undefined) {
+    if (!file) return;
+    setPhotoNote(null);
+    setBusy(true);
+    const shrunk = await shrinkImage(file, PHOTO);
+    if (!shrunk) {
+      setBusy(false);
+      return setPhotoNote({ ok: false, text: "Take the photo again with the camera" });
+    }
+    const form = new FormData();
+    form.set("eventId", eventId);
+    form.set("photo", shrunk);
+    let res: { ok?: boolean; path?: string; message?: string } = {};
+    try {
+      res = await (await fetch("/api/admin/kit/handover-photo", { method: "POST", body: form })).json();
+    } catch {
+      res = { ok: false, message: "No connection: try again" };
+    }
+    setBusy(false);
+    if (!res.ok || !res.path) return setPhotoNote({ ok: false, text: res.message ?? "Could not upload the photo: try again" });
+    setPhoto({ path: res.path, preview: URL.createObjectURL(shrunk) });
+  }
+
+  if (receivers.length === 0) {
+    return (
+      <Card title="Receiver">
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-8 bg-tint-orange px-4 py-3 text-14 font-medium text-on-tint-orange"
+        >
+          <Icon name="warning" size={20} className="mt-px shrink-0" />
+          <p className="min-w-0">No authorised receiver for {group}: ask an admin to add one on the Kit page.</p>
+        </div>
+        <Button onClick={onRefresh} className="mt-3">
+          <Icon name="refresh" size={16} />
+          Refresh list
+        </Button>
+      </Card>
+    );
+  }
+
+  const codeOk = /^\d{6}$/.test(code);
+
+  return (
+    <>
+      <Card title="Receiver">
+        <p className="-mt-2 mb-3 text-14 text-ink-tertiary">Tap the person collecting. Only these people may collect.</p>
+        <div className="grid gap-2" role="radiogroup" aria-label="Authorised receiver">
+          {receivers.map((r) => {
+            const on = r.id === receiverId;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                disabled={busy || !!verified}
+                onClick={() => pick(r.id)}
+                className={`flex min-h-12 items-center justify-between gap-3 rounded-8 border px-4 py-2.5 text-left text-16 ${
+                  on ? "border-dark bg-surface-secondary font-semibold text-ink" : "border-line text-ink"
+                } disabled:cursor-default`}
+              >
+                <span className="min-w-0">{r.name}</span>
+                <span className="shrink-0 font-mono text-14 text-ink-tertiary">••••••{r.mobileLast4}</span>
+              </button>
+            );
+          })}
+        </div>
+        <button type="button" onClick={onRefresh} className="mt-2 text-14 font-medium text-ink-secondary underline">
+          Someone new? Ask an admin to add them, then refresh the list
+        </button>
+
+        {receiver && !ready && <p className="mt-4 text-14 text-ink-tertiary">Scan every box out, then send the code.</p>}
+
+        {receiver && ready && !verified && (
+          <div className="mt-4 space-y-3 border-t border-line-secondary pt-4">
+            {mode === "otp" ? (
+              <>
+                <Button onClick={sendCode} disabled={busy || resendIn > 0} className="h-12! w-full">
+                  <Icon name="whatsapp" size={18} />
+                  {sentCodeId
+                    ? resendIn > 0
+                      ? `Resend in 0:${String(resendIn).padStart(2, "0")}`
+                      : "Resend code"
+                    : `Send code on WhatsApp to ${receiver.name}`}
+                </Button>
+                {sentCodeId && (
+                  <TextField
+                    id="handover-code"
+                    label="Code they read out (6 digits)"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                  />
+                )}
+              </>
+            ) : (
+              <TextField
+                id="handover-admin-code"
+                label="Admin code (6 digits, from an admin by phone)"
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                inputMode="numeric"
+              />
+            )}
+            {(mode === "admin" || sentCodeId) && (
+              <Button variant="dark" onClick={checkCode} disabled={busy || !codeOk} className="h-12! w-full">
+                <Icon name="check" size={18} />
+                {mode === "otp" ? "Verify code" : "Check admin code"}
+              </Button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setMode(mode === "otp" ? "admin" : "otp");
+                setCode("");
+                setCodeNote(null);
+              }}
+              className="text-14 font-medium text-ink-secondary underline"
+            >
+              {mode === "otp" ? "Code not arriving? Use an admin code instead" : "Back to the WhatsApp code"}
+            </button>
+            <NoteLine note={codeNote} />
+          </div>
+        )}
+
+        {receiver && verified && (
+          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line-secondary pt-4">
+            <StatusPill tone="active">
+              {verified.by === "otp" ? `Verified: WhatsApp code to ${receiver.name}` : "Verified: admin code"}
+            </StatusPill>
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={() => {
+                // Wrong person picked: start the receiver check over (a new code is needed).
+                setVerified(null);
+                setSentCodeId("");
+                setCode("");
+                setResendIn(0);
+                setPhoto(null);
+                setReceiverId("");
+              }}
+            >
+              <Icon name="undo" size={14} />
+              Start again
+            </Button>
+          </div>
+        )}
+      </Card>
+
+      {receiver && verified && (
+        <Card title="Photo of the receiver with the boxes">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={(e) => {
+              void takePhoto(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          {photo ? (
+            <div className="space-y-3">
+              {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL preview */}
+              <img src={photo.preview} alt={`${receiver.name} with the boxes`} className="max-h-72 rounded-8 border border-line" />
+              <Button onClick={() => fileRef.current?.click()} disabled={busy}>
+                <Icon name="refresh" size={16} />
+                Retake
+              </Button>
+            </div>
+          ) : (
+            <Button onClick={() => fileRef.current?.click()} disabled={busy} className="h-12! w-full">
+              <Icon name="image" size={18} />
+              {busy ? "Uploading photo..." : "Take photo"}
+            </Button>
+          )}
+          <NoteLine note={photoNote} />
+        </Card>
+      )}
+    </>
+  );
+}

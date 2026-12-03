@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ResultBanner, postKit, type Banner as ResultBannerState } from "../ScanInput";
 import type { DeskRunner } from "@/lib/kit";
+import { HandoverPhotoButton } from "../ReceiverControls";
 import {
   Banner,
   Button,
@@ -164,9 +165,11 @@ function RunnerCard({
         {handedOver && box && (
           <StatusPill tone="active">
             Handed over to {box.handedTo ?? "the company rep"}
+            {box.verifiedBy === "otp" ? " · OTP" : box.verifiedBy === "override" ? " · Admin override" : " · Not checked"}
             {box.handedAt ? ` · ${box.handedAt}` : ""} · Box {box.boxNo} ({box.code})
           </StatusPill>
         )}
+        {handedOver && box?.hasPhoto && box.handoverId && <HandoverPhotoButton handoverId={box.handoverId} />}
         {r.bagCode ? (
           <StatusPill tone={bagTone}>
             Bag {r.bagCode}: {r.bagStatus?.replace("_", " ")}

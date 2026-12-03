@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, DataTable, EmptyState, Icon, StatusPill, buttonClass, type ColumnDef } from "@/components/ds";
 import { postKit } from "./ScanInput";
+import { HandoverPhotoButton, OverrideCodeButton, ReceiversButton } from "./ReceiverControls";
+import type { KitGroupHandoverInfo } from "@/lib/kit";
 
 export function GenerateBoxesButton({ eventId }: { eventId: string }) {
   const router = useRouter();
@@ -137,7 +139,16 @@ export function ChannelToggle({
 type PocRow = { poc_name: string; paid_count: number; corporate_count: number; boxed_count: number };
 
 /** POC summary table: paid / boxed counts with the channel toggle and per-group reset. */
-export function PocTable({ eventId, pocs }: { eventId: string; pocs: PocRow[] }) {
+export function PocTable({
+  eventId,
+  pocs,
+  handover = {},
+}: {
+  eventId: string;
+  pocs: PocRow[];
+  /** 0042: receivers, open boxes and the handover per corporate group (kit_group = POC name). */
+  handover?: Record<string, KitGroupHandoverInfo>;
+}) {
   const columns: ColumnDef<PocRow>[] = [
     {
       key: "poc",
@@ -179,6 +190,7 @@ export function PocTable({ eventId, pocs }: { eventId: string; pocs: PocRow[] })
             </Link>
           )}
           {Number(p.boxed_count) > 0 && <ResetBoxesButton eventId={eventId} pocName={p.poc_name} label="Reset boxes" />}
+          {Number(p.corporate_count) > 0 && <CorporateHandoverControls eventId={eventId} group={p.poc_name} info={handover[p.poc_name]} />}
         </div>
       ),
     },
@@ -192,5 +204,23 @@ export function PocTable({ eventId, pocs }: { eventId: string; pocs: PocRow[] })
       minWidth={640}
       empty={<EmptyState title="No POC groups for this event" />}
     />
+  );
+}
+
+/** 0042: who may collect, the override code while boxes are still to go out, and the photo once handed over. */
+function CorporateHandoverControls({ eventId, group, info }: { eventId: string; group: string; info?: KitGroupHandoverInfo }) {
+  const h = info?.handover ?? null;
+  return (
+    <>
+      <ReceiversButton eventId={eventId} group={group} receivers={info?.receivers ?? []} />
+      {(info?.openBoxes ?? 0) > 0 && <OverrideCodeButton eventId={eventId} group={group} />}
+      {h && (
+        <StatusPill tone="active">
+          Handed to {h.receiverName}
+          {h.verifiedBy === "otp" ? " · OTP" : h.verifiedBy === "override" ? " · admin override" : " · not checked"}
+        </StatusPill>
+      )}
+      {h?.hasPhoto && <HandoverPhotoButton handoverId={h.id} />}
+    </>
   );
 }

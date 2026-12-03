@@ -235,7 +235,18 @@ export async function loadManifest(eventId: string, group?: string): Promise<Man
 export interface KitGroupBoxes {
   group: string;
   boxes: { code: string; boxNo: number | null; status: KitBoxStatus }[];
+  /** Authorised receivers (0042). The handover volunteer sees these, so never the full mobile. */
+  receivers: KitHandoverReceiver[];
 }
+
+export interface KitHandoverReceiver {
+  id: string;
+  name: string;
+  mobileLast4: string;
+}
+
+/** Private bucket for the handover photo of the receiver with the boxes (0042). */
+export const HANDOVER_PHOTO_BUCKET = "kit-handovers";
 
 export async function loadGroupBoxes(eventId: string): Promise<KitGroupBoxes[]> {
   const supabase = createServiceClient();
@@ -251,13 +262,62 @@ export async function loadGroupBoxes(eventId: string): Promise<KitGroupBoxes[]> 
       .order("box_no")
       .range(from, from + 999);
     for (const b of data ?? []) {
-      const g = out.get(b.kit_group) ?? { group: b.kit_group as string, boxes: [] };
+      const g = out.get(b.kit_group) ?? { group: b.kit_group as string, boxes: [], receivers: [] };
       g.boxes.push({ code: b.code, boxNo: b.box_no, status: b.status });
       out.set(b.kit_group, g);
     }
     if (!data || data.length < 1000) break;
   }
+  const { data: receivers } = await supabase
+    .from("kit_group_receivers")
+    .select("id, kit_group, name, mobile")
+    .eq("event_id", eventId)
+    .order("created_at");
+  for (const r of receivers ?? []) {
+    out.get(r.kit_group as string)?.receivers.push({
+      id: r.id as string,
+      name: r.name as string,
+      mobileLast4: String(r.mobile).slice(-4),
+    });
+  }
   return [...out.values()];
+}
+
+/** Per corporate group, for the admin Kit page: receivers (full mobile), open boxes and the handover. */
+export interface KitGroupHandoverInfo {
+  receivers: { id: string; name: string; mobile: string }[];
+  openBoxes: number;
+  handover: { id: string; receiverName: string; verifiedBy: "otp" | "override" | null; hasPhoto: boolean } | null;
+}
+
+export async function loadGroupHandoverInfo(eventId: string): Promise<Record<string, KitGroupHandoverInfo>> {
+  const supabase = createServiceClient();
+  const out: Record<string, KitGroupHandoverInfo> = {};
+  const get = (g: string) => (out[g] ??= { receivers: [], openBoxes: 0, handover: null });
+
+  for (const g of await loadGroupBoxes(eventId)) {
+    get(g.group).openBoxes = g.boxes.filter((b) => b.status !== "handed_over").length;
+  }
+  const [{ data: receivers }, { data: handovers }] = await Promise.all([
+    supabase.from("kit_group_receivers").select("id, kit_group, name, mobile").eq("event_id", eventId).order("created_at"),
+    supabase
+      .from("kit_handovers")
+      .select("id, kit_group, receiver_name, verified_by, photo_path, handed_at")
+      .eq("event_id", eventId)
+      .order("handed_at"),
+  ]);
+  for (const r of receivers ?? []) {
+    get(r.kit_group as string).receivers.push({ id: r.id as string, name: r.name as string, mobile: r.mobile as string });
+  }
+  for (const h of handovers ?? []) {
+    get(h.kit_group as string).handover = {
+      id: h.id as string,
+      receiverName: h.receiver_name as string,
+      verifiedBy: (h.verified_by as "otp" | "override" | null) ?? null,
+      hasPhoto: !!h.photo_path,
+    };
+  }
+  return out;
 }
 
 export interface KitRunnerLookup {
@@ -284,6 +344,10 @@ export interface KitRunnerGroupBox {
   handedTo: string | null;
   /** IST, e.g. "4 Dec, 6:20 pm". */
   handedAt: string | null;
+  /** 0042: how the receiver was checked (null for handovers before 0042), and the photo. */
+  handoverId: string | null;
+  verifiedBy: "otp" | "override" | null;
+  hasPhoto: boolean;
 }
 
 const IST_SHORT = new Intl.DateTimeFormat("en-IN", {
@@ -312,10 +376,19 @@ async function groupBoxesFor(regIds: string[]): Promise<Map<string, KitRunnerGro
 
   // kit_boxes.handover_id has no foreign key, so the receivers are a second small query.
   const handoverIds = [...new Set(rows.map((r) => r.kit_boxes.handover_id).filter((x): x is string => !!x))];
-  const receivers = new Map<string, string>();
+  const handovers = new Map<string, { name: string; verifiedBy: "otp" | "override" | null; hasPhoto: boolean }>();
   if (handoverIds.length > 0) {
-    const { data: hs } = await supabase.from("kit_handovers").select("id, receiver_name").in("id", handoverIds);
-    for (const h of hs ?? []) receivers.set(h.id as string, h.receiver_name as string);
+    const { data: hs } = await supabase
+      .from("kit_handovers")
+      .select("id, receiver_name, verified_by, photo_path")
+      .in("id", handoverIds);
+    for (const h of hs ?? []) {
+      handovers.set(h.id as string, {
+        name: h.receiver_name as string,
+        verifiedBy: (h.verified_by as "otp" | "override" | null) ?? null,
+        hasPhoto: !!h.photo_path,
+      });
+    }
   }
 
   for (const r of rows) {
@@ -325,8 +398,11 @@ async function groupBoxesFor(regIds: string[]): Promise<Map<string, KitRunnerGro
       code: b.code,
       boxNo: b.box_no,
       status: b.status,
-      handedTo: b.handover_id ? (receivers.get(b.handover_id) ?? null) : null,
+      handedTo: b.handover_id ? (handovers.get(b.handover_id)?.name ?? null) : null,
       handedAt: b.handed_over_at ? IST_SHORT.format(new Date(b.handed_over_at)) : null,
+      handoverId: b.handover_id,
+      verifiedBy: b.handover_id ? (handovers.get(b.handover_id)?.verifiedBy ?? null) : null,
+      hasPhoto: b.handover_id ? !!handovers.get(b.handover_id)?.hasPhoto : false,
     });
   }
   return out;

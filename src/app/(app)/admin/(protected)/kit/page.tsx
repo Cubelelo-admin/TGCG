@@ -1,7 +1,7 @@
 import { requireAdmin } from "@/lib/admin-auth";
 import Link from "next/link";
 import { getAdminEvent } from "@/lib/admin-event";
-import { getKitOverview } from "@/lib/kit";
+import { getKitOverview, loadGroupHandoverInfo } from "@/lib/kit";
 import { Card, EmptyState, Icon, KpiCard, KpiRow, PageHeader, buttonClass, type IconName } from "@/components/ds";
 import { GenerateBoxesButton, PocTable, ResetBoxesButton } from "./KitControls";
 
@@ -31,7 +31,10 @@ export default async function KitPage() {
   const { event } = await getAdminEvent();
   if (!event) return <EmptyState title="No event found." />;
 
-  const { status, pocs, channels } = await getKitOverview(event.id);
+  const [{ status, pocs, channels }, handover] = await Promise.all([
+    getKitOverview(event.id),
+    loadGroupHandoverInfo(event.id),
+  ]);
   const count = (kind: string, s: string) =>
     Number(status.find((r) => r.kind === kind && r.status === s)?.box_count ?? 0);
   const expo = channels.find((c) => c.kit_channel === "expo");
@@ -118,7 +121,7 @@ export default async function KitPage() {
           Runners with no POC are individual expo runners. Make a POC corporate to pack its runners into numbered group
           boxes for day 0.
         </p>
-        <PocTable eventId={event.id} pocs={pocs} />
+        <PocTable eventId={event.id} pocs={pocs} handover={handover} />
       </Card>
     </div>
   );

@@ -2,13 +2,16 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/admin-auth";
 import { createServiceClient } from "@/lib/supabase/server";
-import { loadBox, loadGroupBoxes, lookupRunner, searchDeskRunners } from "@/lib/kit";
+import { HANDOVER_PHOTO_BUCKET, loadBox, loadGroupBoxes, lookupRunner, searchDeskRunners } from "@/lib/kit";
+import { createOverrideCode, sendHandoverCode, verifyAdminCode, verifyHandoverCode } from "@/lib/kit-handover-codes";
 import { TSHIRT_SIZES } from "@/lib/registration-schema";
 
 export const runtime = "nodejs";
 
 const code = z.string().trim().min(1).max(60);
 const eventId = z.string().uuid();
+const group = z.string().trim().min(1).max(200);
+const sixDigits = z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code");
 
 const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("generate"), eventId, boxSize: z.number().int().min(5).max(60).optional() }),
@@ -26,13 +29,33 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("handover"),
     eventId,
-    group: z.string().trim().min(1).max(200),
-    receiverName: z.string().trim().min(2).max(120),
-    receiverMobile: z.string().trim().regex(/^\d{10}$/, "Enter a 10-digit mobile number"),
+    group,
+    // 0042: an authorised receiver, a verified code (WhatsApp or admin) and the uploaded photo.
+    receiverId: z.string().uuid("Pick the receiver"),
+    codeId: z.string().uuid("Verify the WhatsApp code first"),
+    photoPath: z.string().trim().min(1, "Take a photo of the receiver with the boxes").max(200),
     boxCodes: z.array(code).min(1).max(200),
     // 0041: hand over although some paid runners of the group are in no box (they stay not collected).
     confirmUnboxed: z.boolean().optional(),
   }),
+  z.object({ action: z.literal("handover-send-code"), eventId, group, receiverId: z.string().uuid("Pick the receiver") }),
+  z.object({ action: z.literal("handover-verify-code"), codeId: z.string().uuid("Send a code first"), code: sixDigits }),
+  z.object({ action: z.literal("handover-admin-code"), eventId, group, code: sixDigits }),
+  z.object({
+    action: z.literal("receiver-add"),
+    eventId,
+    group,
+    name: z.string().trim().min(2, "Enter the receiver's name").max(120),
+    mobile: z.string().trim().regex(/^[6-9]\d{9}$/, "Enter a 10-digit mobile number"),
+  }),
+  z.object({ action: z.literal("receiver-remove"), receiverId: z.string().uuid() }),
+  z.object({
+    action: z.literal("override-code"),
+    eventId,
+    group,
+    reason: z.string().trim().min(3, "Enter a reason (at least 3 characters)").max(200),
+  }),
+  z.object({ action: z.literal("handover-photo-url"), handoverId: z.string().uuid() }),
   z.object({ action: z.literal("lookup"), eventId, code }),
   z.object({ action: z.literal("collect"), bagCode: code, registrationId: z.string().uuid() }),
   z.object({ action: z.literal("desk-search"), eventId, term: z.string().trim().min(2, "Type at least 2 characters").max(100) }),
@@ -50,7 +73,14 @@ const bodySchema = z.discriminatedUnion("action", [
 ]);
 
 type RpcResult = { ok: boolean; message?: string } & Record<string, unknown>;
-const HANDOVER_ACTIONS = new Set<z.infer<typeof bodySchema>["action"]>(["groups", "stage", "handover"]);
+const HANDOVER_ACTIONS = new Set<z.infer<typeof bodySchema>["action"]>([
+  "groups",
+  "stage",
+  "handover",
+  "handover-send-code",
+  "handover-verify-code",
+  "handover-admin-code",
+]);
 
 export async function POST(request: Request) {
   const session = await getAdminSession();
@@ -166,16 +196,57 @@ export async function POST(request: Request) {
     case "groups":
       return NextResponse.json({ ok: true, groups: await loadGroupBoxes(body.eventId) });
 
-    case "handover":
+    case "handover": {
+      // kit_handover checks the path's shape and that no other handover used it; this checks it was uploaded.
+      const { data: uploaded } = await supabase.storage.from(HANDOVER_PHOTO_BUCKET).exists(body.photoPath);
+      if (!uploaded) {
+        return NextResponse.json({ ok: false, message: "The photo upload wasn't recognised: take it again" });
+      }
       return rpc("kit_handover", {
         p_event_id: body.eventId,
         p_group: body.group,
-        p_name: body.receiverName,
-        p_mobile: body.receiverMobile,
+        p_receiver_id: body.receiverId,
+        p_code_id: body.codeId,
+        p_photo_path: body.photoPath,
         p_codes: body.boxCodes,
         p_admin: session.email,
         p_confirm_unboxed: body.confirmUnboxed ?? false,
       });
+    }
+
+    case "handover-send-code":
+      return NextResponse.json(await sendHandoverCode(body.eventId, body.group, body.receiverId));
+
+    case "handover-verify-code":
+      return NextResponse.json(await verifyHandoverCode(body.codeId, body.code));
+
+    case "handover-admin-code":
+      return NextResponse.json(await verifyAdminCode(body.eventId, body.group, body.code));
+
+    case "receiver-add":
+      return rpc("kit_receiver_add", {
+        p_event_id: body.eventId,
+        p_group: body.group,
+        p_name: body.name,
+        p_mobile: body.mobile,
+        p_admin: session.email,
+      });
+
+    case "receiver-remove":
+      return rpc("kit_receiver_remove", { p_id: body.receiverId, p_admin: session.email });
+
+    case "override-code":
+      return NextResponse.json(await createOverrideCode(body.eventId, body.group, body.reason, session.email));
+
+    case "handover-photo-url": {
+      const { data: h } = await supabase.from("kit_handovers").select("photo_path").eq("id", body.handoverId).maybeSingle();
+      if (!h?.photo_path) return NextResponse.json({ ok: false, message: "No photo for this handover" });
+      const { data: signed, error } = await supabase.storage
+        .from(HANDOVER_PHOTO_BUCKET)
+        .createSignedUrl(h.photo_path as string, 600);
+      if (error || !signed) return NextResponse.json({ ok: false, message: "Could not open the photo" });
+      return NextResponse.json({ ok: true, url: signed.signedUrl });
+    }
 
     case "lookup": {
       const runner = await lookupRunner(body.eventId, body.code);

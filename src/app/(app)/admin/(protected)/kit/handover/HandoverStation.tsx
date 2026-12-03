@@ -10,12 +10,12 @@ import {
   Icon,
   StatusPill,
   Tabs,
-  TextField,
   inputClass,
   type ColumnDef,
 } from "@/components/ds";
 import ScanInput, { ResultBanner, postKit, type Banner } from "../ScanInput";
 import type { KitGroupBoxes } from "@/lib/kit";
+import ReceiverCheck, { type ReceiverCheckState } from "./ReceiverCheck";
 
 const MODE_TABS = [
   { key: "stage", label: "Stage ready boxes" },
@@ -52,8 +52,10 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
 
   const [group, setGroup] = useState("");
   const [scanned, setScanned] = useState<string[]>([]);
-  const [name, setName] = useState("");
-  const [mobile, setMobile] = useState("");
+  // 0042: receiver picked from the list, code verified, photo uploaded (null until all three are done).
+  const [check, setCheck] = useState<ReceiverCheckState | null>(null);
+  const [codeRejected, setCodeRejected] = useState(0);
+  const [photoRejected, setPhotoRejected] = useState(0);
   const [unboxed, setUnboxed] = useState<{ count: number; text: string } | null>(null);
 
   const refresh = useCallback(async () => {
@@ -98,13 +100,15 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
   }
 
   async function signOff(confirmUnboxed = false) {
+    if (!check) return;
     setBusy(true);
     const res = await postKit<{ result?: string; count?: number }>({
       action: "handover",
       eventId,
       group,
-      receiverName: name,
-      receiverMobile: mobile,
+      receiverId: check.receiverId,
+      codeId: check.codeId,
+      photoPath: check.photoPath,
       boxCodes: scanned,
       confirmUnboxed,
     });
@@ -115,11 +119,15 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
       return setUnboxed({ count: res.count ?? 0, text: res.message ?? "Some runners are in no box. Hand over anyway?" });
     }
     setUnboxed(null);
-    if (!res.ok) return setBanner({ ok: false, text: res.message ?? "Handover failed" });
-    setBanner({ ok: true, text: `${res.message ?? "Handed over"} (${group} to ${name})` });
+    if (!res.ok) {
+      // A stale or used code, or a photo the server didn't find: the volunteer redoes just that step.
+      if (/code/i.test(res.message ?? "")) setCodeRejected((n) => n + 1);
+      if (/photo/i.test(res.message ?? "")) setPhotoRejected((n) => n + 1);
+      return setBanner({ ok: false, text: res.message ?? "Handover failed" });
+    }
+    setBanner({ ok: true, text: `${res.message ?? "Handed over"} (${group} to ${check.receiverName})` });
     setScanned([]);
-    setName("");
-    setMobile("");
+    setCheck(null);
     setGroup("");
     void refresh();
   }
@@ -165,6 +173,7 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
               onChange={(e) => {
                 setGroup(e.target.value);
                 setScanned([]);
+                setCheck(null);
                 setBanner(null);
                 setUnboxed(null);
               }}
@@ -231,23 +240,17 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
                 </ul>
               </Card>
 
-              <Card title="Receiver">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <TextField
-                    id="handover-receiver-name"
-                    label="Receiver name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                  <TextField
-                    id="handover-receiver-mobile"
-                    label="Receiver mobile (10 digits)"
-                    value={mobile}
-                    onChange={(e) => setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                    inputMode="numeric"
-                  />
-                </div>
-              </Card>
+              <ReceiverCheck
+                key={group}
+                eventId={eventId}
+                group={group}
+                receivers={selected.receivers}
+                ready={allScanned}
+                codeRejected={codeRejected}
+                photoRejected={photoRejected}
+                onRefresh={() => void refresh()}
+                onChange={setCheck}
+              />
 
               {unboxed ? (
                 <div
@@ -273,7 +276,7 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
               ) : (
                 <Button
                   variant="dark"
-                  disabled={busy || !allScanned || name.trim().length < 2 || mobile.length !== 10}
+                  disabled={busy || !allScanned || !check}
                   onClick={() => signOff()}
                   className="h-14! w-full text-16!"
                 >
