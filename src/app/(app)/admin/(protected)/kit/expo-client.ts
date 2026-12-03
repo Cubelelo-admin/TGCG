@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { ExpoKind } from "@/lib/expo";
+import type { TaskKind } from "@/lib/expo";
 
-export const KIND_LABEL: Record<ExpoKind, string> = { bib: "BIB", tshirt: "T-shirt", pack: "Pack" };
+export const KIND_LABEL: Record<TaskKind, string> = { bib: "BIB", tshirt: "T-shirt", pack: "Pack", special: "Special task" };
 
 /** POST to the expo API. Never throws: network / auth problems come back as {ok:false, message}. */
 export async function postExpo<T = Record<string, unknown>>(

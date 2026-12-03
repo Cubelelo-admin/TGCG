@@ -14,6 +14,7 @@ export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   razorpay: "Razorpay",
   manual: "Manual override",
   bulk_import: "Bulk import",
+  other: "Other Registration",
 };
 
 /** Payment statuses an admin can override into 'paid' after collecting directly. */

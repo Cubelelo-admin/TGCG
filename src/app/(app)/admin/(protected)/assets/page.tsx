@@ -111,7 +111,7 @@ async function VolunteersTab() {
   const [{ data, error }, { event }, pendingPin] = await Promise.all([
     service
       .from("admin_allowlist")
-      .select("email, role, added_at, desk, picker_items")
+      .select("email, role, added_at, desk, picker_items, super_user")
       .order("added_at", { ascending: true }),
     getAdminEvent(),
     // Who hasn't chosen their own PIN yet. Only a hint on the list, so a failure just hides it.
@@ -136,6 +136,7 @@ async function VolunteersTab() {
     added_at: string;
     desk: string | null;
     picker_items: string[] | null;
+    super_user: boolean | null;
   }[];
   const volunteers: Volunteer[] = rows
     .filter((r) => (VOLUNTEER_ROLES as readonly string[]).includes(r.role))
@@ -147,6 +148,7 @@ async function VolunteersTab() {
       addedAt: r.added_at,
       desk: r.desk,
       items: (r.picker_items ?? []) as Volunteer["items"],
+      superUser: r.super_user === true,
     }));
   return (
     <VolunteersCard

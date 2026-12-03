@@ -23,6 +23,7 @@ export const runtime = "nodejs";
  *
  * `set` keeps a desk only on a desk row and items only on a picker row: a role change clears the
  * other. A desk or items left out of the request keep their value while the role stays the same.
+ * superUser (0038): any volunteer can also be a super user (special tasks). Left out = unchanged.
  */
 
 // Pickers fetch the BIB and the T-shirt only since kit flow v2 (0037); "pack" from an old screen is dropped.
@@ -30,6 +31,7 @@ const ITEMS: readonly ExpoKind[] = PICK_KINDS;
 const role = z.enum(["desk", "picker", "handover", "restock"]);
 const desk = z.string().trim().min(1).max(10).nullable().optional();
 const items = z.array(z.enum(["bib", "tshirt", "pack"])).max(3).optional();
+const superUser = z.boolean().optional();
 const pin = z.string().regex(PIN_PATTERN, "The PIN must be exactly 6 digits");
 // Rows are addressed by their stored email: an internal PIN-account email, or an old Google one.
 const email = z.string().trim().toLowerCase().email().max(200);
@@ -41,8 +43,9 @@ const bodySchema = z.discriminatedUnion("action", [
     role,
     desk,
     items,
+    superUser,
   }),
-  z.object({ action: z.literal("set"), email, role, desk, items }),
+  z.object({ action: z.literal("set"), email, role, desk, items, superUser }),
   z.object({ action: z.literal("reset_pin"), email, pin }),
   z.object({ action: z.literal("remove"), email }),
 ]);
@@ -125,7 +128,14 @@ export async function POST(request: Request) {
 
     const { error } = await supabase
       .from("admin_allowlist")
-      .upsert({ email: address, role: body.role, desk: deskValue, picker_items: pickerItems });
+      .upsert({
+        email: address,
+        role: body.role,
+        desk: deskValue,
+        picker_items: pickerItems,
+        // Left out of a `set` = unchanged (an upsert only writes the columns it is given).
+        ...(body.superUser !== undefined ? { super_user: body.superUser } : body.action === "create" ? { super_user: false } : {}),
+      });
     if (error) {
       console.error("volunteers upsert failed", error);
       return fail("Save failed", 500);

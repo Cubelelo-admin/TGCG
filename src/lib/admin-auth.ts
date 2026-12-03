@@ -30,6 +30,8 @@ export interface AdminSession {
   desk: string | null;
   /** Pickers: the items the admin assigned (0033). Empty = none yet, or not a picker. */
   items: ExpoKind[];
+  /** Volunteers the admin switched to Super user (0038): they also see and do special tasks. Admins always can. */
+  superUser: boolean;
   /**
    * PIN accounts (src/lib/volunteer-account.ts): still on the PIN an admin set (new account or a reset),
    * so the volunteer app sends them to /v/set-pin before anything else.
@@ -46,21 +48,22 @@ interface AllowlistEntry {
   role: AdminRole | null;
   desk: string | null;
   items: ExpoKind[];
+  superUser: boolean;
 }
-const NOT_LISTED: AllowlistEntry = { role: null, desk: null, items: [] };
+const NOT_LISTED: AllowlistEntry = { role: null, desk: null, items: [], superUser: false };
 
 // admin_allowlist changes rarely — every admin navigation was paying for a fresh
 // Postgres round trip just to re-check the same email. The short revalidate window
 // trades up to a minute of staleness for cutting this off every page load; the
 // Volunteers screen clears the tag on every change, so its edits apply at once.
-// The key is new since 0033 added desk and items: this cache outlives deployments,
-// and an entry under the old key holds only the role.
+// The key changes whenever a field is added (0033 desk and items, 0038 super_user): this cache
+// outlives deployments, and an entry under an old key lacks the new field.
 const allowlistEntry = unstable_cache(
   async (email: string): Promise<AllowlistEntry> => {
     const service = createServiceClient();
     const { data, error } = await service
       .from("admin_allowlist")
-      .select("role, desk, picker_items")
+      .select("role, desk, picker_items, super_user")
       .eq("email", email)
       .maybeSingle();
     if (error) {
@@ -76,9 +79,10 @@ const allowlistEntry = unstable_cache(
       role,
       desk: role === "desk" ? ((data.desk as string | null) ?? null) : null,
       items: role === "picker" ? PICKER_ITEMS.filter((k) => stored.includes(k)) : [],
+      superUser: role !== "admin" && data.super_user === true,
     };
   },
-  ["admin-allowlist-entry"],
+  ["admin-allowlist-entry-v2"],
   { revalidate: 60, tags: ["admin-allowlist"] }
 );
 
@@ -109,6 +113,7 @@ export async function getAdminSession(): Promise<AdminSession | null> {
     role: entry.role,
     desk: entry.desk,
     items: entry.items,
+    superUser: entry.superUser,
     mustChangePin,
     authorized: entry.role === "admin",
   };

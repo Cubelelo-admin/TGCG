@@ -264,6 +264,19 @@ function findIssues(board: Board, now: number): Issue[] {
 
   for (const o of board.orders) {
     for (const t of o.tasks) {
+      // Special tasks (0038) belong to super users, not pickers: no release, their own wording.
+      if (t.kind === "special") {
+        if ((t.status === "queued" || t.status === "accepted") && secondsSince(t.queuedAt, now) >= QUEUED_WAIT_S) {
+          out.push({
+            key: `special:${t.id}`,
+            red: false,
+            title: `${o.code} · special task ${t.status === "accepted" ? `with ${t.takenBy ?? "a super user"}` : "not taken"}`,
+            detail: `Desk ${o.station}, pigeonhole ${o.crate ?? "–"}. Kit → Special tasks. Waiting`,
+            since: t.queuedAt,
+          });
+        }
+        continue;
+      }
       if (t.status === "accepted" && secondsSince(t.acceptedAt, now) >= STUCK_ACCEPTED_S) {
         out.push({
           key: `stuck:${t.id}`,
@@ -352,6 +365,7 @@ const TASK_TONE: Record<FloorTask["status"], StatusTone> = {
 
 function taskText(t: FloorTask, pickerName: Map<string, string>) {
   const who = t.pickerId ? pickerName.get(t.pickerId) : null;
+  if (t.kind === "special") return t.status === "accepted" ? `with ${t.takenBy ?? "a super user"}` : t.status === "queued" ? "not taken" : "done";
   if (t.status === "queued") return "waiting";
   if (t.status === "offered") return `offered${who ? ` to ${who}` : ""}`;
   if (t.status === "accepted") return who ?? "picking";
@@ -403,7 +417,7 @@ function OrdersCard({
                   <td className="px-2 py-3">
                     <div className="flex flex-wrap gap-1.5">
                       {o.tasks.map((t) =>
-                        t.status === "offered" || t.status === "accepted" ? (
+                        (t.status === "offered" || t.status === "accepted") && t.kind !== "special" ? (
                           <button
                             key={t.id}
                             type="button"

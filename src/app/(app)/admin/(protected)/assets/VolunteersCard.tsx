@@ -6,6 +6,7 @@ import {
   Banner,
   Button,
   Card,
+  Checkbox,
   DataTable,
   EmptyState,
   FieldLabel,
@@ -34,6 +35,8 @@ export type Volunteer = {
   desk: string | null;
   /** Pickers: the items assigned to them (0033). */
   items: ExpoKind[];
+  /** Also does special tasks (0038), whatever the role. */
+  superUser: boolean;
 };
 
 const ROLE_OPTIONS: { value: VolunteerRole; label: string }[] = [
@@ -49,8 +52,8 @@ const ITEMS: ExpoKind[] = ["bib", "tshirt"];
 const ITEM_LABEL: Record<ExpoKind, string> = { bib: "BIB", tshirt: "T-shirt", pack: "Pack" };
 
 type Body =
-  | { action: "create"; userId: string; pin: string; role: VolunteerRole; desk?: string | null; items?: ExpoKind[] }
-  | { action: "set"; email: string; role: VolunteerRole; desk?: string | null; items?: ExpoKind[] }
+  | { action: "create"; userId: string; pin: string; role: VolunteerRole; desk?: string | null; items?: ExpoKind[]; superUser?: boolean }
+  | { action: "set"; email: string; role: VolunteerRole; desk?: string | null; items?: ExpoKind[]; superUser?: boolean }
   | { action: "reset_pin"; email: string; pin: string }
   | { action: "remove"; email: string };
 
@@ -144,6 +147,7 @@ export default function VolunteersCard({
   const [role, setRole] = useState<VolunteerRole>("picker");
   const [desk, setDesk] = useState("");
   const [items, setItems] = useState<ExpoKind[]>([]);
+  const [superUser, setSuperUser] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -222,6 +226,23 @@ export default function VolunteersCard({
     },
     { key: "assignment", header: "Desk or items", render: assignment },
     {
+      key: "super",
+      header: "Super user",
+      render: (v) => (
+        <button
+          type="button"
+          aria-pressed={v.superUser}
+          disabled={busy !== null}
+          onClick={() => void run(`super:${v.email}`, { action: "set", email: v.email, role: v.role, superUser: !v.superUser })}
+          className={`inline-flex h-7 items-center rounded-full px-3 text-12 disabled:cursor-not-allowed disabled:opacity-50 ${
+            v.superUser ? "bg-dark text-white" : "bg-line-secondary text-ink hover:bg-line"
+          }`}
+        >
+          {v.superUser ? "✓ Special tasks" : "Off"}
+        </button>
+      ),
+    },
+    {
       key: "actions",
       header: "",
       align: "right",
@@ -276,7 +297,8 @@ export default function VolunteersCard({
         Forgotten PIN: use Reset PIN and give them the new one. Desk volunteers work at the desk you assign; pickers get tasks for the items you
         assign, plus anything waiting over 90 s. Desk sees runner name, BIB and size; pickers see items, sizes, BIBs
         and crates; handover sees company groups and box codes; restock sees empty bins. Nobody sees phone numbers,
-        emails or the registrations list. {adminCount} admin{adminCount === 1 ? "" : "s"} not shown (admins are managed
+        emails or the registrations list. A Super user also gets special tasks (the admin&apos;s special remark on a registration),
+        on top of their own screen. {adminCount} admin{adminCount === 1 ? "" : "s"} not shown (admins are managed
         in the database).
       </p>
 
@@ -296,6 +318,7 @@ export default function VolunteersCard({
               role,
               ...(role === "desk" ? { desk: desk || null } : {}),
               ...(role === "picker" ? { items } : {}),
+              superUser,
             },
             () => {
               setNotice(`Added ${id}. Give them user ID ${id} and PIN ${firstPin}; they choose their own PIN when they first sign in.`);
@@ -303,6 +326,7 @@ export default function VolunteersCard({
               setPin("");
               setDesk("");
               setItems([]);
+              setSuperUser(false);
             }
           );
         }}
@@ -355,6 +379,12 @@ export default function VolunteersCard({
             </div>
           </div>
         )}
+        <div>
+          <FieldLabel label="Super user" />
+          <div className="flex h-9 items-center">
+            <Checkbox checked={superUser} onChange={setSuperUser} label="Special tasks" />
+          </div>
+        </div>
         <Button type="submit" variant="dark" disabled={busy !== null || !userId.trim() || !PIN_PATTERN.test(pin)}>
           {busy === "add" ? "Adding…" : "Add volunteer"}
         </Button>

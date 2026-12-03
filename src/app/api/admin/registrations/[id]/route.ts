@@ -46,6 +46,12 @@ const baseUpdateSchema = z.object({
       pocName: z.string().trim().max(120).optional().or(z.literal("")),
     })
     .optional(),
+  // Remarks and ticks (0038). Left out = unchanged; an empty remark clears it.
+  specialRemark: z.string().trim().max(500, "A remark is at most 500 characters").optional(),
+  deskRemark: z.string().trim().max(500, "A remark is at most 500 characters").optional(),
+  kitBib: z.boolean().optional(),
+  kitTshirt: z.boolean().optional(),
+  kitBag: z.boolean().optional(),
 });
 
 // Empty string clears the field. These are optional here so an admin can
@@ -83,8 +89,16 @@ const nonChildFieldsSchema = z.object({
   acceptedTerms: z.boolean().optional(),
 });
 
+// Other Registrations (0038): every field optional, so the non-child fields may be left empty.
+const otherFieldsSchema = nonChildFieldsSchema.extend({
+  phone: z.string().regex(phoneRegex, "Enter a valid 10-digit mobile number").optional().or(z.literal("")),
+  gender: z.enum(GENDERS).optional().or(z.literal("")),
+  city: optionalText(80),
+  tshirtSize: z.enum(TSHIRT_SIZES).optional().or(z.literal("")),
+});
+
 const EDITABLE_REGISTRATION_COLUMNS =
-  "id, full_name, email, phone, gender, city, date_of_birth, tshirt_size, emergency_phone, organization, running_community, aadhar_number, bank_name_location, bank_account_number, bank_ifsc, pan_number, accepted_waiver, accepted_rules, bib_number, checked_in, poc_name, ticket_category_id, payment_status";
+  "id, full_name, email, phone, gender, city, date_of_birth, tshirt_size, emergency_phone, organization, running_community, aadhar_number, bank_name_location, bank_account_number, bank_ifsc, pan_number, accepted_waiver, accepted_rules, bib_number, checked_in, poc_name, ticket_category_id, payment_status, payment_method, special_remark, special_remark_done_by, special_remark_done_at, desk_remark, kit_bib, kit_tshirt, kit_bag";
 
 /** Full record for the edit dialog — fetched on open rather than shipping KYC fields for every listed row. */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -131,7 +145,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const { data: current } = await supabase
     .from("registrations")
     .select(
-      "id, event_id, ticket_category_id, payment_status, aadhar_number, bank_name_location, bank_account_number, bank_ifsc, ticket_categories(group, hidden_from_picker, bib_prefix, bib_fixed_label, price_inr)"
+      "id, event_id, ticket_category_id, payment_status, payment_method, special_remark, desk_remark, aadhar_number, bank_name_location, bank_account_number, bank_ifsc, ticket_categories(group, hidden_from_picker, bib_prefix, bib_fixed_label, price_inr)"
     )
     .eq("id", id)
     .maybeSingle();
@@ -141,14 +155,23 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   const currentCategory = current.ticket_categories as unknown as CurrentCategory;
-  const isChildRunner = currentCategory?.hidden_from_picker ?? false;
+  // An Other Registration (0038) in the hidden "Other" category is not a child runner.
+  const isOther = current.payment_method === "other";
+  const isChildRunner = (currentCategory?.hidden_from_picker ?? false) && !isOther;
 
-  const schema = isChildRunner ? baseUpdateSchema : baseUpdateSchema.extend(nonChildFieldsSchema.shape);
+  const schema = isChildRunner
+    ? baseUpdateSchema
+    : baseUpdateSchema.extend((isOther ? otherFieldsSchema : nonChildFieldsSchema).shape);
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const data = parsed.data as z.infer<typeof baseUpdateSchema> & Partial<z.infer<typeof nonChildFieldsSchema>>;
+  const data = parsed.data as z.infer<typeof baseUpdateSchema> & {
+    phone?: string;
+    gender?: (typeof GENDERS)[number] | "";
+    city?: string;
+    tshirtSize?: (typeof TSHIRT_SIZES)[number] | "";
+  } & Partial<Omit<z.infer<typeof nonChildFieldsSchema>, "phone" | "gender" | "city" | "tshirtSize">>;
 
   const update: Record<string, unknown> = {
     full_name: data.fullName,
@@ -157,11 +180,22 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   };
   if (data.pocName !== undefined) update.poc_name = data.pocName || null;
 
-  if (!isChildRunner) {
+  if (data.kitBib !== undefined) update.kit_bib = data.kitBib;
+  if (data.kitTshirt !== undefined) update.kit_tshirt = data.kitTshirt;
+  if (data.kitBag !== undefined) update.kit_bag = data.kitBag;
+
+  if (isOther) {
+    if (data.phone !== undefined) update.phone = data.phone || null;
+    if (data.gender !== undefined) update.gender = data.gender || null;
+    if (data.city !== undefined) update.city = data.city || null;
+    if (data.tshirtSize !== undefined) update.tshirt_size = data.tshirtSize || null;
+  } else if (!isChildRunner) {
     update.phone = data.phone;
     update.gender = data.gender;
     update.city = data.city;
     update.tshirt_size = data.tshirtSize;
+  }
+  if (!isChildRunner) {
     // Only touch the extended fields when the client sent them, so an older
     // client (or any caller that only edits the basics) can't wipe them.
     if (data.dateOfBirth !== undefined) update.date_of_birth = data.dateOfBirth || null;
@@ -215,7 +249,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     // Moving a paid runner into a prize-money category skips the checkout
     // that normally enforces KYC, so enforce it here. (Unpaid rows get the
     // same check at mark-paid time — see missingRegistrationFields.)
-    if (isPaid && newCategory.requires_kyc) {
+    if (isPaid && newCategory.requires_kyc && !isOther) {
       const pick = (sent: string | undefined, stored: string | null) => (sent !== undefined ? sent : (stored ?? ""));
       const kycError = validateKycRequired(
         {
@@ -235,7 +269,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const priceDiff = Number(newCategory.price_inr) - Number(currentCategory?.price_inr ?? 0);
     let adjustment: Adjustment = { amount: 0, mode: null, reference: null, note: null, poc: null };
 
-    if (isPaid) {
+    // Other Registrations are ₹0 and never settle a price difference.
+    if (isPaid && !isOther) {
       const adj = data.categoryAdjustment;
       if (priceDiff !== 0) {
         if (!adj) {
@@ -278,9 +313,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     // the wrong distance's pool on the ticket. The old number goes back into
     // bib_released and is reissued to the next runner of that distance
     // (0020_reuse_retired_bibs.sql).
+    // Other Registrations keep their 7xxxx BIB whatever the category (0038).
     const resetBib =
-      newCategory.bib_prefix !== currentCategory?.bib_prefix ||
-      newCategory.bib_fixed_label !== currentCategory?.bib_fixed_label;
+      !isOther &&
+      (newCategory.bib_prefix !== currentCategory?.bib_prefix ||
+        newCategory.bib_fixed_label !== currentCategory?.bib_fixed_label);
 
     categoryChange = { newCategoryId: newCategory.id, resetBib, adjustment };
   }
@@ -332,7 +369,28 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
   }
 
-  return NextResponse.json({ ok: true });
+  // Remarks (0038): through admin_set_remarks, which records who/when and puts a changed special
+  // remark on the runner's open order. Its message tells the admin what happened to the order.
+  let message: string | null = null;
+  if (data.specialRemark !== undefined || data.deskRemark !== undefined) {
+    const { data: res, error: remarkError } = await supabase.rpc("admin_set_remarks", {
+      p_reg: id,
+      p_special: data.specialRemark !== undefined ? data.specialRemark : current.special_remark,
+      p_desk: data.deskRemark !== undefined ? data.deskRemark : current.desk_remark,
+      p_admin: session.email,
+    });
+    const result = res as { ok: boolean; message?: string } | null;
+    if (remarkError || !result?.ok) {
+      if (remarkError) console.error("admin_set_remarks failed", id, remarkError);
+      return NextResponse.json(
+        { error: `Other details were saved, but the remarks weren't: ${result?.message ?? "try again"}` },
+        { status: remarkError ? 500 : 400 }
+      );
+    }
+    if (result.message && result.message !== "Remarks saved" && result.message !== "No change") message = result.message;
+  }
+
+  return NextResponse.json({ ok: true, message });
 }
 
 const deleteSchema = z.object({ reason: z.string().trim().min(3, "Give a reason (at least 3 characters)").max(300) });

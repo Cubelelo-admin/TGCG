@@ -16,6 +16,7 @@ import DeskStation from "../admin/(protected)/kit/desk/DeskStation";
 import PickerStation from "../admin/(protected)/kit/picker/PickerStation";
 import HandoverStation from "../admin/(protected)/kit/handover/HandoverStation";
 import RestockStation from "../admin/(protected)/kit/restock/RestockStation";
+import SpecialTasksPanel from "../admin/(protected)/kit/SpecialTasksPanel";
 import SignOutButton from "../admin/(protected)/SignOutButton";
 import { usePoll } from "../admin/(protected)/kit/expo-client";
 
@@ -48,6 +49,7 @@ export default function VolunteerApp({
   eventName,
   stations,
   assignedDesk,
+  specialTasks,
 }: {
   email: string;
   /** The signed-in user's real role. */
@@ -59,6 +61,8 @@ export default function VolunteerApp({
   stations: string[];
   /** Desk volunteers: the desk the admin assigned (0033), null = none yet. */
   assignedDesk: string | null;
+  /** Super users and admins (0038): the special-tasks panel above the role's screen. */
+  specialTasks: boolean;
 }) {
   const router = useRouter();
   const isAdmin = role === "admin";
@@ -165,6 +169,7 @@ export default function VolunteerApp({
         {eventId ? (
           <>
             <p className="mb-4 text-14 text-ink-tertiary">{ROLE_HINT[view]}</p>
+            {specialTasks && <SpecialTasksPanel key="special" eventId={eventId} me={email} isAdmin={isAdmin} />}
             {view === "desk" && (
               <DeskStation
                 key="desk"

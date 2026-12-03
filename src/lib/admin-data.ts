@@ -267,7 +267,8 @@ export async function getDirectCollections(eventId: string): Promise<DirectColle
         )
         .eq("event_id", eventId)
         .eq("payment_status", "paid")
-        .neq("payment_method", "razorpay")
+        // Money collected outside Razorpay. Other Registrations (0038) are ₹0 and not sales.
+        .in("payment_method", ["manual", "bulk_import"])
         .order("created_at", { ascending: true })
         .order("id", { ascending: true })
         .range(from, to)
@@ -358,7 +359,7 @@ export async function getDirectCollections(eventId: string): Promise<DirectColle
 }
 
 /** "direct" = anything not paid through Razorpay. */
-export const PAYMENT_METHOD_FILTERS = ["razorpay", "direct", "manual", "bulk_import"] as const;
+export const PAYMENT_METHOD_FILTERS = ["razorpay", "direct", "manual", "bulk_import", "other"] as const;
 
 export async function listRegistrations(params: {
   eventId: string;
@@ -390,7 +391,7 @@ export async function listRegistrations(params: {
     query = query.eq("payment_status", params.status);
   }
   if (params.method === "direct") {
-    query = query.neq("payment_method", "razorpay");
+    query = query.in("payment_method", ["manual", "bulk_import"]);
   } else if (params.method) {
     query = query.eq("payment_method", params.method);
   }

@@ -25,6 +25,7 @@ import {
 import ResendWaButton from "./ResendWaButton";
 import EditRegistrationButton from "./EditRegistrationButton";
 import BulkUploadButton from "./BulkUploadButton";
+import OtherRegistrationButton from "./OtherRegistrationButton";
 import MarkPaidButton from "./MarkPaidButton";
 
 const STATUSES = ["pending", "paid", "failed", "refunded", "cancelled"] as const;
@@ -34,6 +35,7 @@ const METHOD_FILTER_LABELS: Record<(typeof PAYMENT_METHOD_FILTERS)[number], stri
   direct: "Collected directly (all)",
   manual: "Manual override",
   bulk_import: "Bulk import",
+  other: "Other Registration (₹0)",
 };
 
 /* Dock table classes, matching ds/DataTable (server-rendered here so the rows need no render functions). */
@@ -111,6 +113,7 @@ export default async function AdminRegistrationsPage({
         subtitle={`Everyone registered for ${event.name}`}
         actions={
           <>
+            <OtherRegistrationButton eventId={event.id} categories={categoryRows} />
             <BulkUploadButton eventId={event.id} eventName={event.name} categories={categoryRows} />
             <a href={exportHref} className={buttonClass()}>
               <Icon name="download" size={16} />
@@ -433,6 +436,10 @@ function PageLinks({
 /** Distinct marker for money that never went through Razorpay. */
 function DirectPaymentFlag({ row }: { row: RegistrationRow }) {
   if (row.payment_method === "razorpay") return null;
+  // Other Registrations (0038): ₹0, registered by an admin, no money involved.
+  if (row.payment_method === "other") {
+    return <StatusPill tone="pending">Other</StatusPill>;
+  }
 
   const mode = row.manual_payment_mode as ManualPaymentMode | null;
   const label = row.payment_method === "manual" ? (mode ? MANUAL_PAYMENT_MODE_LABELS[mode] : "Direct") : "Offline";

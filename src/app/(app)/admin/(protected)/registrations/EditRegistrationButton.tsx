@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { GENDERS, TSHIRT_SIZES } from "@/lib/registration-schema";
 import type { TicketCategory } from "@/lib/types";
 import { MANUAL_PAYMENT_MODE_LABELS, MANUAL_PAYMENT_MODES, type ManualPaymentMode } from "@/lib/manual-payment";
-import { Banner, Button, Checkbox, Drawer, FieldLabel, Icon, Modal, TextField, inputClass } from "@/components/ds";
+import { Banner, Button, Checkbox, Drawer, FieldLabel, Icon, Modal, TextArea, TextField, inputClass } from "@/components/ds";
 
 export type EditableRegistration = {
   id: string;
@@ -19,6 +19,8 @@ export type EditableRegistration = {
   checked_in: boolean;
   poc_name?: string | null;
   payment_status?: string;
+  /** 'other' = an Other Registration (0038): every field optional, 7xxxx BIB. */
+  payment_method?: string | null;
   ticket_category_id: string;
   ticket_categories: { name: string; group: string; hidden_from_picker: boolean } | null;
 };
@@ -36,13 +38,18 @@ export default function EditRegistrationButton({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // What the server said about the remarks (e.g. "Special task added to order O-0042"): shown, dialog kept open.
+  const [notice, setNotice] = useState<string | null>(null);
+  const [remarkDone, setRemarkDone] = useState<{ by: string; at: string } | null>(null);
 
   // Child Runner has no phone/gender/city/t-shirt of its own (never
   // collected — see 0014_child_runner.sql) and its category is fixed: it's
   // the only category with hidden_from_picker, so it never appears as a
   // switch target either. Every other category is a valid target, across
   // competitive and non-competitive (0024).
-  const isChildRunner = registration.ticket_categories?.hidden_from_picker ?? false;
+  // An Other Registration may sit in the hidden "Other" category (0038): it is not a child runner.
+  const isOther = registration.payment_method === "other";
+  const isChildRunner = (registration.ticket_categories?.hidden_from_picker ?? false) && !isOther;
   const switchableCategories = categories.filter((c) => !c.hidden_from_picker);
   const categoryGroups = (["competitive", "non_competitive"] as const)
     .map((group) => ({ group, options: switchableCategories.filter((c) => c.group === group) }))
@@ -60,6 +67,7 @@ export default function EditRegistrationButton({
   async function openDialog() {
     setOpen(true);
     setError(null);
+    setNotice(null);
     setLoading(true);
     baselineRef.current = { form, adj };
     try {
@@ -67,6 +75,9 @@ export default function EditRegistrationButton({
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? "Could not load registration");
       const full = body.registration as FullRegistration;
+      setRemarkDone(
+        full.special_remark_done_at ? { by: (full.special_remark_done_by ?? "").split("@")[0], at: full.special_remark_done_at } : null
+      );
       const loadedForm = formFrom(full);
       const loadedAdj = emptyAdjustment(full.poc_name);
       baselineRef.current = { form: loadedForm, adj: loadedAdj };
@@ -109,7 +120,8 @@ export default function EditRegistrationButton({
     selectedCategory && originalCategory
       ? Number(selectedCategory.price_inr) - Number(originalCategory.price_inr)
       : null;
-  const needsSettlement = !isChildRunner && categoryChanged && isPaid && priceDiff !== 0;
+  // Other Registrations are ₹0: no price difference to settle.
+  const needsSettlement = !isChildRunner && !isOther && categoryChanged && isPaid && priceDiff !== 0;
   const isRefund = priceDiff !== null && priceDiff < 0;
   const adjNeedsRef = adj.mode === "upi" || adj.mode === "bank_transfer";
   const adjAmount = Number(adj.amount);
@@ -143,6 +155,11 @@ export default function EditRegistrationButton({
       bibNumber: form.bibNumber,
       checkedIn: form.checkedIn,
       pocName: form.pocName,
+      specialRemark: form.specialRemark,
+      deskRemark: form.deskRemark,
+      kitBib: form.kitBib,
+      kitTshirt: form.kitTshirt,
+      kitBag: form.kitBag,
     };
     if (!isChildRunner) {
       body.phone = form.phone;
@@ -180,16 +197,22 @@ export default function EditRegistrationButton({
       body: JSON.stringify(body),
     });
 
+    const resBody = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const resBody = await res.json().catch(() => ({}));
       setError(resBody.error ?? "Update failed");
       setSaving(false);
       return;
     }
 
     setSaving(false);
-    setOpen(false);
     router.refresh();
+    // A remark that reached (or missed) a kit order: say so before closing.
+    if (resBody.message) {
+      setNotice(resBody.message);
+      baselineRef.current = { form, adj };
+      return;
+    }
+    setOpen(false);
   }
 
   return (
@@ -245,6 +268,13 @@ export default function EditRegistrationButton({
             </div>
           )}
 
+          {notice && (
+            <div className="mb-4">
+              <Banner tone="info" title="Saved">
+                {notice}
+              </Banner>
+            </div>
+          )}
           {loading &&<p className="mb-4 text-12 text-ink-muted">Loading full record…</p>}
 
           <div className="grid grid-cols-1 gap-4">
@@ -322,7 +352,7 @@ export default function EditRegistrationButton({
               <>
                 <TextField
                   label="Phone"
-                  required
+                  required={!isOther}
                   value={form.phone}
                   onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
                 />
@@ -332,19 +362,19 @@ export default function EditRegistrationButton({
                     label="Gender"
                     value={form.gender}
                     onChange={(v) => setForm((f) => ({ ...f, gender: v }))}
-                    options={GENDERS.map((g) => ({ value: g, label: g }))}
+                    options={[...(isOther ? [{ value: "", label: "—" }] : []), ...GENDERS.map((g) => ({ value: g, label: g }))]}
                   />
                   <NativeSelect
                     id={`${formId}-tshirt`}
                     label="T-shirt size"
                     value={form.tshirtSize}
                     onChange={(v) => setForm((f) => ({ ...f, tshirtSize: v }))}
-                    options={TSHIRT_SIZES.map((s) => ({ value: s, label: s }))}
+                    options={[...(isOther ? [{ value: "", label: "No size" }] : []), ...TSHIRT_SIZES.map((s) => ({ value: s, label: s }))]}
                   />
                 </div>
                 <TextField
                   label="City"
-                  required
+                  required={!isOther}
                   value={form.city}
                   onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))}
                 />
@@ -423,13 +453,51 @@ export default function EditRegistrationButton({
               </>
             )}
 
+            <fieldset className="grid grid-cols-1 gap-4 rounded-8 border border-line-secondary p-4">
+              <legend className="px-1 text-12 font-medium text-ink-secondary">Kit and remarks</legend>
+              <div>
+                <FieldLabel label="Collects at the expo" />
+                <div className="flex flex-wrap gap-x-5 gap-y-2">
+                  <Checkbox checked={form.kitBib} onChange={(v) => setForm((f) => ({ ...f, kitBib: v }))} label="BIB" />
+                  <Checkbox checked={form.kitTshirt} onChange={(v) => setForm((f) => ({ ...f, kitTshirt: v }))} label="T-shirt" />
+                  <Checkbox checked={form.kitBag} onChange={(v) => setForm((f) => ({ ...f, kitBag: v }))} label="Kit bag" />
+                </div>
+                <p className="mt-1 text-12 text-ink-tertiary">Unticked items stay out of the kit order. Unticking BIB keeps an existing BIB number.</p>
+              </div>
+              <div>
+                <TextArea
+                  label="Special remark (for a super user)"
+                  rows={2}
+                  maxLength={500}
+                  value={form.specialRemark}
+                  onChange={(e) => setForm((f) => ({ ...f, specialRemark: e.target.value }))}
+                  placeholder="e.g. Give one extra kit bag. The order isn't ready until a super user marks it done."
+                />
+                {remarkDone && form.specialRemark.trim() && (
+                  <p className="mt-1 text-12 text-on-tint-green">
+                    Done by {remarkDone.by} on{" "}
+                    {new Date(remarkDone.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}.
+                    Changing the text opens it again.
+                  </p>
+                )}
+              </div>
+              <TextArea
+                label="Desk remark (read before creating the order)"
+                rows={2}
+                maxLength={500}
+                value={form.deskRemark}
+                onChange={(e) => setForm((f) => ({ ...f, deskRemark: e.target.value }))}
+                placeholder="e.g. Give a second T-shirt in L. Lets the desk change the items before creating the order."
+              />
+            </fieldset>
+
             <TextField
               label="BIB number"
               value={form.bibNumber}
               onChange={(e) => setForm((f) => ({ ...f, bibNumber: e.target.value }))}
               placeholder="5 digits, or SUPERHERO — auto-assigned on payment"
             />
-            {!isChildRunner && form.ticketCategoryId !== registration.ticket_category_id && (
+            {!isChildRunner && !isOther && form.ticketCategoryId !== registration.ticket_category_id && (
               <p className="-mt-2 text-12 text-on-tint-orange">
                 Changing category to a different distance will re-issue a new BIB from that
                 distance&apos;s pool — whatever you typed above will be replaced.
@@ -725,6 +793,13 @@ type FullRegistration = EditableRegistration & {
   pan_number?: string | null;
   accepted_waiver?: boolean;
   accepted_rules?: boolean;
+  special_remark?: string | null;
+  special_remark_done_by?: string | null;
+  special_remark_done_at?: string | null;
+  desk_remark?: string | null;
+  kit_bib?: boolean;
+  kit_tshirt?: boolean;
+  kit_bag?: boolean;
 };
 
 type RegistrationForm = ReturnType<typeof formFrom>;
@@ -735,13 +810,15 @@ function sameValues<T extends object>(a: T, b: T) {
 }
 
 function formFrom(r: FullRegistration) {
+  // Other Registrations (0038) may have no gender / size: keep them empty rather than defaulting.
+  const other = r.payment_method === "other";
   return {
     fullName: r.full_name,
     email: r.email ?? "",
     phone: r.phone ?? "",
-    gender: r.gender ?? GENDERS[0],
+    gender: r.gender ?? (other ? "" : GENDERS[0]),
     city: r.city ?? "",
-    tshirtSize: r.tshirt_size ?? TSHIRT_SIZES[0],
+    tshirtSize: r.tshirt_size ?? (other ? "" : TSHIRT_SIZES[0]),
     bibNumber: r.bib_number ?? "",
     checkedIn: r.checked_in,
     pocName: r.poc_name ?? "",
@@ -756,6 +833,11 @@ function formFrom(r: FullRegistration) {
     bankIfsc: r.bank_ifsc ?? "",
     panNumber: r.pan_number ?? "",
     acceptedTerms: Boolean(r.accepted_waiver && r.accepted_rules),
+    specialRemark: r.special_remark ?? "",
+    deskRemark: r.desk_remark ?? "",
+    kitBib: r.kit_bib ?? true,
+    kitTshirt: r.kit_tshirt ?? true,
+    kitBag: r.kit_bag ?? true,
   };
 }
 

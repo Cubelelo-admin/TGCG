@@ -2,8 +2,9 @@
 
 import { useRef, useState, useSyncExternalStore } from "react";
 import { Banner, Button, Card, Checkbox, EmptyState, Icon, Modal, SegmentedControl, StatusPill, TextField } from "@/components/ds";
-import type { DeskBoard, DeskLookup, DeskOrder, DeskRunner } from "@/lib/expo";
+import type { DeskBoard, DeskLookup, DeskOrder, DeskRunner, RunnerItems } from "@/lib/expo";
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
+import ItemEditor, { cleanItems, itemCount } from "../ItemEditor";
 import { KIND_LABEL, buzz, chime, elapsed, postExpo, useLatestReply, usePoll } from "../expo-client";
 
 const MAX_RUNNERS = 10;
@@ -174,14 +175,16 @@ export default function DeskStation({
     setBanner(blocker ? { tone: "warn", title: name, text: blocker } : null);
   }
 
-  async function createOrder() {
-    if (!station || selected.length === 0) return;
+  /** items: edited quantities for runners with a desk remark (0038), from "Review and create". */
+  async function createOrder(items?: Record<string, RunnerItems>) {
+    if (!station || selected.length === 0) return false;
     setBusy(true);
-    const res = await postExpo<{ code?: string; crate?: string }>({
+    const res = await postExpo<{ code?: string; crate?: string; special?: boolean }>({
       action: "create-order",
       eventId,
       station,
       registrationIds: selected,
+      ...(items ? { items } : {}),
     });
     setBusy(false);
     if (!res.ok) {
@@ -189,12 +192,19 @@ export default function DeskStation({
       const message = res.message ?? "Could not create the order";
       setBanner(noFreePigeonhole(message) ?? { ...alertFrom(false, message), tone: "warn" });
       buzz();
-      return;
+      return false;
     }
-    setBanner({ tone: "done", title: `Order ${res.code} → pigeonhole ${res.crate}`, text: "Ask the runner to wait; it turns Ready on the right." });
+    setBanner({
+      tone: "done",
+      title: `Order ${res.code} → pigeonhole ${res.crate}`,
+      text: res.special
+        ? "Ask the runner to wait. A super user does the special task first, then it turns Ready on the right."
+        : "Ask the runner to wait; it turns Ready on the right.",
+    });
     setLookup(null);
     setSelected([]);
     void refreshBoard();
+    return true;
   }
 
   async function handOver(order: DeskOrder, bags: number, runnerCode: string) {
@@ -366,10 +376,14 @@ export default function DeskStation({
                         <span className="block text-12 text-ink-tertiary">
                           {o.code} · {elapsed(o.createdAt, now)}
                         </span>
+                        {o.special && <span className="block text-12 text-on-tint-orange">{specialNote(o.special)}</span>}
                       </span>
                       <span className="flex gap-1">
                         {o.tasks.map((t) => (
-                          <StatusPill key={t.kind} tone={t.status === "done" ? "active" : t.status === "accepted" ? "info" : "pending"}>
+                          <StatusPill
+                            key={t.kind}
+                            tone={t.status === "done" ? "active" : t.kind === "special" ? "warning" : t.status === "accepted" ? "info" : "pending"}
+                          >
                             {KIND_LABEL[t.kind]}
                             {t.status === "done" ? " ✓" : t.status === "accepted" ? " …" : ""}
                           </StatusPill>
@@ -430,6 +444,11 @@ export default function DeskStation({
   );
 }
 
+/** "Waiting: special task with ravi.s" / "… (not taken yet)". */
+function specialNote(s: NonNullable<DeskOrder["special"]>) {
+  return s.status === "accepted" && s.takenBy ? `Waiting: special task with ${s.takenBy}` : "Waiting: special task (not taken yet)";
+}
+
 function runnerSummary(o: DeskOrder) {
   if (o.runners.length === 0) return "—";
   const first = o.runners[0].name;
@@ -438,7 +457,7 @@ function runnerSummary(o: DeskOrder) {
 
 function RunnerRow({ r, checked, onToggle, disabled }: { r: DeskRunner; checked: boolean; onToggle: (v: boolean) => void; disabled: boolean }) {
   return (
-    <li className="flex items-center gap-3 py-2.5">
+    <li className="flex flex-wrap items-center gap-3 py-2.5">
       <Checkbox checked={checked} onChange={onToggle} disabled={disabled || r.blocker !== null} ariaLabel={`Collect for ${r.name}`} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-14 font-medium text-ink">{r.name}</span>
@@ -448,6 +467,19 @@ function RunnerRow({ r, checked, onToggle, disabled }: { r: DeskRunner; checked:
       </span>
       <span className="font-mono text-16 font-semibold text-ink">{r.bib ?? "—"}</span>
       {r.blocker && <StatusPill tone="warning">{r.blocker}</StatusPill>}
+      {(r.deskRemark || r.hasSpecialRemark) && (
+        <span className="basis-full pl-9">
+          {r.deskRemark && (
+            <span className="block rounded-6 border border-[#FEDF89] bg-tint-orange px-3 py-2 text-14 text-on-tint-orange">
+              <span className="font-semibold">Desk remark: </span>
+              {r.deskRemark}
+            </span>
+          )}
+          {r.hasSpecialRemark && (
+            <span className="mt-1 block text-12 text-ink-tertiary">Has a special remark: a super user does it before the order is ready.</span>
+          )}
+        </span>
+      )}
     </li>
   );
 }
@@ -464,10 +496,15 @@ function NewOrderCard({
   selected: string[];
   onChange: (ids: string[]) => void;
   busy: boolean;
-  onCreate: () => void;
+  onCreate: (items?: Record<string, RunnerItems>) => Promise<boolean>;
   onClear: () => void;
 }) {
   const all = [lookup.scanned, ...lookup.group];
+  const [review, setReview] = useState<Record<string, RunnerItems> | null>(null);
+  const chosen = all.filter((r) => selected.includes(r.registrationId));
+  // A desk remark on any ticked runner: read it and adjust the items before creating (0038).
+  const needsReview = chosen.some((r) => r.deskRemark);
+  const remarkIds = new Set(chosen.filter((r) => r.deskRemark).map((r) => r.registrationId));
   const eligible = all.filter((r) => !r.blocker).map((r) => r.registrationId);
   const toggle = (id: string) => (on: boolean) => onChange(on ? [...selected, id] : selected.filter((x) => x !== id));
   const full = selected.length >= MAX_RUNNERS;
@@ -518,10 +555,58 @@ function NewOrderCard({
 
       {full && <p className="mt-3 text-12 text-on-tint-orange">At most {MAX_RUNNERS} runners per order. Make a second order for the rest.</p>}
 
-      <Button variant="dark" className="mt-4 h-12! w-full text-16!" disabled={busy || selected.length === 0} onClick={onCreate}>
-        {busy ? "Creating…" : `Create order for ${selected.length} runner${selected.length === 1 ? "" : "s"}`}
+      <Button
+        variant="dark"
+        className="mt-4 h-12! w-full text-16!"
+        disabled={busy || selected.length === 0}
+        onClick={() =>
+          needsReview ? setReview(Object.fromEntries(chosen.map((r) => [r.registrationId, r.defaultItems]))) : void onCreate()
+        }
+      >
+        {busy
+          ? "Creating…"
+          : `${needsReview ? "Review and create" : "Create order"} for ${selected.length} runner${selected.length === 1 ? "" : "s"}`}
       </Button>
       {selected.length > 1 && <p className="mt-2 text-12 text-ink-tertiary">Groups go in a large pigeonhole.</p>}
+
+      {review && (
+        <Modal
+          open
+          title="Review the order"
+          subtitle="Read the desk remark, change the items if it asks for it, then create the order."
+          icon="kit"
+          width={560}
+          onClose={() => setReview(null)}
+          footer={
+            <div className="flex w-full items-center justify-end gap-2">
+              <span className="mr-auto text-12 text-ink-tertiary">
+                {Object.values(review).reduce((n, i) => n + itemCount(i), 0)} items in total
+              </span>
+              <Button onClick={() => setReview(null)} disabled={busy}>
+                Back
+              </Button>
+              <Button
+                variant="dark"
+                disabled={busy}
+                onClick={async () => {
+                  // Only the runners with a desk remark are sent: the others keep their usual items.
+                  const items = Object.fromEntries([...remarkIds].map((id) => [id, cleanItems(review[id])]));
+                  if (await onCreate(items)) setReview(null);
+                }}
+              >
+                {busy ? "Creating…" : "Create order"}
+              </Button>
+            </div>
+          }
+        >
+          <ItemEditor
+            runners={chosen.map((r) => ({ id: r.registrationId, name: r.name, bib: r.bib, note: r.deskRemark }))}
+            value={review}
+            editable={(id) => remarkIds.has(id)}
+            onChange={setReview}
+          />
+        </Modal>
+      )}
     </Card>
   );
 }
@@ -612,8 +697,10 @@ function HandoverModal({
       title={`Pigeonhole ${order.crate ?? "—"} · ${order.code}`}
       subtitle={
         isReady
-          ? `Check the name and BIB with the runner. ${need > 0 ? `${need} kit bag${need === 1 ? "" : "s"} from ${box}.` : "No kit bag (child runner)."}`
-          : "Still being picked: not ready yet."
+          ? `Check the name and BIB with the runner. ${need > 0 ? `${need} kit bag${need === 1 ? "" : "s"} from ${box}.` : "No kit bag."}`
+          : order.special
+            ? `Not ready yet. ${specialNote(order.special)}.`
+            : "Still being picked: not ready yet."
       }
       icon="handover"
       width={560}
@@ -657,7 +744,7 @@ function HandoverModal({
         <div className="mt-3 flex flex-wrap gap-1">
           {order.tasks.map((t) => (
             <StatusPill key={t.kind} tone={t.status === "done" ? "active" : "pending"}>
-              {KIND_LABEL[t.kind]} {t.status === "done" ? "in pigeonhole" : "being picked"}
+              {KIND_LABEL[t.kind]} {t.kind === "special" ? (t.status === "done" ? "done" : "open") : t.status === "done" ? "in pigeonhole" : "being picked"}
             </StatusPill>
           ))}
         </div>

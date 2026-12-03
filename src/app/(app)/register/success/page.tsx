@@ -13,19 +13,37 @@ export default async function RegisterSuccessPage({
   const { group: groupId } = await searchParams;
   const group = groupId ? await getGroupSummary(groupId) : null;
 
-  const allPaid = group ? group.attendees.every((a) => a.payment_status === "paid") : false;
+  // Refunded / cancelled attendees and deleted ones (registrations_deleted, 0036) show a
+  // "Registration cancelled" card instead of a ticket; everyone else as before.
+  const live = group ? group.attendees.filter((a) => !CANCELLED_STATUSES.includes(a.payment_status)) : [];
+  const cancelled: CancelledAttendee[] = group
+    ? [
+        ...group.attendees
+          .filter((a) => CANCELLED_STATUSES.includes(a.payment_status))
+          .map((a) => ({ fullName: a.full_name, categoryName: a.ticket_categories?.name ?? null, cancelledAt: null })),
+        ...group.deleted,
+      ]
+    : [];
+  const allPaid = live.length > 0 && live.every((a) => a.payment_status === "paid");
 
   return (
     <main className="bg-white px-6 py-16">
       <div className="mx-auto max-w-lg">
-        {group && allPaid ? (
-          <GroupTicket group={group} />
+        {group && live.length === 0 && cancelled.length > 0 ? (
+          <div className="text-center">
+            <h1 className="text-2xl font-bold text-[#111827]">Registration cancelled</h1>
+            <p className="mt-2 text-[#6b7280]">
+              {cancelled.length === 1 ? "This registration has" : "These registrations have"} been cancelled, so there is no ticket to show.
+            </p>
+          </div>
+        ) : group && allPaid ? (
+          <GroupTicket group={{ ...group, attendees: live }} />
         ) : group ? (
           <div className="text-center">
             <h1 className="text-2xl font-bold text-[#111827]">Payment processing</h1>
             <p className="mt-2 text-[#6b7280]">
-              We&apos;re confirming your payment for {group.attendees.length} attendee
-              {group.attendees.length === 1 ? "" : "s"} — this can take a minute. If your
+              We&apos;re confirming your payment for {live.length} attendee
+              {live.length === 1 ? "" : "s"} — this can take a minute. If your
               payment was deducted, your spot is secured; refresh this page shortly
               or check your email.
             </p>
@@ -38,8 +56,38 @@ export default async function RegisterSuccessPage({
             </p>
           </div>
         )}
+        {cancelled.length > 0 && <CancelledCards people={cancelled} />}
       </div>
     </main>
+  );
+}
+
+const CANCELLED_STATUSES = ["refunded", "cancelled"];
+
+type CancelledAttendee = { fullName: string; categoryName: string | null; cancelledAt: string | null };
+
+/** One grey card per cancelled attendee: who, which race, when (known for deleted registrations). */
+function CancelledCards({ people }: { people: CancelledAttendee[] }) {
+  return (
+    <ul className="mt-6 flex flex-col gap-3">
+      {people.map((p, i) => (
+        <li key={i} className="rounded-xl border border-[#e5e7eb] bg-[#f9fafb] px-5 py-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#6b7280]">Registration cancelled</p>
+          <p className="mt-1 text-lg font-semibold text-[#111827]">{p.fullName}</p>
+          <p className="text-sm text-[#4b5563]">
+            {[
+              p.categoryName,
+              p.cancelledAt
+                ? `cancelled on ${new Date(p.cancelledAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          <p className="mt-2 text-sm text-[#6b7280]">This ticket is no longer valid. If you think this is a mistake, contact the LetsRun team.</p>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -105,6 +153,8 @@ type GroupSummary = {
   event_slug: string | null;
   organizer_email: string | null;
   attendees: AttendeeSummary[];
+  /** Attendees an admin deleted (registrations_deleted, 0036), found by the booking code. */
+  deleted: CancelledAttendee[];
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -122,7 +172,7 @@ async function getGroupSummary(groupParam: string): Promise<GroupSummary | null>
 
   const { data: group } = await supabase
     .from("registration_groups")
-    .select("id, organizer_email, events(slug)")
+    .select("id, organizer_email, booking_code, events(slug)")
     .eq(column, groupParam)
     .maybeSingle();
   if (!group) return null;
@@ -137,9 +187,22 @@ async function getGroupSummary(groupParam: string): Promise<GroupSummary | null>
 
   const eventJoin = group.events as unknown as { slug: string } | null;
 
+  const { data: deleted } = group.booking_code
+    ? await supabase
+        .from("registrations_deleted")
+        .select("full_name, category_name, deleted_at")
+        .eq("booking_code", group.booking_code)
+        .order("deleted_at", { ascending: true })
+    : { data: [] };
+
   return {
     event_slug: eventJoin?.slug ?? null,
     organizer_email: group.organizer_email,
     attendees: (attendees ?? []) as unknown as AttendeeSummary[],
+    deleted: ((deleted ?? []) as { full_name: string; category_name: string | null; deleted_at: string }[]).map((d) => ({
+      fullName: d.full_name,
+      categoryName: d.category_name,
+      cancelledAt: d.deleted_at,
+    })),
   };
 }

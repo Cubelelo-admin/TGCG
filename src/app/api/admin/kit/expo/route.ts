@@ -2,7 +2,17 @@ import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { getAdminSession, type AdminRole } from "@/lib/admin-auth";
 import { createServiceClient } from "@/lib/supabase/server";
-import { deskLookup, dispatch, findOpenOrder, loadDeskBoard, loadFloorBoard, loadPickerState, loadRestockBoard } from "@/lib/expo";
+import {
+  TSHIRT_SIZES_ORDER,
+  deskLookup,
+  dispatch,
+  findOpenOrder,
+  loadDeskBoard,
+  loadFloorBoard,
+  loadPickerState,
+  loadRestockBoard,
+  loadSpecialTasks,
+} from "@/lib/expo";
 import { notifyKitCollected } from "@/lib/notify";
 
 export const runtime = "nodejs";
@@ -19,6 +29,8 @@ export const runtime = "nodejs";
  * Kit flow v2 (0037): fulfil is the desk's 3-scan handover (kit_handover: pigeonhole, bag box × bags, runner's QR), and
  * each runner then gets the "kit collected" WhatsApp after the response. Restock refills a box from a carton (refill).
  * Stock settings, cartons, count corrections and desk setup are admin-only.
+ * Remarks (0038): create-order may carry edited items for runners with a desk remark (kit_create_order checks it).
+ * Special tasks and editing an open order: admins, and volunteers the admin made Super user, whatever their role.
  */
 
 const NO_DESK = "No desk assigned yet: ask the supervisor";
@@ -28,12 +40,25 @@ const eventId = uuid;
 const code = z.string().trim().min(1).max(60);
 const station = z.string().trim().min(1).max(10);
 const kind = z.enum(["bib", "tshirt", "pack"]);
+/** One runner's items (0038): BIB 0/1, T-shirts per size, kit bags. kit_check_items checks it again. */
+const runnerItems = z.object({
+  bib: z.union([z.literal(0), z.literal(1)]),
+  tshirt: z.record(z.enum(TSHIRT_SIZES_ORDER), z.number().int().min(0).max(5)),
+  bags: z.number().int().min(0).max(5),
+});
+const itemsByRunner = z.record(uuid, runnerItems);
 
 const bodySchema = z.discriminatedUnion("action", [
   // desk
   z.object({ action: z.literal("desk-board"), eventId, station: station.nullable() }),
   z.object({ action: z.literal("desk-lookup"), eventId, code }),
-  z.object({ action: z.literal("create-order"), eventId, station, registrationIds: z.array(uuid).min(1).max(10) }),
+  z.object({
+    action: z.literal("create-order"),
+    eventId,
+    station,
+    registrationIds: z.array(uuid).min(1).max(10),
+    items: itemsByRunner.optional(),
+  }),
   z.object({ action: z.literal("order-preview"), eventId, code }),
   // bagCode / bags / runnerCode: the handover's 2nd and 3rd scans (0037). Missing = a screen from before the update.
   z.object({
@@ -63,6 +88,12 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("restock-board"), eventId }),
   z.object({ action: z.literal("bin-refilled"), eventId, bin: code }),
   z.object({ action: z.literal("refill"), eventId, carton: code, box: code }),
+  // special tasks (0038): admins and super users
+  z.object({ action: z.literal("special-list"), eventId }),
+  z.object({ action: z.literal("special-take"), taskId: uuid }),
+  z.object({ action: z.literal("special-release"), taskId: uuid }),
+  z.object({ action: z.literal("special-done"), taskId: uuid }),
+  z.object({ action: z.literal("order-edit"), orderId: uuid, items: itemsByRunner }),
   // admin: stock and desks (0037)
   z.object({
     action: z.literal("stock-settings"),
@@ -102,9 +133,11 @@ const PICKER_ACTIONS = new Set<Body["action"]>([
   "bin-empty",
 ]);
 const RESTOCK_ACTIONS = new Set<Body["action"]>(["restock-board", "bin-refilled", "refill"]);
+const SPECIAL_ACTIONS = new Set<Body["action"]>(["special-list", "special-take", "special-release", "special-done", "order-edit"]);
 
-function allowed(role: AdminRole | null, action: Body["action"]): boolean {
+function allowed(role: AdminRole | null, action: Body["action"], superUser: boolean): boolean {
   if (role === "admin") return true;
+  if (SPECIAL_ACTIONS.has(action)) return superUser;
   if (role === "desk") return DESK_ACTIONS.has(action);
   if (role === "picker") return PICKER_ACTIONS.has(action);
   if (role === "restock") return RESTOCK_ACTIONS.has(action);
@@ -122,7 +155,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const body = parsed.data;
-  if (!allowed(session.role, body.action)) return NextResponse.json({ error: "Not allowed for your role" }, { status: 403 });
+  if (!allowed(session.role, body.action, session.superUser)) return NextResponse.json({ error: "Not allowed for your role" }, { status: 403 });
 
   const supabase = createServiceClient();
   const email = session.email.toLowerCase();
@@ -172,6 +205,7 @@ export async function POST(request: Request) {
         p_reg_ids: body.registrationIds,
         p_station: station,
         p_admin: email,
+        p_items: body.items && Object.keys(body.items).length > 0 ? body.items : null,
       });
     }
 
@@ -294,6 +328,21 @@ export async function POST(request: Request) {
     case "refill":
       // The two scans in either order: kit_refill tells the carton (CT-…) from the box.
       return rpc("kit_refill", { p_event_id: body.eventId, p_carton: body.carton, p_box: body.box, p_email: email });
+
+    case "special-list":
+      return NextResponse.json({ ok: true, tasks: await loadSpecialTasks(body.eventId), now: new Date().toISOString() });
+
+    case "special-take":
+      return rpc("kit_special_take", { p_task: body.taskId, p_email: email });
+
+    case "special-release":
+      return rpc("kit_special_release", { p_task: body.taskId, p_email: email, p_is_admin: role === "admin" });
+
+    case "special-done":
+      return rpc("kit_special_done", { p_task: body.taskId, p_email: email, p_is_admin: role === "admin" });
+
+    case "order-edit":
+      return rpc("kit_order_edit", { p_order: body.orderId, p_items: body.items, p_email: email, p_is_admin: role === "admin" });
 
     case "stock-settings":
       return rpc("kit_stock_save_settings", {
