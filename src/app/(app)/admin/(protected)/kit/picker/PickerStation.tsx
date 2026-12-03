@@ -156,16 +156,20 @@ export default function PickerStation({ eventId }: { eventId: string }) {
    */
   async function act(body: Record<string, unknown>, okTone: AlertTone | null = "done", okText?: string) {
     setBusy(true);
-    const res = await postExpo(body);
-    setBusy(false);
-    if (!res.ok) {
-      buzz();
-      showBanner({ ...alertFrom(false, res.message ?? "Try again"), tone: "warn" });
-    } else {
-      showBanner(okTone ? { ...alertFrom(true, okText ?? res.message ?? "Done"), tone: okTone } : null);
+    try {
+      const res = await postExpo(body);
+      if (!res.ok) {
+        buzz();
+        showBanner({ ...alertFrom(false, res.message ?? "Try again"), tone: "warn" });
+      } else {
+        showBanner(okTone ? { ...alertFrom(true, okText ?? res.message ?? "Done"), tone: okTone } : null);
+      }
+      // Still busy until the new state lands: otherwise the old offer card shows again, Accept live.
+      await refresh();
+      return res;
+    } finally {
+      setBusy(false);
     }
-    await refresh();
-    return res;
   }
 
   async function setActive(on: boolean, kinds = mySpecialties) {

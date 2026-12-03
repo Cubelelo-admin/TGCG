@@ -132,7 +132,8 @@ export async function deskLookup(eventId: string, scan: string): Promise<DeskLoo
     registrationCode: r.registration_code,
     bib: r.bib_number,
     category: r.ticket_categories?.name ?? null,
-    tshirt: r.tshirt_size,
+    // T-shirt unticked (0038): they get none, whatever size is on file.
+    tshirt: r.kit_tshirt ? r.tshirt_size : null,
     blocker: blockers.get(r.id) ?? null,
     deskRemark: hasText(r.desk_remark) ? r.desk_remark!.trim() : null,
     hasSpecialRemark: hasText(r.special_remark) && !r.special_remark_done_at,
@@ -211,6 +212,7 @@ export interface DeskOrder {
   runners: {
     name: string;
     bib: string | null;
+    /** The T-shirts in this order for the runner ("M", "M, L ×2"), from its lines: not the registration's size. null = none. */
     tshirt: string | null;
     category: string | null;
     /** The runner's QR (registration code) and their booking's code: either one completes the handover. */
@@ -264,6 +266,7 @@ type OrderRow = {
     registration_id: string;
     status: string;
     kind: ExpoKind;
+    size: string | null;
     registrations: OrderRunnerRow | null;
   }[];
 };
@@ -277,7 +280,7 @@ type OrderRunnerRow = {
 };
 const ORDER_RUNNER_COLS =
   "full_name, bib_number, tshirt_size, registration_code, ticket_categories(name), registration_groups(booking_code)";
-const ORDER_COLS = `id, code, station, status, created_at, ready_at, fulfilled_at, bags_by_runner, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label), kit_tasks!kit_tasks_order_id_fkey(kind, status, taken_by), kit_order_lines!kit_order_lines_order_id_fkey(registration_id, status, kind, registrations(${ORDER_RUNNER_COLS}))`;
+const ORDER_COLS = `id, code, station, status, created_at, ready_at, fulfilled_at, bags_by_runner, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label), kit_tasks!kit_tasks_order_id_fkey(kind, status, taken_by), kit_order_lines!kit_order_lines_order_id_fkey(registration_id, status, kind, size, registrations(${ORDER_RUNNER_COLS}))`;
 
 /** A volunteer's sign-in name from their stored email (PIN accounts: <user id>@volunteer.tgcg.invalid). */
 export const whoFrom = (email: string | null) => (email ? email.split("@")[0] : null);
@@ -301,17 +304,37 @@ async function bagOnlyRunners(orders: OrderRow[]): Promise<Map<string, OrderRunn
   return new Map(((data ?? []) as unknown as (OrderRunnerRow & { id: string })[]).map((r) => [r.id, r]));
 }
 
+/** "M", "M ×2, L": T-shirt sizes and counts in size order. null = none. */
+function shirtSummary(sizes: string[]): string | null {
+  if (sizes.length === 0) return null;
+  const counts = new Map<string, number>();
+  for (const s of sizes) counts.set(s.toUpperCase(), (counts.get(s.toUpperCase()) ?? 0) + 1);
+  const rank = (s: string) => {
+    const i = (TSHIRT_SIZES_ORDER as readonly string[]).indexOf(s);
+    return i < 0 ? 99 : i;
+  };
+  return [...counts]
+    .sort(([a], [b]) => rank(a) - rank(b))
+    .map(([s, n]) => (n > 1 ? `${s} ×${n}` : s))
+    .join(", ");
+}
+
 function toDeskOrder(o: OrderRow, extra: Map<string, OrderRunnerRow> = new Map()): DeskOrder {
   const seen = new Set<string>();
   const runners: DeskOrder["runners"] = [];
   const live = o.kit_order_lines.filter((l) => l.status !== "cancelled");
+  // What is in the pigeonhole for each runner (0038 edits can add, remove or change sizes).
+  const shirts = new Map<string, string[]>();
+  for (const l of live) {
+    if (l.kind === "tshirt" && l.size) shirts.set(l.registration_id, [...(shirts.get(l.registration_id) ?? []), l.size]);
+  }
   const add = (id: string, r: OrderRunnerRow | null | undefined) => {
     if (seen.has(id) || !r) return;
     seen.add(id);
     runners.push({
       name: r.full_name,
       bib: r.bib_number,
-      tshirt: r.tshirt_size,
+      tshirt: shirtSummary(shirts.get(id) ?? []),
       category: r.ticket_categories?.name ?? null,
       registrationCode: r.registration_code,
       bookingCode: r.registration_groups?.booking_code ?? null,
