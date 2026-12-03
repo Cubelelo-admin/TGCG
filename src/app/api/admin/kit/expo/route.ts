@@ -43,7 +43,8 @@ const kind = z.enum(["bib", "tshirt", "pack"]);
 /** One runner's items (0038): BIB 0/1, T-shirts per size, kit bags. kit_check_items checks it again. */
 const runnerItems = z.object({
   bib: z.union([z.literal(0), z.literal(1)]),
-  tshirt: z.record(z.enum(TSHIRT_SIZES_ORDER), z.number().int().min(0).max(5)),
+  // partialRecord: in Zod 4 a record keyed by an enum needs every key; only the sizes given are sent.
+  tshirt: z.partialRecord(z.enum(TSHIRT_SIZES_ORDER), z.number().int().min(0).max(5)),
   bags: z.number().int().min(0).max(5),
 });
 const itemsByRunner = z.record(uuid, runnerItems);
