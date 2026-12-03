@@ -28,13 +28,22 @@ export default async function KitLabelsPage({
   const large = type === "bins" || type === "crates" || type === "cartons";
 
   if (type === "bins") {
-    // T-shirt size boxes. No PACK bin since kit flow v2 (0037): the kit bag comes from each desk's bag box.
+    // T-shirt size boxes. PACK is not a static bin: it prints below from its stock row (0044), only for an event
+    // with corporate runners.
     for (const code of KIT_BIN_CODES) {
       if (code === "PACK") continue;
       labels.push({ code, title: code, lines: [`T-shirt size ${code.slice(3)}`, "Size box"], qr: await qr(code) });
     }
+    // Bag boxes: one per desk (0037), and PACK for the corporate group boxes (0044, no desk).
     for (const b of (await loadStock(event.id)).filter((s) => s.kind === "bag")) {
-      labels.push({ code: b.code, title: b.code, lines: [`Kit bags for desk ${b.station}`, "Scan once per bag at handover"], qr: await qr(b.code) });
+      labels.push({
+        code: b.code,
+        title: b.code,
+        lines: b.station
+          ? [`Kit bags for desk ${b.station}`, "Scan once per bag at handover"]
+          : ["Kit bags for corporate packing", "Scan once per bag into a group box"],
+        qr: await qr(b.code),
+      });
     }
     // BIB files (files of 100 numbers): one per file holding an expo runner's BIB.
     for (const f of await loadBibFileLabels(event.id)) {
@@ -65,7 +74,7 @@ export default async function KitLabelsPage({
       labels.push({
         code: c.code,
         title: c.kind === "tshirt" ? `${c.qty} × T-shirt ${c.size}` : `${c.qty} × kit bag`,
-        lines: [c.kind === "tshirt" ? `Goes into TS-${c.size}` : "Goes into a desk bag box", "Scan with the box at restock"],
+        lines: [c.kind === "tshirt" ? `Goes into TS-${c.size}` : "Goes into a bag box", "Scan with the box at restock"],
         qr: await qr(c.code),
       });
     }
