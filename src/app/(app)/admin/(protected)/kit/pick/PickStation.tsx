@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button, Card, DataTable, Icon, StatusPill, type ColumnDef } from "@/components/ds";
 import ScanInput, { ResultBanner, postKit, type Banner } from "../ScanInput";
-import type { KitBoxSummary } from "@/lib/kit";
+import type { KitBibRun, KitBoxSummary } from "@/lib/kit";
 
 const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
 
@@ -22,6 +22,32 @@ const bibColumns: ColumnDef<MissingBib>[] = [
     render: (b) => <span className="block truncate text-ink-tertiary">{b.name}</span>,
   },
 ];
+
+/** A range-packed box (11+ BIBs in one run): the packer scans the two ends, the app adds the rest. */
+function BibRunRow({ run }: { run: KitBibRun }) {
+  const range = `${run.first}–${run.last}`;
+  return (
+    <div className="rounded-8 border border-line px-3 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-mono text-16 font-semibold text-ink">
+          {run.nextBib ? `Now scan ${run.nextBib}` : `Scan ${run.first} then ${run.last}`}
+        </p>
+        {run.nextBib ? (
+          <StatusPill tone="warning">{run.toGo} to go</StatusPill>
+        ) : (
+          <span className="text-14 text-ink-tertiary">
+            {run.toGo === run.count ? `${run.count} BIBs` : `${run.toGo} to go`}
+          </span>
+        )}
+      </div>
+      <p className="mt-1 text-14 text-ink-muted">
+        {run.nextBib
+          ? `${run.nextBib === run.last ? run.first : run.last} is in. Scanning ${run.nextBib} adds the rest of ${range}.`
+          : `Count ${run.toGo} BIBs in the stack: ${range}.`}
+      </p>
+    </div>
+  );
+}
 
 export default function PickStation({ initialBox }: { initialBox?: string }) {
   const [box, setBox] = useState<KitBoxSummary | null>(null);
@@ -151,8 +177,13 @@ export default function PickStation({ initialBox }: { initialBox?: string }) {
           </Card>
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <Card title={`BIBs to go (${box.missingBibs.length})`} className="min-w-0 sm:col-span-2">
-              {box.missingBibs.length === 0 ? (
+            <Card
+              title={`BIBs to go (${box.bibRun ? box.bibRun.toGo : box.missingBibs.length})`}
+              className="min-w-0 sm:col-span-2"
+            >
+              {box.bibRun ? (
+                <BibRunRow run={box.bibRun} />
+              ) : box.missingBibs.length === 0 ? (
                 <p className="flex items-center gap-2 text-14 text-ink-muted">
                   <Icon name="checkCircle" size={16} />
                   All BIBs in

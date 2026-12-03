@@ -20,12 +20,33 @@ export interface KitBoxSummary {
   shelfAddress: string | null;
   scanned: number;
   total: number;
-  /** Items still to scan, for the picker's checklist. */
+  /** Items still to scan, for the picker's checklist. Empty while `bibRun` is set. */
   missingBibs: { bib: string; name: string }[];
+  /**
+   * Set when the box is packed by range (0040: 11+ BIBs forming one run) and still has BIBs to go:
+   * the packer scans `first` and `last`. `nextBib` is the other end once one end is in.
+   */
+  bibRun: KitBibRun | null;
   missingShirts: Record<string, number>;
   missingPacks: number;
   runnerName: string | null;
 }
+
+export interface KitBibRun {
+  first: string;
+  last: string;
+  count: number;
+  toGo: number;
+  nextBib: string | null;
+}
+
+type BibRunRow = {
+  first_bib: string | null;
+  last_bib: string | null;
+  bib_count: number;
+  scanned_count: number;
+  range_mode: boolean;
+};
 
 type ItemRow = {
   kind: "bib" | "tshirt" | "pack";
@@ -41,7 +62,7 @@ export async function loadBox(code: string): Promise<KitBoxSummary | null> {
   const { data: box } = await supabase
     .from("kit_boxes")
     .select(
-      "code, kind, status, kit_group, box_no, shelf_address, registrations(full_name), kit_items(kind, size, scanned_at, registrations(full_name, bib_number))"
+      "id, code, kind, status, kit_group, box_no, shelf_address, registrations(full_name), kit_items(kind, size, scanned_at, registrations(full_name, bib_number))"
     )
     .eq("code", code.trim().toUpperCase())
     .maybeSingle();
@@ -58,6 +79,30 @@ export async function loadBox(code: string): Promise<KitBoxSummary | null> {
     else missingBibs.push({ bib: i.registrations?.bib_number ?? "?", name: i.registrations?.full_name ?? "" });
   }
 
+  // Range mode comes from the same SQL rule kit_scan uses. If the call fails (0040 not applied yet), the box
+  // is listed BIB by BIB, as before. A range box whose two ends are both in but still misses BIBs (a BIB
+  // changed while packing) is listed BIB by BIB too: kit_scan scans those singly.
+  let bibRun: KitBibRun | null = null;
+  if (box.kind === "group_box" && missingBibs.length > 0) {
+    const { data: runs } = await supabase.rpc("kit_box_bib_runs", { p_box: box.id });
+    const run = ((runs ?? []) as BibRunRow[]).find((r) => r.range_mode);
+    if (run?.first_bib && run.last_bib) {
+      const isIn = (bib: string) =>
+        rows.some((i) => i.kind === "bib" && i.scanned_at && i.registrations?.bib_number === bib);
+      const firstIn = isIn(run.first_bib);
+      const lastIn = isIn(run.last_bib);
+      if (!(firstIn && lastIn)) {
+        bibRun = {
+          first: run.first_bib,
+          last: run.last_bib,
+          count: run.bib_count,
+          toGo: run.bib_count - run.scanned_count,
+          nextBib: firstIn ? run.last_bib : lastIn ? run.first_bib : null,
+        };
+      }
+    }
+  }
+
   const reg = box.registrations as unknown as { full_name: string } | null;
   return {
     code: box.code,
@@ -68,7 +113,8 @@ export async function loadBox(code: string): Promise<KitBoxSummary | null> {
     shelfAddress: box.shelf_address,
     scanned: rows.filter((i) => i.scanned_at).length,
     total: rows.length,
-    missingBibs,
+    missingBibs: bibRun ? [] : missingBibs,
+    bibRun,
     missingShirts,
     missingPacks,
     runnerName: reg?.full_name ?? null,
