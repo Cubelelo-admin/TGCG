@@ -20,6 +20,7 @@ const STATIONS: { href: string; label: string; icon: IconName }[] = [
 const LABEL_LINKS: { href: string; label: string }[] = [
   { href: "/admin/kit/labels?type=bags", label: "Print bag labels" },
   { href: "/admin/kit/labels?type=groups", label: "Print group-box labels" },
+  { href: "/admin/kit/manifest", label: "Print box manifests" },
   { href: "/admin/kit/labels?type=bins", label: "Print bin & box labels" },
   { href: "/admin/kit/labels?type=crates", label: "Print pigeonhole labels" },
   { href: "/admin/kit/labels?type=cartons", label: "Print carton labels" },

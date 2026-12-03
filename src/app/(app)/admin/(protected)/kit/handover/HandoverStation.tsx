@@ -54,6 +54,7 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
   const [scanned, setScanned] = useState<string[]>([]);
   const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
+  const [unboxed, setUnboxed] = useState<{ count: number; text: string } | null>(null);
 
   const refresh = useCallback(async () => {
     const res = await postKit<{ groups?: KitGroupBoxes[] }>({ action: "groups", eventId });
@@ -96,19 +97,26 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
     setBanner({ ok: true, text: `${next.length} of ${expected.length} boxes scanned out` });
   }
 
-  async function signOff() {
+  async function signOff(confirmUnboxed = false) {
     setBusy(true);
-    const res = await postKit({
+    const res = await postKit<{ result?: string; count?: number }>({
       action: "handover",
       eventId,
       group,
       receiverName: name,
       receiverMobile: mobile,
       boxCodes: scanned,
+      confirmUnboxed,
     });
     setBusy(false);
+    // Paid runners of this group in no box (0041): the volunteer sees only the count and confirms.
+    if (!res.ok && res.result === "unboxed") {
+      setBanner(null);
+      return setUnboxed({ count: res.count ?? 0, text: res.message ?? "Some runners are in no box. Hand over anyway?" });
+    }
+    setUnboxed(null);
     if (!res.ok) return setBanner({ ok: false, text: res.message ?? "Handover failed" });
-    setBanner({ ok: true, text: `Handed over ${scanned.length} boxes of ${group} to ${name}` });
+    setBanner({ ok: true, text: `${res.message ?? "Handed over"} (${group} to ${name})` });
     setScanned([]);
     setName("");
     setMobile("");
@@ -158,6 +166,7 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
                 setGroup(e.target.value);
                 setScanned([]);
                 setBanner(null);
+                setUnboxed(null);
               }}
               className={`${inputClass} h-12! text-16!`}
             >
@@ -240,15 +249,38 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
                 </div>
               </Card>
 
-              <Button
-                variant="dark"
-                disabled={busy || !allScanned || name.trim().length < 2 || mobile.length !== 10}
-                onClick={signOff}
-                className="h-14! w-full text-16!"
-              >
-                <Icon name="handover" size={20} />
-                Sign off handover
-              </Button>
+              {unboxed ? (
+                <div
+                  role="alert"
+                  className="space-y-3 rounded-8 bg-tint-orange px-4 py-3 text-14 font-medium text-on-tint-orange"
+                >
+                  <p className="flex items-start gap-3">
+                    <Icon name="warning" size={20} className="mt-px shrink-0" />
+                    <span className="min-w-0">
+                      {unboxed.text} An admin can move them to the expo afterwards.
+                    </span>
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <Button onClick={() => setUnboxed(null)} disabled={busy} className="h-12! w-full">
+                      Cancel
+                    </Button>
+                    <Button variant="dark" onClick={() => signOff(true)} disabled={busy} className="h-12! w-full">
+                      <Icon name="handover" size={18} />
+                      Hand over anyway
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <Button
+                  variant="dark"
+                  disabled={busy || !allScanned || name.trim().length < 2 || mobile.length !== 10}
+                  onClick={() => signOff()}
+                  className="h-14! w-full text-16!"
+                >
+                  <Icon name="handover" size={20} />
+                  Sign off handover
+                </Button>
+              )}
             </>
           )}
         </div>

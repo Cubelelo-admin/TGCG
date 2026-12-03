@@ -121,6 +121,117 @@ export async function loadBox(code: string): Promise<KitBoxSummary | null> {
   };
 }
 
+export interface ManifestRunner {
+  name: string;
+  bib: string | null;
+  category: string | null;
+  tshirt: string | null;
+  boxNo: number | null;
+}
+
+export interface ManifestBox {
+  code: string;
+  boxNo: number | null;
+  runners: ManifestRunner[];
+}
+
+export interface ManifestGroup {
+  group: string;
+  boxes: ManifestBox[];
+  /** Paid corporate runners of this group with no kit items: not on the manifest. */
+  unboxed: number;
+}
+
+/** A BIB the runner wears: anything but none and the child label. */
+export const wearsBib = (bib: string | null) => !!bib && bib !== "SUPERHERO";
+
+/** Number order for pool-style BIBs, then other labels, then children / none (as 0040's box fill). */
+export function compareBibs(a: string | null, b: string | null): number {
+  const num = (x: string | null) => (x && /^[1-9]\d{0,8}$/.test(x) ? Number(x) : null);
+  const rank = (x: string | null) => (num(x) !== null ? 0 : wearsBib(x) ? 1 : x ? 2 : 3);
+  const ra = rank(a);
+  const rb = rank(b);
+  if (ra !== rb) return ra - rb;
+  if (ra === 0) return num(a)! - num(b)!;
+  return (a ?? "").localeCompare(b ?? "");
+}
+
+/**
+ * Who is in which corporate group box (0041 manifests): one runner per registration per box, in BIB
+ * order, plus each group's count of paid corporate runners who are in no box. `group` limits it to one.
+ */
+export async function loadManifest(eventId: string, group?: string): Promise<ManifestGroup[]> {
+  const supabase = createServiceClient();
+  type ItemRow = {
+    registration_id: string;
+    registrations: {
+      full_name: string;
+      bib_number: string | null;
+      tshirt_size: string | null;
+      ticket_categories: { name: string } | null;
+    } | null;
+  };
+  type BoxRow = { code: string; kit_group: string; box_no: number | null; kit_items: ItemRow[] };
+
+  const groups = new Map<string, ManifestGroup>();
+  // Boxes hold up to ~60 items each: small pages keep each response modest.
+  for (let from = 0; ; from += 200) {
+    let q = supabase
+      .from("kit_boxes")
+      .select(
+        "code, kit_group, box_no, kit_items(registration_id, registrations(full_name, bib_number, tshirt_size, ticket_categories(name)))"
+      )
+      .eq("event_id", eventId)
+      .eq("kind", "group_box")
+      .order("kit_group")
+      .order("box_no")
+      .range(from, from + 199);
+    if (group) q = q.eq("kit_group", group);
+    const { data } = await q;
+    for (const b of (data ?? []) as unknown as BoxRow[]) {
+      const seen = new Set<string>();
+      const runners: ManifestRunner[] = [];
+      for (const i of b.kit_items ?? []) {
+        if (seen.has(i.registration_id) || !i.registrations) continue;
+        seen.add(i.registration_id);
+        runners.push({
+          name: i.registrations.full_name,
+          bib: i.registrations.bib_number,
+          category: i.registrations.ticket_categories?.name ?? null,
+          tshirt: i.registrations.tshirt_size,
+          boxNo: b.box_no,
+        });
+      }
+      runners.sort((x, y) => compareBibs(x.bib, y.bib) || x.name.localeCompare(y.name));
+      const g = groups.get(b.kit_group) ?? { group: b.kit_group, boxes: [], unboxed: 0 };
+      g.boxes.push({ code: b.code, boxNo: b.box_no, runners });
+      groups.set(b.kit_group, g);
+    }
+    if (!data || data.length < 200) break;
+  }
+
+  // Paid corporate runners of these groups who are in no box (paid or made corporate after Generate boxes).
+  for (let from = 0; groups.size > 0; from += 1000) {
+    let q = supabase
+      .from("registrations")
+      .select("kit_group, kit_items(id)")
+      .eq("event_id", eventId)
+      .eq("payment_status", "paid")
+      .eq("kit_channel", "corporate")
+      .order("id")
+      .range(from, from + 999);
+    q = group ? q.eq("kit_group", group) : q.not("kit_group", "is", null);
+    const { data } = await q;
+    for (const r of (data ?? []) as unknown as { kit_group: string; kit_items: { id: string }[] }[]) {
+      const g = groups.get(r.kit_group);
+      if (g && (r.kit_items ?? []).length === 0) g.unboxed += 1;
+    }
+    if (!data || data.length < 1000) break;
+  }
+
+  return [...groups.values()].sort((a, b) => a.group.localeCompare(b.group));
+}
+
 export interface KitGroupBoxes {
   group: string;
   boxes: { code: string; boxNo: number | null; status: KitBoxStatus }[];
@@ -162,6 +273,63 @@ export interface KitRunnerLookup {
   bagCode: string | null;
   bagStatus: KitBoxStatus | null;
   shelfAddress: string | null;
+  /** The corporate group box this runner is packed in, if any (and who it was handed to, 0041). */
+  groupBox: KitRunnerGroupBox | null;
+}
+
+export interface KitRunnerGroupBox {
+  code: string;
+  boxNo: number | null;
+  status: KitBoxStatus;
+  handedTo: string | null;
+  /** IST, e.g. "4 Dec, 6:20 pm". */
+  handedAt: string | null;
+}
+
+const IST_SHORT = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+/** Each runner's corporate group box, with the handover's receiver once handed over. */
+async function groupBoxesFor(regIds: string[]): Promise<Map<string, KitRunnerGroupBox>> {
+  const out = new Map<string, KitRunnerGroupBox>();
+  if (regIds.length === 0) return out;
+  const supabase = createServiceClient();
+  const { data } = await supabase
+    .from("kit_items")
+    .select("registration_id, kit_boxes!inner(code, box_no, status, kind, handover_id, handed_over_at)")
+    .in("registration_id", regIds)
+    .eq("kit_boxes.kind", "group_box");
+  type Row = {
+    registration_id: string;
+    kit_boxes: { code: string; box_no: number | null; status: KitBoxStatus; handover_id: string | null; handed_over_at: string | null };
+  };
+  const rows = (data ?? []) as unknown as Row[];
+
+  // kit_boxes.handover_id has no foreign key, so the receivers are a second small query.
+  const handoverIds = [...new Set(rows.map((r) => r.kit_boxes.handover_id).filter((x): x is string => !!x))];
+  const receivers = new Map<string, string>();
+  if (handoverIds.length > 0) {
+    const { data: hs } = await supabase.from("kit_handovers").select("id, receiver_name").in("id", handoverIds);
+    for (const h of hs ?? []) receivers.set(h.id as string, h.receiver_name as string);
+  }
+
+  for (const r of rows) {
+    if (out.has(r.registration_id)) continue;
+    const b = r.kit_boxes;
+    out.set(r.registration_id, {
+      code: b.code,
+      boxNo: b.box_no,
+      status: b.status,
+      handedTo: b.handover_id ? (receivers.get(b.handover_id) ?? null) : null,
+      handedAt: b.handed_over_at ? IST_SHORT.format(new Date(b.handed_over_at)) : null,
+    });
+  }
+  return out;
 }
 
 /** Runner by pass (registration code) or BIB number, within an event. */
@@ -197,6 +365,7 @@ export async function lookupRunner(eventId: string, scan: string): Promise<KitRu
   const bag = boxes.find((b) => b.kind === "expo_bag") ?? null;
   const cat = row.ticket_categories as unknown as { name: string } | null;
   const aadhar = (row.aadhar_number as string | null)?.replace(/\D/g, "") ?? "";
+  const groupBox = (await groupBoxesFor([row.id as string])).get(row.id as string) ?? null;
 
   return {
     registrationId: row.id,
@@ -211,6 +380,7 @@ export async function lookupRunner(eventId: string, scan: string): Promise<KitRu
     bagCode: bag?.code ?? null,
     bagStatus: bag?.status ?? null,
     shelfAddress: bag?.shelf_address ?? null,
+    groupBox,
   };
 }
 
@@ -244,6 +414,8 @@ export async function searchDeskRunners(eventId: string, term: string): Promise<
     return [];
   }
 
+  const groupBoxes = await groupBoxesFor((data ?? []).map((r) => r.id as string));
+
   return (data ?? []).map((row) => {
     const boxes = (row.kit_boxes ?? []) as unknown as {
       code: string;
@@ -268,6 +440,7 @@ export async function searchDeskRunners(eventId: string, term: string): Promise<
       bagCode: bag?.code ?? null,
       bagStatus: bag?.status ?? null,
       shelfAddress: bag?.shelf_address ?? null,
+      groupBox: groupBoxes.get(row.id as string) ?? null,
       paymentStatus: row.payment_status,
       phone: row.phone,
       boxScanned: bag ? bag.kit_items.filter((i) => i.scanned_at).length : null,

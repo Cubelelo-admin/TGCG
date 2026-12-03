@@ -30,6 +30,8 @@ const bodySchema = z.discriminatedUnion("action", [
     receiverName: z.string().trim().min(2).max(120),
     receiverMobile: z.string().trim().regex(/^\d{10}$/, "Enter a 10-digit mobile number"),
     boxCodes: z.array(code).min(1).max(200),
+    // 0041: hand over although some paid runners of the group are in no box (they stay not collected).
+    confirmUnboxed: z.boolean().optional(),
   }),
   z.object({ action: z.literal("lookup"), eventId, code }),
   z.object({ action: z.literal("collect"), bagCode: code, registrationId: z.string().uuid() }),
@@ -172,6 +174,7 @@ export async function POST(request: Request) {
         p_mobile: body.receiverMobile,
         p_codes: body.boxCodes,
         p_admin: session.email,
+        p_confirm_unboxed: body.confirmUnboxed ?? false,
       });
 
     case "lookup": {

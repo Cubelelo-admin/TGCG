@@ -110,7 +110,15 @@ function RunnerCard({
 
   const paid = r.paymentStatus === "paid";
   const corporate = r.channel === "corporate";
-  const collected = r.bagStatus === "collected";
+  const box = r.groupBox;
+  const handedOver = box?.status === "handed_over";
+  // Expo bag collected, or (0041) the runner's corporate box went to the company rep.
+  const collected = r.bagStatus === "collected" || handedOver;
+  const corporateText = corporate
+    ? `Corporate: ${r.kitGroup}${
+        !box ? " · not in a box" : handedOver ? "" : ` · Box ${box.boxNo} (${box.code}), ${box.status.replace("_", " ")}`
+      }`
+    : "Expo";
 
   async function run(body: Record<string, unknown>) {
     setBusy(true);
@@ -152,7 +160,13 @@ function RunnerCard({
 
       <div className="mt-3 flex flex-wrap gap-2">
         <StatusPill tone={paid ? "active" : "expired"}>{paid ? "Paid" : r.paymentStatus}</StatusPill>
-        <StatusPill tone={corporate ? "warning" : "pending"}>{corporate ? `Corporate: ${r.kitGroup}` : "Expo"}</StatusPill>
+        <StatusPill tone={corporate ? "warning" : "pending"}>{corporateText}</StatusPill>
+        {handedOver && box && (
+          <StatusPill tone="active">
+            Handed over to {box.handedTo ?? "the company rep"}
+            {box.handedAt ? ` · ${box.handedAt}` : ""} · Box {box.boxNo} ({box.code})
+          </StatusPill>
+        )}
         {r.bagCode ? (
           <StatusPill tone={bagTone}>
             Bag {r.bagCode}: {r.bagStatus?.replace("_", " ")}

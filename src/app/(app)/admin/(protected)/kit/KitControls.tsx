@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, DataTable, EmptyState, Icon, StatusPill, type ColumnDef } from "@/components/ds";
+import { Button, DataTable, EmptyState, Icon, StatusPill, buttonClass, type ColumnDef } from "@/components/ds";
 import { postKit } from "./ScanInput";
 
 export function GenerateBoxesButton({ eventId }: { eventId: string }) {
@@ -168,6 +169,15 @@ export function PocTable({ eventId, pocs }: { eventId: string; pocs: PocRow[] })
             corporate={Number(p.corporate_count)}
             total={Number(p.paid_count)}
           />
+          {Number(p.boxed_count) > 0 && Number(p.corporate_count) > 0 && (
+            <Link
+              href={`/admin/kit/manifest?group=${encodeURIComponent(p.poc_name)}`}
+              className={buttonClass({ size: "sm" })}
+            >
+              <Icon name="print" size={14} />
+              Manifest
+            </Link>
+          )}
           {Number(p.boxed_count) > 0 && <ResetBoxesButton eventId={eventId} pocName={p.poc_name} label="Reset boxes" />}
         </div>
       ),
