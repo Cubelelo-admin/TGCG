@@ -218,7 +218,8 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
                 const done = out === g.boxes.length;
                 return (
                   <option key={g.group} value={g.group} disabled={done}>
-                    {g.group} ({g.boxes.length} boxes{done ? ", handed over" : out > 0 ? `, ${out} handed over` : ""})
+                    {g.group} ({g.boxes.length} box{g.boxes.length === 1 ? "" : "es"}
+                    {done ? ", handed over" : out > 0 ? `, ${out} handed over` : ""})
                   </option>
                 );
               })}
