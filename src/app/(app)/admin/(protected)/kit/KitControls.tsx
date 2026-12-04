@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, DataTable, EmptyState, Icon, StatusPill, buttonClass, type ColumnDef } from "@/components/ds";
@@ -207,20 +207,33 @@ export function PocTable({
   );
 }
 
-/** 0042: who may collect, the override code while boxes are still to go out, and the photo once handed over. */
+/**
+ * 0042: who may collect, the override code while boxes are still to go out, and the photo once handed over.
+ * 0045: a group can go out in parts, so one pill and photo per handover, and how many boxes are out so far.
+ */
 function CorporateHandoverControls({ eventId, group, info }: { eventId: string; group: string; info?: KitGroupHandoverInfo }) {
-  const h = info?.handover ?? null;
+  const handovers = info?.handovers ?? [];
+  const open = info?.openBoxes ?? 0;
+  const total = info?.totalBoxes ?? 0;
   return (
     <>
       <ReceiversButton eventId={eventId} group={group} receivers={info?.receivers ?? []} />
-      {(info?.openBoxes ?? 0) > 0 && <OverrideCodeButton eventId={eventId} group={group} />}
-      {h && (
-        <StatusPill tone="active">
-          Handed to {h.receiverName}
-          {h.verifiedBy === "otp" ? " · OTP" : h.verifiedBy === "override" ? " · admin override" : " · not checked"}
+      {open > 0 && <OverrideCodeButton eventId={eventId} group={group} />}
+      {handovers.map((h) => (
+        <Fragment key={h.id}>
+          <StatusPill tone="active">
+            Handed to {h.receiverName}
+            {h.verifiedBy === "otp" ? " · OTP" : h.verifiedBy === "override" ? " · admin override" : " · not checked"}
+            {` · ${h.boxCount} box${h.boxCount === 1 ? "" : "es"}`}
+          </StatusPill>
+          {h.hasPhoto && <HandoverPhotoButton handoverId={h.id} />}
+        </Fragment>
+      ))}
+      {handovers.length > 0 && open > 0 && (
+        <StatusPill tone="warning">
+          {total - open} of {total} boxes handed over
         </StatusPill>
       )}
-      {h?.hasPhoto && <HandoverPhotoButton handoverId={h.id} />}
     </>
   );
 }

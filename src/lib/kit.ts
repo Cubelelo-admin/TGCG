@@ -283,39 +283,52 @@ export async function loadGroupBoxes(eventId: string): Promise<KitGroupBoxes[]> 
   return [...out.values()];
 }
 
-/** Per corporate group, for the admin Kit page: receivers (full mobile), open boxes and the handover. */
+/** Per corporate group, for the admin Kit page: receivers (full mobile), boxes and the handovers. */
 export interface KitGroupHandoverInfo {
   receivers: { id: string; name: string; mobile: string }[];
+  /** Boxes not handed over yet. */
   openBoxes: number;
-  handover: { id: string; receiverName: string; verifiedBy: "otp" | "override" | null; hasPhoto: boolean } | null;
+  /** 0045: every box of the group, for "3 of 5 boxes handed over". */
+  totalBoxes: number;
+  /** 0045: one per part, oldest first. */
+  handovers: {
+    id: string;
+    receiverName: string;
+    verifiedBy: "otp" | "override" | null;
+    hasPhoto: boolean;
+    boxCount: number;
+  }[];
 }
 
 export async function loadGroupHandoverInfo(eventId: string): Promise<Record<string, KitGroupHandoverInfo>> {
   const supabase = createServiceClient();
   const out: Record<string, KitGroupHandoverInfo> = {};
-  const get = (g: string) => (out[g] ??= { receivers: [], openBoxes: 0, handover: null });
+  const get = (g: string) => (out[g] ??= { receivers: [], openBoxes: 0, totalBoxes: 0, handovers: [] });
 
   for (const g of await loadGroupBoxes(eventId)) {
     get(g.group).openBoxes = g.boxes.filter((b) => b.status !== "handed_over").length;
+    get(g.group).totalBoxes = g.boxes.length;
   }
   const [{ data: receivers }, { data: handovers }] = await Promise.all([
     supabase.from("kit_group_receivers").select("id, kit_group, name, mobile").eq("event_id", eventId).order("created_at"),
     supabase
       .from("kit_handovers")
-      .select("id, kit_group, receiver_name, verified_by, photo_path, handed_at")
+      .select("id, kit_group, receiver_name, verified_by, photo_path, box_count, handed_at")
       .eq("event_id", eventId)
       .order("handed_at"),
   ]);
   for (const r of receivers ?? []) {
     get(r.kit_group as string).receivers.push({ id: r.id as string, name: r.name as string, mobile: r.mobile as string });
   }
+  // Ordered by handed_at, so the parts come oldest first.
   for (const h of handovers ?? []) {
-    get(h.kit_group as string).handover = {
+    get(h.kit_group as string).handovers.push({
       id: h.id as string,
       receiverName: h.receiver_name as string,
       verifiedBy: (h.verified_by as "otp" | "override" | null) ?? null,
       hasPhoto: !!h.photo_path,
-    };
+      boxCount: Number(h.box_count),
+    });
   }
   return out;
 }

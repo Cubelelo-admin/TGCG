@@ -37,6 +37,8 @@ const bodySchema = z.discriminatedUnion("action", [
     boxCodes: z.array(code).min(1).max(200),
     // 0041: hand over although some paid runners of the group are in no box (they stay not collected).
     confirmUnboxed: z.boolean().optional(),
+    // 0045: hand over the staged boxes although other boxes of the group are still open or ready.
+    confirmPart: z.boolean().optional(),
   }),
   z.object({ action: z.literal("handover-send-code"), eventId, group, receiverId: z.string().uuid("Pick the receiver") }),
   z.object({ action: z.literal("handover-verify-code"), codeId: z.string().uuid("Send a code first"), code: sixDigits }),
@@ -211,6 +213,7 @@ export async function POST(request: Request) {
         p_codes: body.boxCodes,
         p_admin: session.email,
         p_confirm_unboxed: body.confirmUnboxed ?? false,
+        p_confirm_part: body.confirmPart ?? false,
       });
     }
 
