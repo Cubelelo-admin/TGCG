@@ -34,10 +34,9 @@ const sizes = {
 export function SegmentedControl<T extends string>({ options, value, onChange, ariaLabel, size = 'sm', className = '' }: SegmentedControlProps<T>) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const s = sizes[size];
-  const current = Math.max(
-    0,
-    options.findIndex((o) => o.value === value)
-  );
+  // No match (nothing picked yet, e.g. a size): no segment is shown selected; the first still takes Tab focus.
+  const current = options.findIndex((o) => o.value === value);
+  const focusable = Math.max(0, current);
 
   function move(e: KeyboardEvent<HTMLButtonElement>, from: number) {
     let next: number | null = null;
@@ -66,7 +65,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, a
             aria-checked={selected}
             aria-label={o.hideLabel ? o.label : undefined}
             title={o.hideLabel ? o.label : undefined}
-            tabIndex={selected ? 0 : -1}
+            tabIndex={i === focusable ? 0 : -1}
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => move(e, i)}
             className={`inline-flex items-center justify-center whitespace-nowrap rounded-4 font-medium ${s.item} ${

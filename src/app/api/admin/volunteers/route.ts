@@ -11,7 +11,7 @@ import { deleteAccount, setAdminPin } from "@/lib/volunteer-auth-admin";
 export const runtime = "nodejs";
 
 /*
- * Volunteers on admin_allowlist (desk | picker | handover | restock, 0031) and what the admin assigns
+ * Volunteers on admin_allowlist (desk | picker | handover | restock, 0031; inbound | print, 0046) and what the admin assigns
  * them (0033): a desk volunteer's desk, a picker's items. Full admins only. Admin rows are never
  * created, changed or removed here, so nobody can lock an organiser out from the UI; promoting
  * someone to admin stays a deliberate SQL change.
@@ -28,7 +28,7 @@ export const runtime = "nodejs";
 
 // Pickers fetch the BIB and the T-shirt only since kit flow v2 (0037); "pack" from an old screen is dropped.
 const ITEMS: readonly ExpoKind[] = PICK_KINDS;
-const role = z.enum(["desk", "picker", "handover", "restock"]);
+const role = z.enum(["desk", "picker", "handover", "restock", "inbound", "print"]);
 const desk = z.string().trim().min(1).max(10).nullable().optional();
 const items = z.array(z.enum(["bib", "tshirt", "pack"])).max(3).optional();
 const superUser = z.boolean().optional();

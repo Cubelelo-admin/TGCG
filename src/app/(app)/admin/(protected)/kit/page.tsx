@@ -17,11 +17,11 @@ const STATIONS: { href: string; label: string; icon: IconName }[] = [
   { href: "/admin/kit/exceptions", label: "Exceptions desk", icon: "warning" },
 ];
 
+// The per-runner expo bag labels are gone (0046, choice C); every kind of label is on the Labels page.
 const LABEL_LINKS: { href: string; label: string }[] = [
-  { href: "/admin/kit/labels?type=bags", label: "Print bag labels" },
+  { href: "/admin/kit/labels", label: "Labels" },
   { href: "/admin/kit/labels?type=groups", label: "Print group-box labels" },
   { href: "/admin/kit/manifest", label: "Print box manifests" },
-  { href: "/admin/kit/labels?type=bins", label: "Print bin & box labels" },
   { href: "/admin/kit/labels?type=crates", label: "Print pigeonhole labels" },
   { href: "/admin/kit/labels?type=cartons", label: "Print carton labels" },
 ];

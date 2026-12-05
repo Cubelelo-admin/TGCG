@@ -6,7 +6,7 @@ import VolunteerApp from "./VolunteerApp";
 /**
  * The volunteer app (installable). The signed-in role decides the screen; the page guard runs
  * here (a layout check would not stop this page rendering, Next 16 "Layouts and auth checks").
- * Admins can preview any screen with ?as=desk|picker|handover|restock.
+ * Admins can preview any screen with ?as=desk|picker|handover|restock|inbound|print.
  */
 export default async function VolunteerAppPage({
   searchParams,

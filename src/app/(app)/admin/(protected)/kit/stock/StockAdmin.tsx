@@ -110,7 +110,7 @@ function DesksCard({ eventId, stations }: { eventId: string; stations: string[] 
         </Link>
         <Link href="/admin/kit/labels?type=bins" className={buttonClass({ variant: "outline", size: "sm" })}>
           <Icon name="print" size={14} />
-          Size-box, bag-box and BIB-file labels
+          Size-box and bag-box labels
         </Link>
       </div>
     </Card>

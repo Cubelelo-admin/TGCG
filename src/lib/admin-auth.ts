@@ -10,9 +10,10 @@ import type { ExpoKind } from "@/lib/expo";
  * role is a volunteer: they only use the volunteer app (/v), which shows the screen for their
  * role, and only that screen's API actions. Never runner contact details or the registrations list.
  */
-export type AdminRole = "admin" | "desk" | "picker" | "handover" | "restock";
+export type AdminRole = "admin" | "desk" | "picker" | "handover" | "restock" | "inbound" | "print";
 export type VolunteerRole = Exclude<AdminRole, "admin">;
-export const VOLUNTEER_ROLES: readonly VolunteerRole[] = ["desk", "picker", "handover", "restock"];
+/** inbound and print: the inventory (0046). */
+export const VOLUNTEER_ROLES: readonly VolunteerRole[] = ["desk", "picker", "handover", "restock", "inbound", "print"];
 const ROLES: readonly AdminRole[] = ["admin", ...VOLUNTEER_ROLES];
 /** Picker items an admin can assign (0033), in the order screens list them. */
 const PICKER_ITEMS: readonly ExpoKind[] = ["bib", "tshirt", "pack"];

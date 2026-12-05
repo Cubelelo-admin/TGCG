@@ -44,9 +44,25 @@ const ROLE_OPTIONS: { value: VolunteerRole; label: string }[] = [
   { value: "picker", label: "Picker (warehouse)" },
   { value: "handover", label: "Handover (corporate boxes)" },
   { value: "restock", label: "Restock (refills bins)" },
+  { value: "inbound", label: "Inbound (stock boxes, put away)" },
+  { value: "print", label: "Print station (laptop)" },
 ];
-const ROLE_LABEL: Record<VolunteerRole, string> = { desk: "Desk", picker: "Picker", handover: "Handover", restock: "Restock" };
-const ROLE_TONE: Record<VolunteerRole, StatusTone> = { desk: "info", picker: "warning", handover: "active", restock: "pending" };
+const ROLE_LABEL: Record<VolunteerRole, string> = {
+  desk: "Desk",
+  picker: "Picker",
+  handover: "Handover",
+  restock: "Restock",
+  inbound: "Inbound",
+  print: "Print",
+};
+const ROLE_TONE: Record<VolunteerRole, StatusTone> = {
+  desk: "info",
+  picker: "warning",
+  handover: "active",
+  restock: "pending",
+  inbound: "active",
+  print: "pending",
+};
 // Kit flow v2 (0037): the kit bag comes from the desk's bag box, so pickers get BIB and T-shirt only.
 const ITEMS: ExpoKind[] = ["bib", "tshirt"];
 const ITEM_LABEL: Record<ExpoKind, string> = { bib: "BIB", tshirt: "T-shirt", pack: "Pack" };
@@ -296,7 +312,8 @@ export default function VolunteersCard({
         with the user ID and PIN you give them, choose their own PIN the first time, and see the screen for their role.
         Forgotten PIN: use Reset PIN and give them the new one. Desk volunteers work at the desk you assign; pickers get tasks for the items you
         assign, plus anything waiting over 90 s. Desk sees runner name, BIB and size; pickers see items, sizes, BIBs
-        and crates; handover sees company groups and box codes; restock sees empty bins. Nobody sees phone numbers,
+        and crates; handover sees company groups and box codes; restock sees empty bins; inbound sees stock boxes and locations; print
+        station only prints labels. Nobody sees phone numbers,
         emails or the registrations list. A Super user also gets special tasks (the admin&apos;s special remark on a registration),
         on top of their own screen. {adminCount} admin{adminCount === 1 ? "" : "s"} not shown (admins are managed
         in the database).

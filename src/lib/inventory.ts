@@ -1,0 +1,514 @@
+import "server-only";
+import QRCode from "qrcode";
+import { createServiceClient } from "@/lib/supabase/server";
+import {
+  INV_ITEMS,
+  ITEM_NAME,
+  SIZES,
+  boxWhat,
+  folderRange,
+  type InvItem,
+  type LabelData,
+  type PrintJobState,
+  type PrintKind,
+  type StockItem,
+} from "@/lib/inventory-shared";
+
+/*
+ * Read side of the inventory (0046). Writes go through the 0046 functions (/api/admin/kit/inventory).
+ * Codes, items, sizes, BIB ranges and location names only: inbound and print volunteers see no registrations.
+ * Every loader returns empty when a table is missing (before 0046 is applied), as loadStock does.
+ */
+
+type DbError = { code?: string; message?: string } | null;
+
+/** A table or function that isn't there yet (0046 not applied): say nothing, the screens say "Run migration 0046". */
+function quiet(error: DbError, what: string) {
+  if (!error) return;
+  const missing = ["42P01", "42883", "42703", "PGRST202", "PGRST204", "PGRST205"].includes(error.code ?? "");
+  if (!missing) console.error(`${what} failed`, error);
+}
+
+/** Every row of a query, past PostgREST's 1000-row cap. Empty on an error. */
+async function allRows<T>(
+  what: string,
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: DbError }>
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await page(from, from + 999);
+    if (error) {
+      quiet(error, what);
+      return [];
+    }
+    const got = (data ?? []) as T[];
+    rows.push(...got);
+    if (got.length < 1000) return rows;
+  }
+}
+
+const sizeRank = (s: string | null) => (s ? SIZES.indexOf(s as (typeof SIZES)[number]) : -1);
+const itemRank = (i: string) => INV_ITEMS.indexOf(i as InvItem);
+
+/** True once 0046 is applied: the screens show "Run migration 0046 first" until then. */
+export async function inventoryReady(): Promise<boolean> {
+  const { error } = await createServiceClient().from("kit_locations").select("id", { head: true, count: "exact" }).limit(1);
+  quiet(error, "inventoryReady");
+  return !error;
+}
+
+/* ------------------------------------------------------------------ items */
+
+export interface InvItemSetup {
+  item: InvItem;
+  name: string;
+  lotSizes: number[];
+  weigh: boolean;
+  unitG: number | null;
+  tolerancePct: number;
+}
+
+/** Every item, with the defaults (no lots, no weighing, 2%) for one with no row yet. */
+export async function loadInvItems(eventId: string): Promise<InvItemSetup[]> {
+  const { data, error } = await createServiceClient()
+    .from("kit_inv_items")
+    .select("item, lot_sizes, weigh, unit_g, tolerance_pct")
+    .eq("event_id", eventId);
+  quiet(error, "loadInvItems");
+  type Row = { item: InvItem; lot_sizes: number[] | null; weigh: boolean; unit_g: number | string | null; tolerance_pct: number | string };
+  const byItem = new Map(((data ?? []) as Row[]).map((r) => [r.item, r]));
+  return INV_ITEMS.map((item) => {
+    const r = byItem.get(item);
+    return {
+      item,
+      name: ITEM_NAME[item],
+      lotSizes: (r?.lot_sizes ?? []).map(Number),
+      weigh: r?.weigh ?? false,
+      unitG: r?.unit_g == null ? null : Number(r.unit_g),
+      tolerancePct: r ? Number(r.tolerance_pct) : 2,
+    };
+  });
+}
+
+/* ---------------------------------------------------------- T-shirt codes */
+
+export interface TshirtCode {
+  size: string;
+  /** null = not learned yet. */
+  code: string | null;
+  learnedBy: string | null;
+  learnedAt: string | null;
+}
+
+/** One row per size, in size order. */
+export async function loadTshirtCodes(eventId: string): Promise<TshirtCode[]> {
+  const { data, error } = await createServiceClient()
+    .from("kit_tshirt_codes")
+    .select("code, size, learned_by, learned_at")
+    .eq("event_id", eventId);
+  quiet(error, "loadTshirtCodes");
+  type Row = { code: string; size: string; learned_by: string | null; learned_at: string };
+  const bySize = new Map(((data ?? []) as Row[]).map((r) => [r.size, r]));
+  return SIZES.map((size) => {
+    const r = bySize.get(size);
+    return { size, code: r?.code ?? null, learnedBy: r?.learned_by ?? null, learnedAt: r?.learned_at ?? null };
+  });
+}
+
+/* -------------------------------------------------------------- locations */
+
+export interface InvLocation {
+  code: string;
+  name: string;
+  /** Stock boxes in store there (status stock). */
+  boxes: number;
+  /** BIB folders put away there. */
+  folders: number;
+}
+
+type LocationRow = { id: string; code: string; name: string };
+
+async function locationRows(eventId: string): Promise<LocationRow[]> {
+  const supabase = createServiceClient();
+  return allRows<LocationRow>("loadLocations", (from, to) =>
+    supabase.from("kit_locations").select("id, code, name").eq("event_id", eventId).order("code").range(from, to)
+  );
+}
+
+export async function loadLocations(eventId: string): Promise<InvLocation[]> {
+  const supabase = createServiceClient();
+  const [locs, boxes, folders] = await Promise.all([
+    locationRows(eventId),
+    allRows<{ location_id: string }>("loadLocations boxes", (from, to) =>
+      supabase
+        .from("kit_stock_boxes")
+        .select("location_id")
+        .eq("event_id", eventId)
+        .eq("status", "stock")
+        .not("location_id", "is", null)
+        .order("id")
+        .range(from, to)
+    ),
+    allRows<{ location_id: string }>("loadLocations folders", (from, to) =>
+      supabase.from("kit_bib_folders").select("location_id").eq("event_id", eventId).order("code").range(from, to)
+    ),
+  ]);
+  const tally = (rows: { location_id: string }[]) => {
+    const m = new Map<string, number>();
+    for (const r of rows) m.set(r.location_id, (m.get(r.location_id) ?? 0) + 1);
+    return m;
+  };
+  const b = tally(boxes);
+  const f = tally(folders);
+  return locs.map((l) => ({ code: l.code, name: l.name, boxes: b.get(l.id) ?? 0, folders: f.get(l.id) ?? 0 }));
+}
+
+/* ------------------------------------------------------------------ zones */
+
+export type ZoneSize = "large" | "medium" | "small";
+
+export interface InvZone {
+  code: string;
+  sizeTag: ZoneSize;
+  /** The order holding it (Part 2); null for now. */
+  orderCode: string | null;
+}
+
+export async function loadZones(eventId: string): Promise<InvZone[]> {
+  const supabase = createServiceClient();
+  const rows = await allRows<{ code: string; size_tag: ZoneSize; order_id: string | null }>("loadZones", (from, to) =>
+    supabase.from("kit_zones").select("code, size_tag, order_id").eq("event_id", eventId).order("code").range(from, to)
+  );
+  const orderIds = [...new Set(rows.map((r) => r.order_id).filter((id): id is string => Boolean(id)))];
+  const orderCode = new Map<string, string>();
+  if (orderIds.length > 0) {
+    const { data } = await supabase.from("kit_orders").select("id, code").in("id", orderIds);
+    for (const o of (data ?? []) as { id: string; code: string }[]) orderCode.set(o.id, o.code);
+  }
+  return rows
+    .map((r) => ({ code: r.code, sizeTag: r.size_tag, orderCode: r.order_id ? (orderCode.get(r.order_id) ?? null) : null }))
+    .sort((a, b) => a.code.localeCompare(b.code, "en", { numeric: true }));
+}
+
+/* ------------------------------------------------------------ BIB folders */
+
+/** The event's BIB folder size (kit_stock_settings.bib_folder_size), 100 when there is no row or before 0046. */
+export async function loadBibFolderSize(eventId: string): Promise<number> {
+  const { data, error } = await createServiceClient()
+    .from("kit_stock_settings")
+    .select("bib_folder_size")
+    .eq("event_id", eventId)
+    .maybeSingle();
+  quiet(error, "loadBibFolderSize");
+  return (data as { bib_folder_size?: number } | null)?.bib_folder_size ?? 100;
+}
+
+export interface BibFolder {
+  code: string;
+  /** "BIB 21001–21100", "BIB misc". */
+  range: string;
+  /** The categories' shared words ("21 KM Half Marathon"); null for BF-MISC. */
+  category: string | null;
+  bibs: number;
+  expo: number;
+  corporate: number;
+  /** null = not put away yet. */
+  location: string | null;
+  locationCode: string | null;
+}
+
+/**
+ * Categories can share a prefix (competitive / non-competitive of one distance), so one folder can hold both: name
+ * the words they share ("21 KM Half Marathon"), not whichever came first.
+ */
+function categoryLabel(names: string[]): string | null {
+  if (names.length === 0) return null;
+  if (names.length === 1) return names[0];
+  const words = names.map((n) => n.split(/\s+/));
+  const shared: string[] = [];
+  for (let i = 0; words.every((w) => i < w.length && w[i] === words[0][i]); i++) shared.push(words[0][i]);
+  return shared.join(" ").replace(/[\s-]+$/, "") || `${names.length} categories`;
+}
+
+type FolderListRow = { code: string; bibs: number; expo: number; corporate: number; categories: string[] | null };
+
+async function folderList(eventId: string): Promise<FolderListRow[]> {
+  const { data, error } = await createServiceClient().rpc("kit_bib_folder_list", { p_event_id: eventId });
+  quiet(error, "kit_bib_folder_list");
+  return (data ?? []) as FolderListRow[];
+}
+
+const folderOrder = (a: { code: string }, b: { code: string }) =>
+  a.code === "BF-MISC" ? 1 : b.code === "BF-MISC" ? -1 : a.code.localeCompare(b.code, "en", { numeric: true });
+
+/** Every folder holding a paid runner's BIB (kit_bib_folder_list), with where it is put away. BF-MISC last. */
+export async function loadBibFolders(eventId: string): Promise<BibFolder[]> {
+  const supabase = createServiceClient();
+  const [list, placed, locs] = await Promise.all([
+    folderList(eventId),
+    allRows<{ code: string; location_id: string }>("loadBibFolders", (from, to) =>
+      supabase.from("kit_bib_folders").select("code, location_id").eq("event_id", eventId).order("code").range(from, to)
+    ),
+    locationRows(eventId),
+  ]);
+  const at = new Map(placed.map((p) => [p.code, p.location_id]));
+  const loc = new Map(locs.map((l) => [l.id, l]));
+  return list
+    .map((f): BibFolder => {
+      const l = loc.get(at.get(f.code) ?? "");
+      return {
+        code: f.code,
+        range: folderRange(f.code),
+        category: f.code === "BF-MISC" ? null : categoryLabel(f.categories ?? []),
+        bibs: f.bibs,
+        expo: f.expo,
+        corporate: f.corporate,
+        location: l?.name ?? null,
+        locationCode: l?.code ?? null,
+      };
+    })
+    .sort(folderOrder);
+}
+
+/* ------------------------------------------------------------ stock boxes */
+
+export type StockBoxStatus = "stock" | "whole" | "empty";
+
+export interface StockLine {
+  item: StockItem;
+  name: string;
+  /** T-shirts only. */
+  size: string | null;
+  /** Put away (has a location) and status stock: what pickers can take. */
+  storeBoxes: number;
+  storeQty: number;
+  /** Made but not put away yet. */
+  waitingBoxes: number;
+  waitingQty: number;
+  wholeBoxes: number;
+  emptyBoxes: number;
+}
+
+/** Per item and size (sizes in order): in store, waiting to be put away, gone out whole, empty. */
+export async function loadStockSummary(eventId: string): Promise<StockLine[]> {
+  const supabase = createServiceClient();
+  type Row = { item: StockItem; size: string | null; qty_left: number; status: StockBoxStatus; location_id: string | null };
+  const rows = await allRows<Row>("loadStockSummary", (from, to) =>
+    supabase
+      .from("kit_stock_boxes")
+      .select("item, size, qty_left, status, location_id")
+      .eq("event_id", eventId)
+      .order("id")
+      .range(from, to)
+  );
+  const lines = new Map<string, StockLine>();
+  for (const r of rows) {
+    const key = `${r.item}|${r.size ?? ""}`;
+    const l = lines.get(key) ?? {
+      item: r.item,
+      name: ITEM_NAME[r.item] ?? r.item,
+      size: r.size,
+      storeBoxes: 0,
+      storeQty: 0,
+      waitingBoxes: 0,
+      waitingQty: 0,
+      wholeBoxes: 0,
+      emptyBoxes: 0,
+    };
+    if (r.status === "whole") l.wholeBoxes += 1;
+    else if (r.status === "empty") l.emptyBoxes += 1;
+    else if (r.location_id) {
+      l.storeBoxes += 1;
+      l.storeQty += r.qty_left;
+    } else {
+      l.waitingBoxes += 1;
+      l.waitingQty += r.qty_left;
+    }
+    lines.set(key, l);
+  }
+  return [...lines.values()].sort((a, b) => itemRank(a.item) - itemRank(b.item) || sizeRank(a.size) - sizeRank(b.size));
+}
+
+export interface StockBoxDetail {
+  code: string;
+  item: StockItem;
+  size: string | null;
+  qtyIn: number;
+  qtyLeft: number;
+  status: StockBoxStatus;
+  /** null = not put away yet. */
+  location: string | null;
+  locationCode: string | null;
+}
+
+/** One stock box with its location (the inbound Correct and Put away tabs). null = no such box in this event. */
+export async function loadStockBox(eventId: string, code: string): Promise<StockBoxDetail | null> {
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from("kit_stock_boxes")
+    .select("code, item, size, qty_in, qty_left, status, location_id")
+    .eq("event_id", eventId)
+    .eq("code", code.trim().toUpperCase())
+    .maybeSingle();
+  quiet(error, "loadStockBox");
+  if (!data) return null;
+  const b = data as { code: string; item: StockItem; size: string | null; qty_in: number; qty_left: number; status: StockBoxStatus; location_id: string | null };
+  let loc: { code: string; name: string } | null = null;
+  if (b.location_id) {
+    const { data: l } = await supabase.from("kit_locations").select("code, name").eq("id", b.location_id).maybeSingle();
+    loc = (l as { code: string; name: string } | null) ?? null;
+  }
+  return {
+    code: b.code,
+    item: b.item,
+    size: b.size,
+    qtyIn: b.qty_in,
+    qtyLeft: b.qty_left,
+    status: b.status,
+    location: loc?.name ?? null,
+    locationCode: loc?.code ?? null,
+  };
+}
+
+/** Stock boxes not put away yet, in code order (the Labels page's A4 sheet / A6 labels). */
+export async function loadWaitingStockBoxes(eventId: string): Promise<{ code: string; item: StockItem; size: string | null; qtyLeft: number }[]> {
+  const supabase = createServiceClient();
+  const rows = await allRows<{ code: string; item: StockItem; size: string | null; qty_left: number }>("loadWaitingStockBoxes", (from, to) =>
+    supabase
+      .from("kit_stock_boxes")
+      .select("code, item, size, qty_left")
+      .eq("event_id", eventId)
+      .eq("status", "stock")
+      .is("location_id", null)
+      .order("code")
+      .range(from, to)
+  );
+  return rows.map((r) => ({ code: r.code, item: r.item, size: r.size, qtyLeft: r.qty_left }));
+}
+
+/* ---------------------------------------------------------- print station */
+
+/** Seen within this long = online (the station polls every 2 s). */
+const ONLINE_MS = 10_000;
+
+export interface PrintStationInfo {
+  name: string;
+  lastSeenAt: string;
+  online: boolean;
+}
+
+/** Online stations first, then by name. */
+export async function loadPrintStations(eventId: string): Promise<PrintStationInfo[]> {
+  const { data, error } = await createServiceClient()
+    .from("kit_print_stations")
+    .select("name, last_seen_at")
+    .eq("event_id", eventId);
+  quiet(error, "loadPrintStations");
+  const now = Date.now();
+  return ((data ?? []) as { name: string; last_seen_at: string }[])
+    .map((s) => ({ name: s.name, lastSeenAt: s.last_seen_at, online: now - Date.parse(s.last_seen_at) < ONLINE_MS }))
+    .sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name, "en", { numeric: true }));
+}
+
+export interface PrintJobInfo {
+  id: string;
+  ref: string;
+  kind: PrintKind;
+  status: PrintJobState;
+  sentAt: string;
+  printedAt: string | null;
+}
+
+/** The jobs a phone sent (its status lines). Ids of another event are simply not found. */
+export async function loadPrintJobs(eventId: string, ids: string[]): Promise<PrintJobInfo[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await createServiceClient()
+    .from("kit_print_jobs")
+    .select("id, ref, kind, status, sent_at, printed_at")
+    .eq("event_id", eventId)
+    .in("id", ids);
+  quiet(error, "loadPrintJobs");
+  return ((data ?? []) as { id: string; ref: string; kind: PrintKind; status: PrintJobState; sent_at: string; printed_at: string | null }[]).map(
+    (j) => ({ id: j.id, ref: j.ref, kind: j.kind, status: j.status, sentAt: j.sent_at, printedAt: j.printed_at })
+  );
+}
+
+/** The station's recent jobs (its screen), newest first. */
+export async function loadStationJobs(eventId: string, station: string, limit = 10): Promise<PrintJobInfo[]> {
+  const { data, error } = await createServiceClient()
+    .from("kit_print_jobs")
+    .select("id, ref, kind, status, sent_at, printed_at")
+    .eq("event_id", eventId)
+    .eq("station", station)
+    .eq("status", "printed")
+    .order("printed_at", { ascending: false })
+    .limit(limit);
+  quiet(error, "loadStationJobs");
+  return ((data ?? []) as { id: string; ref: string; kind: PrintKind; status: PrintJobState; sent_at: string; printed_at: string | null }[]).map(
+    (j) => ({ id: j.id, ref: j.ref, kind: j.kind, status: j.status, sentAt: j.sent_at, printedAt: j.printed_at })
+  );
+}
+
+/* ----------------------------------------------------------------- labels */
+
+/** 600 px: sharp at about 3 inches on the A6 label. */
+export const labelQr = (text: string) => QRCode.toDataURL(text, { margin: 1, width: 600, errorCorrectionLevel: "M" });
+
+/** Makes a label's QR: labelQr for A6, a smaller one for an A4 sticker sheet. */
+type Qr = (text: string) => Promise<string>;
+
+/* The label builders: the print station (labelFor) and the Labels page use the same words. */
+
+export async function locationLabel(l: { code: string; name: string }, qr: Qr = labelQr): Promise<LabelData> {
+  return { code: l.code, kind: "location", title: l.name, lines: ["Location"], qr: await qr(l.code) };
+}
+
+export async function zoneLabel(z: { code: string; sizeTag: string }, qr: Qr = labelQr): Promise<LabelData> {
+  const tag = z.sizeTag.charAt(0).toUpperCase() + z.sizeTag.slice(1);
+  return { code: z.code, kind: "zone", title: "Zone", lines: [tag], qr: await qr(z.code) };
+}
+
+export async function folderLabel(f: { code: string; category: string | null }, qr: Qr = labelQr): Promise<LabelData> {
+  return {
+    code: f.code,
+    kind: "bib_folder",
+    title: folderRange(f.code),
+    lines: [f.code === "BF-MISC" ? "BIBs outside the numbered folders" : (f.category ?? "BIB folder"), "BIB folder"],
+    qr: await qr(f.code),
+  };
+}
+
+export async function stockBoxLabel(
+  b: { code: string; item: string; size: string | null; qtyLeft: number },
+  qr: Qr = labelQr
+): Promise<LabelData> {
+  return { code: b.code, kind: "stock_box", title: boxWhat(b.item, b.size, b.qtyLeft), lines: ["Stock box"], qr: await qr(b.code) };
+}
+
+/** The label a print job draws, from its code alone. null = no such code in this event (or a kind not printed yet). */
+export async function labelFor(eventId: string, kind: PrintKind, ref: string): Promise<LabelData | null> {
+  const code = ref.trim().toUpperCase();
+  const supabase = createServiceClient();
+  switch (kind) {
+    case "stock_box": {
+      const b = await loadStockBox(eventId, code);
+      return b ? stockBoxLabel(b) : null;
+    }
+    case "location": {
+      const { data } = await supabase.from("kit_locations").select("code, name").eq("event_id", eventId).eq("code", code).maybeSingle();
+      return data ? locationLabel(data as { code: string; name: string }) : null;
+    }
+    case "zone": {
+      const { data } = await supabase.from("kit_zones").select("code, size_tag").eq("event_id", eventId).eq("code", code).maybeSingle();
+      const z = data as { code: string; size_tag: string } | null;
+      return z ? zoneLabel({ code: z.code, sizeTag: z.size_tag }) : null;
+    }
+    case "bib_folder": {
+      const f = (await folderList(eventId)).find((x) => x.code === code);
+      return f ? folderLabel({ code: f.code, category: f.code === "BF-MISC" ? null : categoryLabel(f.categories ?? []) }) : null;
+    }
+    default:
+      // order_box and manifest come with corporate packing (0047).
+      return null;
+  }
+}

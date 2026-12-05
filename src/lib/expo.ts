@@ -1,5 +1,6 @@
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/server";
+import { SIZES as TSHIRT_SIZES_ORDER } from "@/lib/inventory-shared";
 
 /*
  * Read side of the expo on-demand flow (0030, docs/expo-on-demand-design.md). Writes go
@@ -24,7 +25,8 @@ export const bagBoxCode = (station: string) => `BAG-${station.toUpperCase()}`;
 /** A task's kind: a picker item, or a super user's special task (0038). */
 export type TaskKind = ExpoKind | "special";
 
-export const TSHIRT_SIZES_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"] as const;
+/** T-shirt sizes in size order: one list, in lib/inventory-shared (client-safe). */
+export { TSHIRT_SIZES_ORDER };
 
 /**
  * One runner's items in an order (0038, kit_check_items): BIB 0/1, T-shirts per size, kit bags.
@@ -1135,76 +1137,6 @@ export async function loadFloorBoard(eventId: string): Promise<FloorBoard> {
 }
 
 /* ---------------------------------------------------------------- labels */
-
-/**
- * The BIB file a BIB lives in. MUST match kit_bib_bin (0030): files of 100 numbers per
- * distance prefix, e.g. prefix "42", BIB 42137 → BF-42101-42200. Non-numeric BIBs and
- * categories without a prefix go to BF-MISC.
- */
-export function bibBinCode(categoryPrefix: string | null, bib: string | null): string {
-  // Other Registrations' BIBs (70001+, 0038) are filed by their own number, whatever the category.
-  const prefix = bib && /^7\d{4}$/.test(bib) ? "7" : categoryPrefix;
-  if (!bib || bib === "SUPERHERO" || !prefix || !/^\d+$/.test(bib)) return "BF-MISC";
-  const digits = 5 - prefix.length;
-  const seq = parseInt(bib.slice(prefix.length), 10);
-  const file = Math.floor((seq - 1) / 100);
-  const pad = (n: number) => String(n).padStart(digits, "0");
-  return `BF-${prefix}${pad(file * 100 + 1)}-${prefix}${pad((file + 1) * 100)}`;
-}
-
-export interface BibFileLabel {
-  code: string;
-  category: string | null;
-  /** Expo runners whose BIB is in this file (corporate BIBs travel in group boxes). */
-  count: number;
-}
-
-/** One label per BIB file that holds at least one paid expo (non-corporate) runner's BIB. */
-export async function loadBibFileLabels(eventId: string): Promise<BibFileLabel[]> {
-  const supabase = createServiceClient();
-  type Row = { bib_number: string | null; ticket_categories: { name: string; bib_prefix: string | null } | null };
-  const rows: Row[] = [];
-  // Paged: the runner list is over PostgREST's 1000-row cap.
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase
-      .from("registrations")
-      .select("bib_number, ticket_categories(name, bib_prefix)")
-      .eq("event_id", eventId)
-      .eq("payment_status", "paid")
-      .not("bib_number", "is", null)
-      .or("kit_channel.is.null,kit_channel.neq.corporate")
-      .order("id")
-      .range(from, from + 999);
-    if (error) console.error("loadBibFileLabels failed", error);
-    rows.push(...((data ?? []) as unknown as Row[]));
-    if (!data || data.length < 1000) break;
-  }
-
-  const files = new Map<string, BibFileLabel & { names: Set<string> }>();
-  for (const r of rows) {
-    if (r.bib_number === "SUPERHERO") continue; // child runners get no BIB line
-    const code = bibBinCode(r.ticket_categories?.bib_prefix ?? null, r.bib_number);
-    const f = files.get(code) ?? { code, category: null, count: 0, names: new Set<string>() };
-    f.count += 1;
-    if (r.ticket_categories?.name) f.names.add(r.ticket_categories.name);
-    files.set(code, f);
-  }
-  // Categories can share a prefix (competitive / non-competitive of one distance), so one file
-  // can hold both: name the words they share ("21 KM Half Marathon"), not whichever came first.
-  for (const f of files.values()) {
-    const names = [...f.names];
-    if (f.code === "BF-MISC" || names.length === 0) continue;
-    const words = names.map((n) => n.split(/\s+/));
-    const shared: string[] = [];
-    for (let i = 0; words.every((w) => i < w.length && w[i] === words[0][i]); i++) shared.push(words[0][i]);
-    const common = shared.join(" ").replace(/[\s-]+$/, "");
-    f.category = names.length === 1 ? names[0] : common || `${names.length} categories`;
-  }
-  // BF-MISC last; the rest in code order (prefix, then range).
-  return [...files.values()].map((f): BibFileLabel => ({ code: f.code, category: f.category, count: f.count })).sort((a, b) =>
-    a.code === "BF-MISC" ? 1 : b.code === "BF-MISC" ? -1 : a.code.localeCompare(b.code, "en", { numeric: true })
-  );
-}
 
 export interface CrateLabel {
   label: string;

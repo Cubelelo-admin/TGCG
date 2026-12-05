@@ -16,6 +16,8 @@ import DeskStation from "../admin/(protected)/kit/desk/DeskStation";
 import PickerStation from "../admin/(protected)/kit/picker/PickerStation";
 import HandoverStation from "../admin/(protected)/kit/handover/HandoverStation";
 import RestockStation from "../admin/(protected)/kit/restock/RestockStation";
+import InboundStation from "../admin/(protected)/kit/inbound/InboundStation";
+import PrintStation from "../admin/(protected)/kit/print/PrintStation";
 import SpecialTasksPanel from "../admin/(protected)/kit/SpecialTasksPanel";
 import SignOutButton from "../admin/(protected)/SignOutButton";
 import { usePoll } from "../admin/(protected)/kit/expo-client";
@@ -25,6 +27,8 @@ export const ROLE_TITLE: Record<VolunteerRole, string> = {
   picker: "Picker",
   handover: "Corporate handover",
   restock: "Restock",
+  inbound: "Inbound",
+  print: "Print station",
 };
 
 const ROLE_HINT: Record<VolunteerRole, string> = {
@@ -34,6 +38,8 @@ const ROLE_HINT: Record<VolunteerRole, string> = {
   handover:
     "Stage each ready group box. On day 0, scan every box of a group out to the company rep.",
   restock: "Refill bins pickers flag as empty, then scan the bin label.",
+  inbound: "Make stock box labels, put each box away (box, then location), and correct a count.",
+  print: "Leave this page open: labels print as phones send them.",
 };
 
 /**
@@ -155,7 +161,9 @@ export default function VolunteerApp({
                   label:
                     r === "handover"
                       ? "Handover"
-                      : ROLE_TITLE[r].replace("Collection desk", "Desk"),
+                      : r === "print"
+                        ? "Print"
+                        : ROLE_TITLE[r].replace("Collection desk", "Desk"),
                 }),
               )}
             />
@@ -164,12 +172,12 @@ export default function VolunteerApp({
       </header>
 
       <main
-        className={`mx-auto px-3 pb-8 pt-4 ${view === "desk" ? "max-w-5xl" : "max-w-lg"}`}
+        className={`mx-auto px-3 pb-8 pt-4 ${view === "desk" || view === "print" ? "max-w-5xl" : "max-w-lg"}`}
       >
         {eventId ? (
           <>
             <p className="mb-4 text-14 text-ink-tertiary">{ROLE_HINT[view]}</p>
-            {specialTasks && <SpecialTasksPanel key="special" eventId={eventId} me={email} isAdmin={isAdmin} />}
+            {specialTasks && view !== "print" && <SpecialTasksPanel key="special" eventId={eventId} me={email} isAdmin={isAdmin} />}
             {view === "desk" && (
               <DeskStation
                 key="desk"
@@ -188,6 +196,12 @@ export default function VolunteerApp({
             )}
             {view === "restock" && (
               <RestockStation key="restock" eventId={eventId} />
+            )}
+            {view === "inbound" && (
+              <InboundStation key="inbound" eventId={eventId} />
+            )}
+            {view === "print" && (
+              <PrintStation key="print" eventId={eventId} />
             )}
           </>
         ) : (
