@@ -1,6 +1,7 @@
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/server";
 import { SIZES as TSHIRT_SIZES_ORDER } from "@/lib/inventory-shared";
+import type { PickerItem } from "@/lib/corporate-shared";
 
 /*
  * Read side of the expo on-demand flow (0030, docs/expo-on-demand-design.md). Writes go
@@ -11,8 +12,20 @@ import { SIZES as TSHIRT_SIZES_ORDER } from "@/lib/inventory-shared";
  *            bin's size shows from the start: its code (TS-M) says it anyway.
  */
 
-export type ExpoKind = "bib" | "tshirt" | "pack";
-export const KIND_LABEL: Record<ExpoKind, string> = { bib: "BIB", tshirt: "T-shirt", pack: "Accessory pack" };
+/**
+ * A task's item, and a picker's items (kit_pickers.specialties). Expo tasks are bib and tshirt (pack before 0037);
+ * corporate tasks (0047, choice D) are any picker item: bib, tshirt, bag, bottle, napkin, clip.
+ */
+export type ExpoKind = PickerItem | "pack";
+export const KIND_LABEL: Record<ExpoKind, string> = {
+  bib: "BIB",
+  tshirt: "T-shirt",
+  pack: "Accessory pack",
+  bag: "Bag",
+  bottle: "Bottle",
+  napkin: "Napkin",
+  clip: "Bib clips",
+};
 /**
  * What pickers fetch since kit flow v2 (0037): the BIB and the T-shirt. The kit bag comes from the
  * desk's bag box at handover; "pack" stays in ExpoKind for orders created before 0037.
@@ -401,6 +414,7 @@ export async function listStations(eventId: string): Promise<string[]> {
       .from("kit_orders")
       .select("station, pigeonhole_id")
       .eq("event_id", eventId)
+      .eq("kind", "expo")
       .in("status", ["picking", "ready"])
       .limit(500),
   ]);
@@ -519,6 +533,7 @@ export async function loadDeskBoard(eventId: string, station: string | null): Pr
       .from("kit_orders")
       .select(ORDER_COLS)
       .eq("event_id", eventId)
+      .eq("kind", "expo")
       .eq("station", station)
       .in("status", ["picking", "ready"])
       .order("created_at", { ascending: true })
@@ -527,6 +542,7 @@ export async function loadDeskBoard(eventId: string, station: string | null): Pr
       .from("kit_orders")
       .select(ORDER_COLS)
       .eq("event_id", eventId)
+      .eq("kind", "expo")
       .eq("station", station)
       .eq("status", "fulfilled")
       .order("fulfilled_at", { ascending: false })
@@ -566,7 +582,8 @@ export async function findOpenOrder(eventId: string, code: string): Promise<Desk
     .eq("event_id", eventId)
     .eq("label", term)
     .maybeSingle();
-  let query = supabase.from("kit_orders").select(ORDER_COLS).eq("event_id", eventId).in("status", ["picking", "ready"]);
+  // Expo orders only: a corporate order (0047) is never handed over at a desk.
+  let query = supabase.from("kit_orders").select(ORDER_COLS).eq("event_id", eventId).eq("kind", "expo").in("status", ["picking", "ready"]);
   query = hole?.order_id ? query.eq("id", hole.order_id) : query.eq("code", term);
   const { data, error } = await query.limit(1).maybeSingle();
   if (error) console.error("findOpenOrder failed", error);
@@ -611,6 +628,7 @@ export async function loadSpecialTasks(eventId: string): Promise<SpecialTask[]> 
     .eq("kind", "special")
     .in("status", ["queued", "accepted"])
     .eq("kit_orders.event_id", eventId)
+    .eq("kit_orders.kind", "expo")
     .eq("kit_orders.status", "picking")
     .order("queued_at")
     .limit(100);
@@ -722,9 +740,13 @@ export interface PickerTask {
   status: "offered" | "accepted";
   offerExpiresAt: string | null;
   orderCode: string;
+  /** expo: bins and a pigeonhole. corporate (0047): the packing screen loads the task from the corporate API. */
+  orderKind: "expo" | "corporate";
   crate: string | null;
   bins: PickerBin[];
   allPicked: boolean;
+  /** Corporate tasks: the company, and how many are due (T-shirts: in how many sizes). No runner data. */
+  corp: { company: string; due: number; sizes: number } | null;
 }
 
 export interface PickerState {
@@ -782,7 +804,7 @@ export async function loadPickerState(eventId: string, email: string): Promise<P
   const { data: task } = await supabase
     .from("kit_tasks")
     .select(
-      "id, kind, status, offer_expires_at, kit_orders!kit_tasks_order_id_fkey!inner(code, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label)), kit_order_lines!kit_order_lines_task_id_fkey(id, bin_code, size, status, opened_at, picked_at, registrations(bib_number))"
+      "id, kind, status, offer_expires_at, order_id, kit_orders!kit_tasks_order_id_fkey!inner(code, kind, kit_group, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label)), kit_order_lines!kit_order_lines_task_id_fkey(id, bin_code, size, status, opened_at, picked_at, registrations(bib_number))"
     )
     .eq("id", picker.current_task_id)
     .maybeSingle();
@@ -797,7 +819,40 @@ export async function loadPickerState(eventId: string, email: string): Promise<P
     picked_at: string | null;
     registrations: { bib_number: string | null } | null;
   };
-  const order = task.kit_orders as unknown as { code: string; kit_pigeonholes: { label: string } | null };
+  const order = task.kit_orders as unknown as {
+    code: string;
+    kind: "expo" | "corporate";
+    kit_group: string | null;
+    kit_pigeonholes: { label: string } | null;
+  };
+
+  // A corporate task (0047) has no lines or bins: the offer card shows the company and what is due.
+  if (order.kind === "corporate") {
+    const { data: needs } = await supabase
+      .from("kit_order_needs")
+      .select("size, qty")
+      .eq("order_id", task.order_id)
+      .eq("item", task.kind);
+    const rows = (needs ?? []) as { size: string | null; qty: number }[];
+    state.task = {
+      id: task.id,
+      kind: task.kind as ExpoKind,
+      status: task.status,
+      offerExpiresAt: task.offer_expires_at,
+      orderCode: order.code,
+      orderKind: "corporate",
+      crate: null,
+      bins: [],
+      allPicked: false,
+      corp: {
+        company: order.kit_group ?? "",
+        due: rows.reduce((n, r) => n + r.qty, 0),
+        sizes: new Set(rows.map((r) => r.size).filter(Boolean)).size,
+      },
+    };
+    return state;
+  }
+
   const bins = new Map<string, PickerBin>();
   for (const l of (task.kit_order_lines ?? []) as unknown as LineRow[]) {
     if (l.status !== "pending") continue;
@@ -842,6 +897,8 @@ export async function loadPickerState(eventId: string, email: string): Promise<P
     status: task.status,
     offerExpiresAt: task.offer_expires_at,
     orderCode: order.code,
+    orderKind: "expo",
+    corp: null,
     // The crate is only needed once the task is accepted.
     crate: task.status === "accepted" ? (order.kit_pigeonholes?.label ?? null) : null,
     bins: task.status === "accepted" ? binList : binList.map((b) => ({ ...b, lines: [] })),
@@ -920,6 +977,8 @@ export interface FloorTask {
   pickerId: string | null;
   /** Special tasks (0038): the super user holding it. */
   takenBy: string | null;
+  /** A corporate order's task (0047): on the board only as a picker's current task. */
+  corporate?: boolean;
 }
 
 export interface FloorOrder {
@@ -968,13 +1027,13 @@ export async function loadFloorBoard(eventId: string): Promise<FloorBoard> {
   const supabase = createServiceClient();
   const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
   const fulfilled = () =>
-    supabase.from("kit_orders").select("id", { count: "exact", head: true }).eq("event_id", eventId).eq("status", "fulfilled");
+    supabase.from("kit_orders").select("id", { count: "exact", head: true }).eq("event_id", eventId).eq("kind", "expo").eq("status", "fulfilled");
 
   const [orders, pickers, holes, total, lastHour, recent, alerts, stock] = await Promise.all([
     supabase
       .from("kit_orders")
       .select(
-        "id, code, station, status, created_at, ready_at, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label), bags_by_runner, kit_tasks!kit_tasks_order_id_fkey(id, kind, status, queued_at, offered_at, offer_expires_at, accepted_at, picker_id, taken_by), kit_order_lines!kit_order_lines_order_id_fkey(registration_id, status)"
+        "id, code, kind, station, status, created_at, ready_at, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label), bags_by_runner, kit_tasks!kit_tasks_order_id_fkey(id, kind, status, queued_at, offered_at, offer_expires_at, accepted_at, picker_id, taken_by), kit_order_lines!kit_order_lines_order_id_fkey(registration_id, status)"
       )
       .eq("event_id", eventId)
       .in("status", ["picking", "ready"])
@@ -992,6 +1051,7 @@ export async function loadFloorBoard(eventId: string): Promise<FloorBoard> {
       .from("kit_orders")
       .select("created_at, ready_at, fulfilled_at")
       .eq("event_id", eventId)
+      .eq("kind", "expo")
       .eq("status", "fulfilled")
       .order("fulfilled_at", { ascending: false })
       .limit(20),
@@ -1011,6 +1071,7 @@ export async function loadFloorBoard(eventId: string): Promise<FloorBoard> {
   type Row = {
     id: string;
     code: string;
+    kind: "expo" | "corporate";
     station: string;
     status: "picking" | "ready";
     created_at: string;
@@ -1031,19 +1092,8 @@ export async function loadFloorBoard(eventId: string): Promise<FloorBoard> {
     kit_order_lines: { registration_id: string; status: string }[];
   };
   const kindOrder: TaskKind[] = ["bib", "tshirt", "pack", "special"];
-  const orderList: FloorOrder[] = ((orders.data ?? []) as unknown as Row[]).map((o) => ({
-    id: o.id,
-    code: o.code,
-    station: o.station,
-    status: o.status,
-    crate: o.kit_pigeonholes?.label ?? null,
-    createdAt: o.created_at,
-    readyAt: o.ready_at,
-    runners: new Set([
-      ...o.kit_order_lines.filter((l) => l.status !== "cancelled").map((l) => l.registration_id),
-      ...Object.keys(o.bags_by_runner ?? {}),
-    ]).size,
-    tasks: o.kit_tasks
+  const toFloorTasks = (o: Row): FloorTask[] =>
+    o.kit_tasks
       .filter((t) => t.status !== "cancelled")
       .sort((a, b) => kindOrder.indexOf(a.kind) - kindOrder.indexOf(b.kind))
       .map((t) => ({
@@ -1056,11 +1106,28 @@ export async function loadFloorBoard(eventId: string): Promise<FloorBoard> {
         acceptedAt: t.accepted_at,
         pickerId: t.picker_id,
         takenBy: whoFrom(t.taken_by),
-      })),
+        ...(o.kind === "corporate" ? { corporate: true } : {}),
+      }));
+  const allOrders = (orders.data ?? []) as unknown as Row[];
+  // The board lists expo orders (corporate packing has its own card on the Kit page, 0047); a picker busy with a
+  // corporate task still shows it.
+  const orderList: FloorOrder[] = allOrders.filter((o) => o.kind !== "corporate").map((o) => ({
+    id: o.id,
+    code: o.code,
+    station: o.station,
+    status: o.status,
+    crate: o.kit_pigeonholes?.label ?? null,
+    createdAt: o.created_at,
+    readyAt: o.ready_at,
+    runners: new Set([
+      ...o.kit_order_lines.filter((l) => l.status !== "cancelled").map((l) => l.registration_id),
+      ...Object.keys(o.bags_by_runner ?? {}),
+    ]).size,
+    tasks: toFloorTasks(o),
   }));
 
   const taskById = new Map<string, FloorTask & { orderCode: string }>();
-  for (const o of orderList) for (const t of o.tasks) taskById.set(t.id, { ...t, orderCode: o.code });
+  for (const o of allOrders) for (const t of toFloorTasks(o)) taskById.set(t.id, { ...t, orderCode: o.code });
 
   type PickerRow = {
     id: string;

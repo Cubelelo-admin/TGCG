@@ -35,7 +35,7 @@ export function boxWhat(item: string, size: string | null, qty: number): string 
   return `${qty} × ${name}${size ? ` ${size}` : ""}`;
 }
 
-/** kit_print_jobs.kind. order_box and manifest are refused until 0047 (choice L). */
+/** kit_print_jobs.kind. order_box and manifest print since 0047 (corporate packing). */
 export type PrintKind = "stock_box" | "location" | "zone" | "bib_folder" | "order_box" | "manifest";
 export type PrintJobState = "waiting" | "printing" | "printed";
 
@@ -59,6 +59,8 @@ export interface LabelData {
   title: string;
   subtitle?: string;
   lines: string[];
+  /** Manifests (0047): the contents as rows of item, size (or BIB run) and quantity. */
+  table?: [string, string, string][];
   /** The QR as a data URL (the code). */
   qr: string;
 }

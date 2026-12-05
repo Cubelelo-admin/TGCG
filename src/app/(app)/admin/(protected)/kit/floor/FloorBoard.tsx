@@ -453,7 +453,7 @@ function OrdersCard({
   );
 }
 
-const SPECIALTY_ORDER: ExpoKind[] = ["bib", "tshirt", "pack"];
+const SPECIALTY_ORDER: ExpoKind[] = ["bib", "tshirt", "pack", "bag", "bottle", "napkin", "clip"];
 
 function PickersCard({
   pickers,
@@ -472,7 +472,8 @@ function PickersCard({
         <ul className="divide-y divide-line-secondary">
           {pickers.map((p) => {
             const t = p.task;
-            const stuck = t?.status === "accepted" && secondsSince(t.acceptedAt, serverNow) >= STUCK_ACCEPTED_S;
+            // A corporate task (0047) takes hours by design: never "stuck".
+            const stuck = t?.status === "accepted" && !t.corporate && secondsSince(t.acceptedAt, serverNow) >= STUCK_ACCEPTED_S;
             return (
               <li key={p.id} className="flex items-center gap-3 py-2.5">
                 <div className="min-w-0 flex-1">

@@ -20,17 +20,17 @@ import {
  * Every loader returns empty when a table is missing (before 0046 is applied), as loadStock does.
  */
 
-type DbError = { code?: string; message?: string } | null;
+export type DbError = { code?: string; message?: string } | null;
 
 /** A table or function that isn't there yet (0046 not applied): say nothing, the screens say "Run migration 0046". */
-function quiet(error: DbError, what: string) {
+export function quiet(error: DbError, what: string) {
   if (!error) return;
   const missing = ["42P01", "42883", "42703", "PGRST202", "PGRST204", "PGRST205"].includes(error.code ?? "");
   if (!missing) console.error(`${what} failed`, error);
 }
 
 /** Every row of a query, past PostgREST's 1000-row cap. Empty on an error. */
-async function allRows<T>(
+export async function allRows<T>(
   what: string,
   page: (from: number, to: number) => PromiseLike<{ data: unknown; error: DbError }>
 ): Promise<T[]> {
@@ -170,23 +170,47 @@ export type ZoneSize = "large" | "medium" | "small";
 export interface InvZone {
   code: string;
   sizeTag: ZoneSize;
-  /** The order holding it (Part 2); null for now. */
+  /** The corporate order holding it or whose boxes wait in it (0047, choice K); null = none. */
   orderCode: string | null;
+  /** No box waits in it and no packing order holds it (kit_corp_zone_free's rule). */
+  free: boolean;
 }
 
 export async function loadZones(eventId: string): Promise<InvZone[]> {
   const supabase = createServiceClient();
-  const rows = await allRows<{ code: string; size_tag: ZoneSize; order_id: string | null }>("loadZones", (from, to) =>
-    supabase.from("kit_zones").select("code, size_tag, order_id").eq("event_id", eventId).order("code").range(from, to)
-  );
+  const [rows, staged] = await Promise.all([
+    allRows<{ id: string; code: string; size_tag: ZoneSize; order_id: string | null }>("loadZones", (from, to) =>
+      supabase.from("kit_zones").select("id, code, size_tag, order_id").eq("event_id", eventId).order("code").range(from, to)
+    ),
+    // Boxes waiting in a zone (0047). Before 0047 the column is missing: every zone then reads as free.
+    allRows<{ zone_id: string }>("loadZones boxes", (from, to) =>
+      supabase
+        .from("kit_boxes")
+        .select("zone_id")
+        .eq("event_id", eventId)
+        .eq("status", "staged")
+        .not("zone_id", "is", null)
+        .order("id")
+        .range(from, to)
+    ),
+  ]);
+  const busy = new Set(staged.map((b) => b.zone_id));
   const orderIds = [...new Set(rows.map((r) => r.order_id).filter((id): id is string => Boolean(id)))];
-  const orderCode = new Map<string, string>();
+  const orders = new Map<string, { code: string; status: string }>();
   if (orderIds.length > 0) {
-    const { data } = await supabase.from("kit_orders").select("id, code").in("id", orderIds);
-    for (const o of (data ?? []) as { id: string; code: string }[]) orderCode.set(o.id, o.code);
+    const { data } = await supabase.from("kit_orders").select("id, code, status").in("id", orderIds);
+    for (const o of (data ?? []) as { id: string; code: string; status: string }[]) orders.set(o.id, o);
   }
   return rows
-    .map((r) => ({ code: r.code, sizeTag: r.size_tag, orderCode: r.order_id ? (orderCode.get(r.order_id) ?? null) : null }))
+    .map((r) => {
+      const o = r.order_id ? orders.get(r.order_id) : undefined;
+      return {
+        code: r.code,
+        sizeTag: r.size_tag,
+        orderCode: o?.code ?? null,
+        free: !busy.has(r.id) && o?.status !== "picking",
+      };
+    })
     .sort((a, b) => a.code.localeCompare(b.code, "en", { numeric: true }));
 }
 
@@ -287,16 +311,19 @@ export interface StockLine {
   waitingQty: number;
   wholeBoxes: number;
   emptyBoxes: number;
+  /** T-shirts (0047, choice M): of the boxes in store and waiting, those set aside for the expo, and their count. */
+  expoBoxes: number;
+  expoQty: number;
 }
 
-/** Per item and size (sizes in order): in store, waiting to be put away, gone out whole, empty. */
+/** Per item and size (sizes in order): in store, waiting to be put away, gone out whole, empty; For expo apart. */
 export async function loadStockSummary(eventId: string): Promise<StockLine[]> {
   const supabase = createServiceClient();
-  type Row = { item: StockItem; size: string | null; qty_left: number; status: StockBoxStatus; location_id: string | null };
+  type Row = { item: StockItem; size: string | null; qty_left: number; status: StockBoxStatus; location_id: string | null; for_expo: boolean };
   const rows = await allRows<Row>("loadStockSummary", (from, to) =>
     supabase
       .from("kit_stock_boxes")
-      .select("item, size, qty_left, status, location_id")
+      .select("item, size, qty_left, status, location_id, for_expo")
       .eq("event_id", eventId)
       .order("id")
       .range(from, to)
@@ -314,7 +341,13 @@ export async function loadStockSummary(eventId: string): Promise<StockLine[]> {
       waitingQty: 0,
       wholeBoxes: 0,
       emptyBoxes: 0,
+      expoBoxes: 0,
+      expoQty: 0,
     };
+    if (r.status === "stock" && r.for_expo) {
+      l.expoBoxes += 1;
+      l.expoQty += r.qty_left;
+    }
     if (r.status === "whole") l.wholeBoxes += 1;
     else if (r.status === "empty") l.emptyBoxes += 1;
     else if (r.location_id) {
@@ -336,6 +369,8 @@ export interface StockBoxDetail {
   qtyIn: number;
   qtyLeft: number;
   status: StockBoxStatus;
+  /** T-shirts set aside for the expo (0047, choice M). */
+  forExpo: boolean;
   /** null = not put away yet. */
   location: string | null;
   locationCode: string | null;
@@ -346,13 +381,22 @@ export async function loadStockBox(eventId: string, code: string): Promise<Stock
   const supabase = createServiceClient();
   const { data, error } = await supabase
     .from("kit_stock_boxes")
-    .select("code, item, size, qty_in, qty_left, status, location_id")
+    .select("code, item, size, qty_in, qty_left, status, location_id, for_expo")
     .eq("event_id", eventId)
     .eq("code", code.trim().toUpperCase())
     .maybeSingle();
   quiet(error, "loadStockBox");
   if (!data) return null;
-  const b = data as { code: string; item: StockItem; size: string | null; qty_in: number; qty_left: number; status: StockBoxStatus; location_id: string | null };
+  const b = data as {
+    code: string;
+    item: StockItem;
+    size: string | null;
+    qty_in: number;
+    qty_left: number;
+    status: StockBoxStatus;
+    location_id: string | null;
+    for_expo: boolean | null;
+  };
   let loc: { code: string; name: string } | null = null;
   if (b.location_id) {
     const { data: l } = await supabase.from("kit_locations").select("code, name").eq("id", b.location_id).maybeSingle();
@@ -365,6 +409,7 @@ export async function loadStockBox(eventId: string, code: string): Promise<Stock
     qtyIn: b.qty_in,
     qtyLeft: b.qty_left,
     status: b.status,
+    forExpo: b.for_expo === true,
     location: loc?.name ?? null,
     locationCode: loc?.code ?? null,
   };
@@ -507,8 +552,13 @@ export async function labelFor(eventId: string, kind: PrintKind, ref: string): P
       const f = (await folderList(eventId)).find((x) => x.code === code);
       return f ? folderLabel({ code: f.code, category: f.code === "BF-MISC" ? null : categoryLabel(f.categories ?? []) }) : null;
     }
+    case "order_box":
+    case "manifest": {
+      // Corporate packing (0047). Loaded on demand: lib/corporate imports this file.
+      const { manifestLabel, orderBoxLabel } = await import("@/lib/corporate");
+      return kind === "order_box" ? orderBoxLabel(eventId, code) : manifestLabel(eventId, code);
+    }
     default:
-      // order_box and manifest come with corporate packing (0047).
       return null;
   }
 }

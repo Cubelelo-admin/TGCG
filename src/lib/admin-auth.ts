@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createServerAuthClient } from "@/lib/supabase/server-auth";
 import { createServiceClient } from "@/lib/supabase/server";
 import type { ExpoKind } from "@/lib/expo";
+import { PICKER_ITEMS as ALL_PICKER_ITEMS } from "@/lib/corporate-shared";
 
 /**
  * admin_allowlist.role (0030, widened in 0031). 'admin' is the full dashboard. Every other
@@ -15,8 +16,8 @@ export type VolunteerRole = Exclude<AdminRole, "admin">;
 /** inbound and print: the inventory (0046). */
 export const VOLUNTEER_ROLES: readonly VolunteerRole[] = ["desk", "picker", "handover", "restock", "inbound", "print"];
 const ROLES: readonly AdminRole[] = ["admin", ...VOLUNTEER_ROLES];
-/** Picker items an admin can assign (0033), in the order screens list them. */
-const PICKER_ITEMS: readonly ExpoKind[] = ["bib", "tshirt", "pack"];
+/** Picker items an admin can assign (0033; 0047: pack became bag, bottle, napkin, clip), in the order screens list them. */
+const PICKER_ITEMS: readonly ExpoKind[] = ALL_PICKER_ITEMS;
 
 /** The volunteer app: one URL, the role decides the screen. */
 export const VOLUNTEER_HOME = "/v";

@@ -77,7 +77,6 @@ export default function ExceptionsDesk({ eventId }: { eventId: string }) {
         <RunnerCard
           key={r.registrationId}
           runner={r}
-          eventId={eventId}
           onDone={(b) => {
             setBanner(b);
             void search();
@@ -90,11 +89,9 @@ export default function ExceptionsDesk({ eventId }: { eventId: string }) {
 
 function RunnerCard({
   runner: r,
-  eventId,
   onDone,
 }: {
   runner: DeskRunner;
-  eventId: string;
   onDone: (b: ResultBannerState) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -123,7 +120,7 @@ function RunnerCard({
 
   async function run(body: Record<string, unknown>) {
     setBusy(true);
-    const res = await postKit<{ bags?: number; groupBoxes?: number }>(body);
+    const res = await postKit(body);
     setBusy(false);
     // Keep the dialog open on failure so staff can correct the size/reason and retry.
     if (res.ok) setDialog(null);
@@ -139,8 +136,6 @@ function RunnerCard({
   const bagTone: StatusTone = collected || r.bagStatus === "ready" ? "active" : "warning";
   const canSwap = paid && !!r.tshirt && !collected;
   const canCollect = paid && !corporate && !collected;
-  const canCreateBag = paid && !corporate && !r.bagCode;
-  const canPack = paid && !corporate && !!r.bagCode && r.bagStatus === "open";
   const fieldId = `desk-${r.registrationId}`;
 
   return (
@@ -200,12 +195,8 @@ function RunnerCard({
 
         {paid && corporate && (
           <p className="text-14 text-ink-tertiary">
-            Corporate runner: the kit goes in a group box to the company rep on day 0, not through this desk.
+            Corporate runner: the kit goes in the company&apos;s order boxes to the company rep on day 0, not through this desk.
           </p>
-        )}
-
-        {canCreateBag && (
-          <p className="text-14 text-ink-tertiary">Late sign-up or paid after boxes were generated.</p>
         )}
 
         {collected && (
@@ -216,25 +207,8 @@ function RunnerCard({
         )}
       </div>
 
-      {(canCreateBag || canPack || canSwap || canCollect) && (
+      {(canSwap || canCollect) && (
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line-secondary pt-4">
-          {canCreateBag && (
-            <Button variant="dark" disabled={busy} onClick={() => run({ action: "generate", eventId })}>
-              <Icon name="package" size={16} />
-              Create bag
-            </Button>
-          )}
-
-          {canPack && (
-            <Link
-              href={{ pathname: "/admin/kit/pick", query: { box: r.bagCode } }}
-              className={buttonClass({ variant: "dark" })}
-            >
-              <Icon name="scan" size={16} />
-              Pack it now
-            </Link>
-          )}
-
           {canSwap && (
             <Button disabled={busy} onClick={() => setDialog("swap")}>
               <Icon name="shirt" size={16} />

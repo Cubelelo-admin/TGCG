@@ -19,6 +19,7 @@ import {
 } from "@/components/ds";
 import type { VolunteerRole } from "@/lib/admin-auth";
 import type { ExpoKind } from "@/lib/expo";
+import { PICKER_ITEMS, PICKER_ITEM_LABEL } from "@/lib/corporate-shared";
 import { normalizeUserId, PIN_LENGTH, PIN_PATTERN, USER_ID_PATTERN, USER_ID_RULE } from "@/lib/volunteer-account";
 
 export type { VolunteerRole };
@@ -63,9 +64,9 @@ const ROLE_TONE: Record<VolunteerRole, StatusTone> = {
   inbound: "active",
   print: "pending",
 };
-// Kit flow v2 (0037): the kit bag comes from the desk's bag box, so pickers get BIB and T-shirt only.
-const ITEMS: ExpoKind[] = ["bib", "tshirt"];
-const ITEM_LABEL: Record<ExpoKind, string> = { bib: "BIB", tshirt: "T-shirt", pack: "Pack" };
+// Picker items (0047): the expo picks BIB and T-shirt; corporate packing has a task for each of the six.
+const ITEMS: ExpoKind[] = [...PICKER_ITEMS];
+const ITEM_LABEL: Record<ExpoKind, string> = { ...PICKER_ITEM_LABEL, pack: "Pack" };
 
 type Body =
   | { action: "create"; userId: string; pin: string; role: VolunteerRole; desk?: string | null; items?: ExpoKind[]; superUser?: boolean }
@@ -96,7 +97,7 @@ async function post(body: Body): Promise<string | null> {
   }
 }
 
-/** Turns one item on or off, keeping the BIB, T-shirt order (an old "pack" is dropped). */
+/** Turns one item on or off, keeping the list order (an old "pack" is dropped). */
 function toggle(items: ExpoKind[], k: ExpoKind): ExpoKind[] {
   return items.includes(k) ? items.filter((x) => x !== k) : ITEMS.filter((x) => x === k || items.includes(x));
 }
@@ -107,7 +108,7 @@ function deskOptions(stations: string[], current: string | null) {
   return [{ value: "", label: "Not assigned" }, ...stations.map((s) => ({ value: s, label: `Desk ${s}` })), ...extra];
 }
 
-/** BIB / T-shirt toggles: the look of the DS FilterChip, which has no disabled state. */
+/** Item toggles: the look of the DS FilterChip, which has no disabled state. */
 function ItemChips({
   items,
   disabled,
@@ -311,7 +312,7 @@ export default function VolunteersCard({
         Volunteers open <span className="font-medium text-ink">/v</span> on their phone (installable as an app), sign in
         with the user ID and PIN you give them, choose their own PIN the first time, and see the screen for their role.
         Forgotten PIN: use Reset PIN and give them the new one. Desk volunteers work at the desk you assign; pickers get tasks for the items you
-        assign, plus anything waiting over 90 s. Desk sees runner name, BIB and size; pickers see items, sizes, BIBs
+        assign, plus expo tasks waiting over 90 s. Corporate tasks go only to pickers with that item. Desk sees runner name, BIB and size; pickers see items, sizes, BIBs
         and crates; handover sees company groups and box codes; restock sees empty bins; inbound sees stock boxes and locations; print
         station only prints labels. Nobody sees phone numbers,
         emails or the registrations list. A Super user also gets special tasks (the admin&apos;s special remark on a registration),

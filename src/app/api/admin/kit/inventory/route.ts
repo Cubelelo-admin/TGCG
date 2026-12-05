@@ -26,6 +26,7 @@ export const runtime = "nodejs";
  * Setup (items, T-shirt codes, locations, zones, BIB folder size): admins. Inbound (make stock boxes, put away or
  * move, look up, correct): inbound volunteers and admins. The print station (take, done): print volunteers and
  * admins. Stations and job status: also pickers (they print order boxes in Part 2).
+ * Part 2 (0047): stock-create takes For expo (T-shirts); stock-expo sets or clears it on a box (inbound, admins).
  * The actor is always the signed-in email, never the body. The 0046 functions decide every business rule: the
  * schemas below only check shapes, so a refusal comes back in the function's own words (200 {ok:false, message}).
  * No runner data leaves here: codes, items, sizes, BIB ranges and location names only.
@@ -63,10 +64,13 @@ const bodySchema = z.discriminatedUnion("action", [
     lot: int,
     count: int,
     station: station.nullable().optional(),
+    // 0047, choice M: T-shirt boxes only (kit_stock_box_create refuses the rest in its own words).
+    forExpo: z.boolean().optional(),
   }),
   z.object({ action: z.literal("stock-place"), eventId, box: code, location: code }),
   z.object({ action: z.literal("stock-lookup"), eventId, code }),
   z.object({ action: z.literal("stock-correct"), eventId, box: code, count: int, reason: z.string().max(400) }),
+  z.object({ action: z.literal("stock-expo"), eventId, box: code, forExpo: z.boolean() }),
   // print queue
   z.object({ action: z.literal("print-stations"), eventId }),
   z.object({
@@ -91,6 +95,7 @@ const INBOUND = new Set<Action>([
   "stock-place",
   "stock-lookup",
   "stock-correct",
+  "stock-expo",
   "print-stations",
   "print-send",
   "print-status",
@@ -218,6 +223,7 @@ export async function POST(request: Request) {
           p_size: body.size,
           p_lot: body.lot,
           p_count: body.count,
+          p_for_expo: body.forExpo ?? false,
           p_admin: email,
         });
         if (!made) return SERVER_ERROR();
@@ -264,6 +270,9 @@ export async function POST(request: Request) {
           p_reason: body.reason,
           p_actor: email,
         });
+
+      case "stock-expo":
+        return rpc("kit_stock_box_set_expo", { p_event_id: body.eventId, p_box: body.box, p_for_expo: body.forExpo, p_actor: email });
 
       case "print-stations":
         return NextResponse.json({ ok: true, stations: await loadPrintStations(body.eventId) });

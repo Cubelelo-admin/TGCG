@@ -5,11 +5,13 @@ import { Button, Card, Checkbox, Icon, StatusPill } from "@/components/ds";
 import type { ExpoKind, PickerState, PickerTask, TaskScanResult } from "@/lib/expo";
 import { ResultBanner, alertFrom, type Alert, type AlertTone } from "../ScanInput";
 import { KIND_LABEL, buzz, chime, postExpo, useLatestReply, usePoll } from "../expo-client";
+import { PICKER_ITEMS, isPickerItem, itemNoun } from "@/lib/corporate-shared";
 import TaskScreen from "./TaskScreen";
+import CorporateTask from "./CorporateTask";
 import { itemCount } from "./steps";
 
-// Kit flow v2 (0037): no pack task any more, the kit bag is added at the desk.
-const ALL_KINDS: ExpoKind[] = ["bib", "tshirt"];
+// 0047 (choice E): the six picker items. Expo tasks are BIB and T-shirt only; corporate tasks are any of the six.
+const ALL_KINDS: ExpoKind[] = [...PICKER_ITEMS];
 
 /** How serious each task-scan answer is (kit_task_scan, 0035; spec §4.3). */
 const SCAN_TONE: Record<TaskScanResult, AlertTone> = {
@@ -203,6 +205,25 @@ export default function PickerStation({ eventId }: { eventId: string }) {
 
   const task = state.task;
 
+  // A corporate task (0047): the packing screen, which loads the task from the corporate API.
+  if (task?.status === "accepted" && task.orderKind === "corporate") {
+    return (
+      <CorporateTask
+        key={task.id}
+        eventId={eventId}
+        taskId={task.id}
+        note={note}
+        onDismissNote={() => setNote(null)}
+        connError={connError}
+        onDone={(message) => {
+          chime();
+          showBanner({ tone: "note", title: message, text: "Waiting for the next task." });
+          void refresh();
+        }}
+      />
+    );
+  }
+
   // During a task the screen splits (camera on top, one step at a time). Start / Pause come back after it.
   if (task?.status === "accepted") {
     return (
@@ -315,7 +336,7 @@ export default function PickerStation({ eventId }: { eventId: string }) {
       {task?.status === "offered" && (
         <OfferCard
           task={task}
-          notMine={!mySpecialties.includes(task.kind)}
+          notMine={!task.corp && !mySpecialties.includes(task.kind)}
           secondsLeft={secondsLeft(task.offerExpiresAt, now + offset)}
           busy={busy}
           onAccept={() => act({ action: "accept", taskId: task.id }, "done", "Accepted")}
@@ -348,14 +369,30 @@ function OfferCard({
   onDecline: () => void;
 }) {
   const count = task.bins.reduce((s, b) => s + b.count, 0);
+  const corp = task.corp;
   return (
     <section className="rounded-12 border-2 border-[#F7B27A] bg-tint-orange p-5">
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-12 font-medium uppercase tracking-wide text-on-tint-orange">New task · {task.orderCode}</p>
-          <p className="mt-1 text-32 font-semibold text-ink">{itemCount(task.kind, count)}</p>
-          <p className="mt-1 text-14 text-ink-secondary">From {task.bins.map((b) => b.code).join(", ")}</p>
-        </div>
+        {corp ? (
+          // A corporate task (0047): the company, the item and the order, with how many are due.
+          <div className="min-w-0">
+            <p className="text-12 font-medium uppercase tracking-wide text-on-tint-orange">New corporate task</p>
+            <p className="mt-1 break-words text-24 font-semibold text-ink">{corp.company}</p>
+            <p className="text-16 text-ink">
+              {KIND_LABEL[task.kind]} · <span className="font-mono">{task.orderCode}</span>
+            </p>
+            <p className="mt-1 text-18 font-semibold text-ink">
+              {isPickerItem(task.kind) ? itemNoun(task.kind, corp.due) : count}
+              {task.kind === "tshirt" && corp.sizes > 0 ? `, ${corp.sizes} ${corp.sizes === 1 ? "size" : "sizes"}` : ""}
+            </p>
+          </div>
+        ) : (
+          <div>
+            <p className="text-12 font-medium uppercase tracking-wide text-on-tint-orange">New task · {task.orderCode}</p>
+            <p className="mt-1 text-32 font-semibold text-ink">{itemCount(task.kind, count)}</p>
+            <p className="mt-1 text-14 text-ink-secondary">From {task.bins.map((b) => b.code).join(", ")}</p>
+          </div>
+        )}
         <div className="text-right">
           <p className={`font-mono text-32 font-semibold tabular-nums ${secondsLeft <= 15 ? "text-[#D92D20]" : "text-ink"}`}>{secondsLeft}s</p>
           <p className="text-12 text-ink-tertiary">to accept</p>

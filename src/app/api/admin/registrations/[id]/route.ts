@@ -13,6 +13,7 @@ import {
   validateKycRequired,
 } from "@/lib/registration-schema";
 import { MANUAL_PAYMENT_MODES } from "@/lib/manual-payment";
+import { lockMessage } from "@/lib/kit-lock";
 
 export const runtime = "nodejs";
 
@@ -328,6 +329,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const { error } = await supabase.from("registrations").update(update).eq("id", id);
 
   if (error) {
+    // A runner in a corporate order (0047): the lock's words, as a 409.
+    const lock = lockMessage(error);
+    if (lock) return NextResponse.json({ ok: false, error: lock, message: lock }, { status: 409 });
     // 23505 = unique_violation — the partial unique index on bib_number
     // (see 0016_bib_number.sql) rejects a duplicate here, so a re-alloted or
     // manually-typed BIB can never collide with one already assigned.
@@ -356,6 +360,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       p_admin: session.email,
     });
     if (changeError) {
+      const lock = lockMessage(changeError);
+      if (lock) return NextResponse.json({ ok: false, error: lock, message: lock }, { status: 409 });
       console.error("admin_change_category failed", id, changeError);
       const concurrent = changeError.message?.includes("category_changed_concurrently");
       return NextResponse.json(
@@ -419,6 +425,8 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     p_admin: session.email,
   });
   if (error) {
+    const lock = lockMessage(error);
+    if (lock) return NextResponse.json({ ok: false, error: lock, message: lock }, { status: 409 });
     console.error("delete_registration failed", id, error);
     return NextResponse.json({ error: "Delete failed. Try again." }, { status: 500 });
   }

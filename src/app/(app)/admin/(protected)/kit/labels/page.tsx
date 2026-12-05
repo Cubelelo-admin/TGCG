@@ -2,7 +2,6 @@ import { requireAdmin } from "@/lib/admin-auth";
 import QRCode from "qrcode";
 import Link from "next/link";
 import { getAdminEvent } from "@/lib/admin-event";
-import { createServiceClient } from "@/lib/supabase/server";
 import { KIT_BIN_CODES } from "@/lib/kit";
 import { loadCartonLabels, loadCrateLabels, loadStock } from "@/lib/expo";
 import {
@@ -24,7 +23,8 @@ type Format = "a4" | "a6";
 
 /**
  * The label kinds (0046, plan Task 9). Part 1 removes the per-runner expo bag labels (choice C); size and bag boxes
- * and cartons stay until Part 4, group boxes until Part 2. BIB files moved to BIB folders.
+ * and cartons stay until Part 4. Group boxes went in Part 2 (0047): order boxes and manifests print at the print
+ * station. BIB files moved to BIB folders.
  */
 const KINDS: { type: string; title: string; note: string; until?: string }[] = [
   { type: "locations", title: "Locations", note: "Where stock is kept (LOC-…)." },
@@ -34,7 +34,6 @@ const KINDS: { type: string; title: string; note: string; until?: string }[] = [
   { type: "crates", title: "Pigeonholes", note: "Per desk, as set up in Stock & desks." },
   { type: "bins", title: "Size and bag boxes", note: "T-shirt size boxes (TS-M) and desk bag boxes (BAG-A).", until: "until Part 4" },
   { type: "cartons", title: "Cartons", note: "Unused cartons (CT-…).", until: "until Part 4" },
-  { type: "groups", title: "Group boxes", note: "Corporate group boxes.", until: "until Part 2" },
 ];
 
 /** QR size per format: 600 px is sharp at about 3 inches on A6; 220 px is enough for an A4 sticker. */
@@ -44,10 +43,10 @@ const qrFor = (format: Format) => (text: string) =>
 export default async function KitLabelsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; group?: string; from?: string; to?: string; format?: string }>;
+  searchParams: Promise<{ type?: string; from?: string; to?: string; format?: string }>;
 }) {
   await requireAdmin();
-  const { type, group, from, to, format: formatParam } = await searchParams;
+  const { type, from, to, format: formatParam } = await searchParams;
   const { event } = await getAdminEvent();
   if (!event) return <EmptyState title="No event found." />;
 
@@ -106,30 +105,12 @@ export default async function KitLabelsPage({
         qr: await qr(c.code),
       });
     }
-  } else if (kind.type === "groups") {
-    const supabase = createServiceClient();
-    const rows: { code: string; kit_group: string; box_no: number }[] = [];
-    // Paged: a big event's boxes exceed PostgREST's 1000-row response cap.
-    for (let page = 0; ; page += 1000) {
-      let q = supabase
-        .from("kit_boxes")
-        .select("code, kit_group, box_no")
-        .eq("event_id", event.id)
-        .eq("kind", "group_box")
-        .order("code")
-        .range(page, page + 999);
-      if (group) q = q.eq("kit_group", group);
-      const { data } = await q;
-      rows.push(...((data ?? []) as typeof rows));
-      if (!data || data.length < 1000) break;
-    }
-    for (const r of rows) labels.push({ code: r.code, title: r.kit_group, lines: [`Box ${r.box_no}`], qr: await qr(r.code) });
   }
 
   // A4: bins, crates and cartons are scanned on the expo floor (bigger stickers, two to a row); the rest three to a row.
   const large = ["bins", "crates", "cartons", "locations", "zones", "folders", "stockboxes"].includes(kind.type);
   const other = format === "a6" ? "a4" : "a6";
-  const keep = new URLSearchParams({ type: kind.type, format: other, ...(group ? { group } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}) });
+  const keep = new URLSearchParams({ type: kind.type, format: other, ...(from ? { from } : {}), ...(to ? { to } : {}) });
 
   return (
     <div>

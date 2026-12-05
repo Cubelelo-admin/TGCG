@@ -14,6 +14,7 @@ import {
   loadSpecialTasks,
 } from "@/lib/expo";
 import { notifyKitCollected } from "@/lib/notify";
+import { lockMessage } from "@/lib/kit-lock";
 
 export const runtime = "nodejs";
 
@@ -39,7 +40,7 @@ const uuid = z.string().uuid();
 const eventId = uuid;
 const code = z.string().trim().min(1).max(60);
 const station = z.string().trim().min(1).max(10);
-const kind = z.enum(["bib", "tshirt", "pack"]);
+const kind = z.enum(["bib", "tshirt", "pack", "bag", "bottle", "napkin", "clip"]);
 /** One runner's items (0038): BIB 0/1, T-shirts per size, kit bags. kit_check_items checks it again. */
 const runnerItems = z.object({
   bib: z.union([z.literal(0), z.literal(1)]),
@@ -77,7 +78,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("release-task"), taskId: uuid }),
   // picker
   z.object({ action: z.literal("picker-state"), eventId }),
-  z.object({ action: z.literal("set-active"), eventId, active: z.boolean(), specialties: z.array(kind).min(1).max(3).optional() }),
+  z.object({ action: z.literal("set-active"), eventId, active: z.boolean(), specialties: z.array(kind).min(1).max(7).optional() }),
   z.object({ action: z.literal("accept"), taskId: uuid }),
   z.object({ action: z.literal("decline"), taskId: uuid }),
   z.object({ action: z.literal("pick-bin"), taskId: uuid, bin: code }),
@@ -174,6 +175,9 @@ export async function POST(request: Request) {
   async function rpc(fn: string, args: Record<string, unknown>) {
     const { data, error } = await supabase.rpc(fn, args);
     if (error) {
+      // A runner in a corporate order (0047's lock): 409 with the lock's words.
+      const lock = lockMessage(error);
+      if (lock) return NextResponse.json({ ok: false, message: lock }, { status: 409 });
       console.error(`${fn} failed`, error);
       return NextResponse.json({ ok: false, message: "Server error: try again" }, { status: 500 });
     }
@@ -246,6 +250,8 @@ export async function POST(request: Request) {
         p_admin: email,
       });
       if (error) {
+        const lock = lockMessage(error);
+        if (lock) return NextResponse.json({ ok: false, message: lock }, { status: 409 });
         console.error("kit_handover failed", error);
         return NextResponse.json({ ok: false, message: "Server error: try again" }, { status: 500 });
       }

@@ -36,6 +36,10 @@ const NOUN: Record<ExpoKind, [string, string]> = {
   bib: ["BIB", "BIBs"],
   tshirt: ["T-shirt", "T-shirts"],
   pack: ["pack", "packs"],
+  bag: ["bag", "bags"],
+  bottle: ["bottle", "bottles"],
+  napkin: ["napkin", "napkins"],
+  clip: ["bib clip set", "bib clip sets"],
 };
 
 /** "1 T-shirt", "3 BIBs", "2 packs". */

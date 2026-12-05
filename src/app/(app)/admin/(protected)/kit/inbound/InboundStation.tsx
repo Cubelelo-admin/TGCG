@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, EmptyState, Icon, SegmentedControl, StatusPill, TextField } from "@/components/ds";
+import { Button, Card, Checkbox, EmptyState, Icon, SegmentedControl, StatusPill, TextField } from "@/components/ds";
 import type { InvItemSetup, InvLocation, StockBoxDetail, StockLine } from "@/lib/inventory";
 import { CREATE_ITEMS, ITEM_NAME, SIZES, boxWhat, folderRange, type CreateItem, type Size } from "@/lib/inventory-shared";
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
@@ -163,6 +163,8 @@ function CreateTab({
   const [size, setSize] = useState<Size | null>(null);
   const [lot, setLot] = useState("");
   const [count, setCount] = useState("1");
+  // 0047 (choice M): T-shirt boxes set aside for the expo; corporate packing never takes from them.
+  const [forExpo, setForExpo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<Alert | null>(null);
   const presets = items.find((i) => i.item === item)?.lotSizes ?? [];
@@ -180,6 +182,7 @@ function CreateTab({
       size: item === "tshirt" ? size : null,
       lot: l,
       count: c,
+      forExpo: item === "tshirt" && forExpo,
       station,
     });
     setBusy(false);
@@ -228,6 +231,10 @@ function CreateTab({
                 options={SIZES.map((s) => ({ value: s, label: s }))}
               />
             </div>
+            <div className="mt-3">
+              <Checkbox label="For expo" checked={forExpo} disabled={busy} onChange={setForExpo} />
+              <p className="mt-1 text-12 text-ink-muted">Set aside for the expo: corporate packing won&apos;t take from these boxes.</p>
+            </div>
           </div>
         )}
         <div>
@@ -255,7 +262,7 @@ function CreateTab({
             ? "Pick a print station first"
             : busy
               ? "Making…"
-              : `Make ${c ?? "?"} ${c === 1 ? "box" : "boxes"} of ${l ?? "?"}`}
+              : `Make ${c ?? "?"} ${c === 1 ? "box" : "boxes"} of ${l ?? "?"}${item === "tshirt" && forExpo ? " for the expo" : ""}`}
         </Button>
         {item === "tshirt" && size === null && <p className="-mt-2 text-12 text-ink-muted">Pick the T-shirt size.</p>}
         <ResultBanner banner={banner} />
@@ -401,6 +408,21 @@ function CorrectTab({
     setBanner(null);
   }
 
+  /** 0047 (choice M): set a T-shirt box aside for the expo, or let corporate packing use it too. */
+  async function setExpo(on: boolean) {
+    if (!box) return;
+    setBusy(true);
+    const res = await postInventory({ action: "stock-expo", eventId, box: box.code, forExpo: on });
+    if (res.ok) {
+      onSaved();
+      const again = await postInventory<{ box?: StockBoxDetail }>({ action: "stock-lookup", eventId, code: box.code });
+      if (again.ok && again.box) setBox(again.box);
+    }
+    setBusy(false);
+    buzzFor(res.ok);
+    setBanner(alertFrom(res.ok, res.message ?? (res.ok ? "Saved" : "Try again")));
+  }
+
   async function save() {
     if (!valid || !box) return;
     setBusy(true);
@@ -434,6 +456,11 @@ function CorrectTab({
               <p className="mt-1 text-14 text-ink-tertiary">
                 Came with {box.qtyIn} · {boxWhere(box)}
               </p>
+              {box.item === "tshirt" && box.status === "stock" && (
+                <p className="mt-2">
+                  <StatusPill tone={box.forExpo ? "warning" : "pending"}>{box.forExpo ? "For expo" : "Corporate too"}</StatusPill>
+                </p>
+              )}
             </div>
             <div className="shrink-0 text-right">
               <p className="text-12 text-ink-tertiary">Holds</p>
@@ -451,6 +478,12 @@ function CorrectTab({
                 Save count
               </Button>
             </div>
+          )}
+          {box.item === "tshirt" && box.status === "stock" && (
+            <Button className="mt-4 mr-2" disabled={busy} onClick={() => void setExpo(!box.forExpo)}>
+              <Icon name="package" size={16} />
+              {box.forExpo ? "Use for corporate too" : "Set aside for expo"}
+            </Button>
           )}
           <Button
             className="mt-4"
@@ -487,6 +520,12 @@ export function StockSummaryList({ stock }: { stock: StockLine[] }) {
           <span className="min-w-0 flex-1 text-14 text-ink-secondary">
             <span className="font-semibold tabular-nums text-ink">{s.storeQty.toLocaleString("en-IN")}</span> in store ·{" "}
             {plural(s.storeBoxes, "box", "boxes")}
+            {s.expoQty > 0 && (
+              <span className="text-ink">
+                {" "}
+                · of which <span className="font-semibold tabular-nums">{s.expoQty.toLocaleString("en-IN")}</span> for expo
+              </span>
+            )}
             {s.emptyBoxes + s.wholeBoxes > 0 && (
               <span className="text-ink-tertiary">
                 {s.emptyBoxes > 0 ? ` · ${s.emptyBoxes} empty` : ""}

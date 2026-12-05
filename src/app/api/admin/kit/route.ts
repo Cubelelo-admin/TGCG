@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/admin-auth";
 import { createServiceClient } from "@/lib/supabase/server";
-import { HANDOVER_PHOTO_BUCKET, loadBox, loadGroupBoxes, lookupRunner, searchDeskRunners } from "@/lib/kit";
+import { HANDOVER_PHOTO_BUCKET, loadGroupBoxes, lookupRunner, searchDeskRunners } from "@/lib/kit";
+import { lockMessage } from "@/lib/kit-lock";
 import { createOverrideCode, sendHandoverCode, verifyAdminCode, verifyHandoverCode } from "@/lib/kit-handover-codes";
 import { TSHIRT_SIZES } from "@/lib/registration-schema";
 
@@ -14,16 +15,12 @@ const group = z.string().trim().min(1).max(200);
 const sixDigits = z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code");
 
 const bodySchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("generate"), eventId, boxSize: z.number().int().min(5).max(60).optional() }),
   z.object({
     action: z.literal("set-channel"),
     eventId,
     pocName: z.string().trim().min(1).max(200),
     channel: z.enum(["expo", "corporate"]),
   }),
-  z.object({ action: z.literal("reset"), eventId, pocName: z.string().trim().min(1).max(200).optional() }),
-  z.object({ action: z.literal("box"), boxCode: code }),
-  z.object({ action: z.literal("scan"), boxCode: code, code }),
   z.object({ action: z.literal("stage"), boxCode: code }),
   z.object({ action: z.literal("groups"), eventId }),
   z.object({
@@ -103,9 +100,12 @@ export async function POST(request: Request) {
 
   // The RPCs return {ok, message, ...}; a business rejection is a 200 with ok:false
   // so the scan screens can show the reason in their banner without special-casing.
+  // A runner in a corporate order (0047's lock) answers 409 with the lock's words.
   async function rpc(fn: string, args: Record<string, unknown>) {
     const { data, error } = await supabase.rpc(fn, args);
     if (error) {
+      const lock = lockMessage(error);
+      if (lock) return NextResponse.json({ ok: false, message: lock, error: lock }, { status: 409 });
       console.error(`${fn} failed`, error);
       return NextResponse.json({ ok: false, message: "Server error, scan again" }, { status: 500 });
     }
@@ -113,19 +113,18 @@ export async function POST(request: Request) {
   }
 
   switch (body.action) {
-    case "generate": {
-      const { data, error } = await supabase.rpc("kit_generate_boxes", {
-        p_event_id: body.eventId,
-        p_box_size: body.boxSize ?? 20,
-      });
-      if (error) {
-        console.error("kit_generate_boxes failed", error);
-        return NextResponse.json({ ok: false, message: "Could not generate boxes" }, { status: 500 });
-      }
-      return NextResponse.json({ ok: true, ...(data as { bags: number; groupBoxes: number }) });
-    }
-
     case "set-channel": {
+      // A company with a corporate order (0047) keeps its runners where they are: the order is packed from them.
+      const { data: order } = await supabase
+        .from("kit_orders")
+        .select("code")
+        .eq("event_id", body.eventId)
+        .eq("kind", "corporate")
+        .eq("kit_group", body.pocName)
+        .maybeSingle();
+      if (order) {
+        return NextResponse.json({ ok: false, message: `${body.pocName} has an order: its runners can't change channel` });
+      }
       // Only runners with no box yet: once a runner is boxed, changing channel would orphan their items.
       const { data: candidates, error: readError } = await supabase
         .from("registrations")
@@ -150,6 +149,8 @@ export async function POST(request: Request) {
           })
           .in("id", free);
         if (error) {
+          const lock = lockMessage(error);
+          if (lock) return NextResponse.json({ ok: false, message: lock, error: lock }, { status: 409 });
           console.error("set-channel failed", error);
           return NextResponse.json({ ok: false, message: "Could not update channel" }, { status: 500 });
         }
@@ -163,33 +164,6 @@ export async function POST(request: Request) {
             ? `${free.length} updated, ${ids.length - free.length} already boxed (unchanged)`
             : `${free.length} updated`,
       });
-    }
-
-    case "reset":
-      return rpc("kit_reset_unscanned", {
-        p_event_id: body.eventId,
-        p_poc: body.pocName ?? null,
-        p_admin: session.email,
-      });
-
-    case "box": {
-      const box = await loadBox(body.boxCode);
-      if (!box) return NextResponse.json({ ok: false, message: "Unknown box label" });
-      return NextResponse.json({ ok: true, box });
-    }
-
-    case "scan": {
-      const res = await supabase.rpc("kit_scan", {
-        p_box_code: body.boxCode,
-        p_code: body.code,
-        p_admin: session.email,
-      });
-      if (res.error) {
-        console.error("kit_scan failed", res.error);
-        return NextResponse.json({ ok: false, message: "Server error, scan again" }, { status: 500 });
-      }
-      const box = await loadBox(body.boxCode);
-      return NextResponse.json({ ...(res.data as RpcResult), box });
     }
 
     case "stage":

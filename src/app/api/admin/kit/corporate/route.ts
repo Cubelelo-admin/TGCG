@@ -1,0 +1,224 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getAdminSession, type AdminRole } from "@/lib/admin-auth";
+import { createServiceClient } from "@/lib/supabase/server";
+import { loadCorpOrders, loadCorpTask } from "@/lib/corporate";
+
+export const runtime = "nodejs";
+
+/*
+ * Corporate packing, Part 2 (0047; docs/inventory-and-corporate-orders-plan-part2.md, Task 5).
+ * Orders (list, preview, create): admins. Packing (a task's state and every step of it): pickers and admins. The 0047
+ * functions check that the task is accepted by the signed-in email (kit_corp_check), so a picker can only work on
+ * their own task. The actor is always the session's email, never the body.
+ * Refusals come back as 200 {ok:false, message} in the function's own words; server errors as 500 "Server error: try
+ * again". Every answer that changes a task carries the fresh task (loadCorpTask), so the screen redraws from one source.
+ * No runner data leaves here: companies, codes, items, sizes, quantities, BIB numbers and locations only.
+ */
+
+const uuid = z.string().uuid();
+const eventId = uuid;
+const taskId = uuid;
+const code = z.string().trim().min(1).max(60);
+const station = z.string().trim().min(1).max(20);
+const company = z.string().trim().min(1).max(200);
+
+const bodySchema = z.discriminatedUnion("action", [
+  // admin
+  z.object({ action: z.literal("orders"), eventId }),
+  z.object({ action: z.literal("preview"), eventId, company }),
+  z.object({ action: z.literal("create"), eventId, company }),
+  // picker
+  z.object({ action: z.literal("task"), taskId }),
+  z.object({ action: z.literal("box-new"), taskId, station }),
+  z.object({ action: z.literal("box-label"), taskId, code }),
+  z.object({ action: z.literal("whole"), taskId, code }),
+  z.object({ action: z.literal("source"), taskId, code }),
+  z.object({
+    action: z.literal("add"),
+    taskId,
+    qty: z.number().int().min(0).max(100000),
+    grams: z.number().min(0).max(1000000).nullable().optional(),
+  }),
+  z.object({ action: z.literal("shirt"), taskId, code }),
+  z.object({
+    action: z.literal("bib"),
+    taskId,
+    folder: code,
+    first: code,
+    last: code,
+    count: z.number().int().min(0).max(100000).nullable().optional(),
+  }),
+  z.object({ action: z.literal("undo"), taskId }),
+  z.object({ action: z.literal("close"), taskId, station }),
+  z.object({ action: z.literal("check"), taskId, manifest: code, box: code }),
+  z.object({ action: z.literal("reopen"), taskId, box: code }),
+  z.object({ action: z.literal("reprint"), taskId, kind: z.enum(["order_box", "manifest"]), code, station }),
+  z.object({ action: z.literal("zone"), taskId }),
+  z.object({ action: z.literal("zone-full"), taskId }),
+  z.object({ action: z.literal("drop"), taskId, zone: code, box: code }),
+]);
+
+type Body = z.infer<typeof bodySchema>;
+type Action = Body["action"];
+
+const ADMIN_ONLY = new Set<Action>(["orders", "preview", "create"]);
+
+function allowed(role: AdminRole | null, action: Action): boolean {
+  if (role === "admin") return true;
+  if (role === "picker") return !ADMIN_ONLY.has(action);
+  return false;
+}
+
+type RpcResult = { ok: boolean; message?: string } & Record<string, unknown>;
+
+const SERVER_ERROR = () => NextResponse.json({ ok: false, message: "Server error: try again" }, { status: 500 });
+
+export async function POST(request: Request) {
+  const session = await getAdminSession();
+  if (!session?.role) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
+  }
+  const body = parsed.data;
+  if (!allowed(session.role, body.action)) return NextResponse.json({ error: "Not allowed for your role" }, { status: 403 });
+
+  const supabase = createServiceClient();
+  const email = session.email.toLowerCase();
+
+  /** Calls a 0047 function. null = a server error (logged). */
+  async function call(fn: string, args: Record<string, unknown>): Promise<RpcResult | null> {
+    const { data, error } = await supabase.rpc(fn, args);
+    if (error) {
+      console.error(`${fn} failed`, error);
+      return null;
+    }
+    return data as RpcResult;
+  }
+
+  /** A packing step: the function's answer plus the task as it is now. */
+  async function step(fn: string, args: Record<string, unknown>) {
+    const result = await call(fn, args);
+    if (!result) return SERVER_ERROR();
+    const task = "taskId" in body ? await loadCorpTask(body.taskId) : null;
+    return NextResponse.json({ ...result, task });
+  }
+
+  try {
+    switch (body.action) {
+      case "orders":
+        return NextResponse.json({ ok: true, orders: await loadCorpOrders(body.eventId) });
+
+      case "preview": {
+        const res = await call("kit_corp_order_preview", { p_event_id: body.eventId, p_group: body.company });
+        return res ? NextResponse.json(res) : SERVER_ERROR();
+      }
+
+      case "create": {
+        const res = await call("kit_corp_order_create", { p_event_id: body.eventId, p_group: body.company, p_admin: email });
+        return res ? NextResponse.json(res) : SERVER_ERROR();
+      }
+
+      case "task": {
+        const task = await loadCorpTask(body.taskId);
+        if (!task) return NextResponse.json({ ok: false, message: "Task not found" });
+        return NextResponse.json({ ok: true, task });
+      }
+
+      case "box-new":
+        return step("kit_corp_box_new", { p_task: body.taskId, p_station: body.station, p_email: email });
+
+      case "box-label":
+        return step("kit_corp_box_label", { p_task: body.taskId, p_code: body.code, p_email: email });
+
+      case "whole":
+        return step("kit_corp_take_whole", { p_task: body.taskId, p_stock: body.code, p_email: email });
+
+      case "source":
+        return step("kit_corp_source", { p_task: body.taskId, p_stock: body.code, p_email: email });
+
+      case "add":
+        return step("kit_corp_add", { p_task: body.taskId, p_qty: body.qty, p_grams: body.grams ?? null, p_email: email });
+
+      case "shirt":
+        return step("kit_corp_shirt", { p_task: body.taskId, p_code: body.code, p_email: email });
+
+      case "bib":
+        return step("kit_corp_bib", {
+          p_task: body.taskId,
+          p_folder: body.folder,
+          p_first: body.first,
+          p_last: body.last,
+          p_count: body.count ?? null,
+          p_email: email,
+        });
+
+      case "undo":
+        return step("kit_corp_undo", { p_task: body.taskId, p_email: email });
+
+      case "close":
+        return step("kit_corp_box_close", { p_task: body.taskId, p_station: body.station, p_email: email });
+
+      case "check":
+        return step("kit_corp_box_check", { p_task: body.taskId, p_manifest: body.manifest, p_box: body.box, p_email: email });
+
+      case "reopen":
+        return step("kit_corp_box_reopen", { p_task: body.taskId, p_box: body.box, p_email: email });
+
+      case "zone":
+        return step("kit_corp_zone", { p_task: body.taskId, p_email: email });
+
+      case "zone-full":
+        return step("kit_corp_zone_full", { p_task: body.taskId, p_email: email });
+
+      case "drop":
+        return step("kit_corp_drop", { p_task: body.taskId, p_zone: body.zone, p_box: body.box, p_email: email });
+
+      case "reprint": {
+        // A picker reprints only a box (or its manifest) of the task they hold; an admin any of the event's.
+        const { data: t } = await supabase
+          .from("kit_tasks")
+          .select("id, status, picker_id, kit_orders!kit_tasks_order_id_fkey!inner(event_id)")
+          .eq("id", body.taskId)
+          .maybeSingle();
+        if (!t) return NextResponse.json({ ok: false, message: "Task not found" });
+        const event = (t.kit_orders as unknown as { event_id: string }).event_id;
+        const ref = body.code.toUpperCase();
+        if (session.role !== "admin") {
+          const { data: mine } = t.picker_id
+            ? await supabase.from("kit_pickers").select("email").eq("id", t.picker_id).maybeSingle()
+            : { data: null };
+          if (t.status !== "accepted" || (mine as { email: string } | null)?.email !== email) {
+            return NextResponse.json({ ok: false, message: "Accept the task first" });
+          }
+          let boxCode = ref;
+          if (body.kind === "manifest") {
+            const { data: m } = await supabase.from("kit_manifests").select("box_id").eq("code", ref).maybeSingle();
+            const { data: b } = m
+              ? await supabase.from("kit_boxes").select("code, task_id").eq("id", (m as { box_id: string }).box_id).maybeSingle()
+              : { data: null };
+            if ((b as { task_id: string } | null)?.task_id !== body.taskId) {
+              return NextResponse.json({ ok: false, message: `${ref} isn't a manifest of this task` });
+            }
+            boxCode = (b as { code: string }).code;
+          }
+          const { data: own } = await supabase.from("kit_boxes").select("id").eq("code", boxCode).eq("task_id", body.taskId).maybeSingle();
+          if (!own) return NextResponse.json({ ok: false, message: `${boxCode} isn't a box of this task` });
+        }
+        const res = await call("kit_print_send", {
+          p_event_id: event,
+          p_station: body.station,
+          p_kind: body.kind,
+          p_refs: [ref],
+          p_actor: email,
+        });
+        return res ? NextResponse.json(res) : SERVER_ERROR();
+      }
+    }
+  } catch (err) {
+    console.error(`corporate ${body.action} failed`, err);
+    return SERVER_ERROR();
+  }
+}

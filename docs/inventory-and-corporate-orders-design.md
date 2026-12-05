@@ -56,6 +56,7 @@ So:
 | 27 | Pigeonholes | Kept, for the expo only. Corporate never uses them. |
 | 28 | Large T-shirt tasks | One task covering every size, as written. Mostly whole stock boxes, so it is quick, and mixed-size boxes stay. |
 | 29 | Print station login | A volunteer with the new `print` role. An admin can open it too. |
+| 30 | Expo T-shirt stock | Expo T-shirt boxes are marked For expo at inbound; corporate packing refuses them. |
 
 ## 1. Items, lot sizes and weighing
 
