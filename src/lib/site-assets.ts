@@ -37,28 +37,45 @@ export function getSiteAssetPublicUrl(pdfPath: string): string {
   return publicUrl;
 }
 
-export async function uploadSiteAsset(
-  id: SiteAssetId,
-  file: File
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (file.type !== "application/pdf") {
-    return { ok: false, error: "Only PDF files are allowed" };
+/**
+ * Step 1 of a replace: a one-time signed link the admin's browser uploads the PDF to, straight into
+ * Storage. The file never passes through our server, so Vercel's 4.5 MB request limit doesn't apply.
+ * The path never changes, so the public link stays the same.
+ */
+export async function createSiteAssetUploadUrl(
+  id: SiteAssetId
+): Promise<{ ok: true; path: string; token: string } | { ok: false; error: string }> {
+  const supabase = createServiceClient();
+  const pdfPath = `${id}.pdf`;
+  const { data, error } = await supabase.storage
+    .from("site-assets")
+    .createSignedUploadUrl(pdfPath, { upsert: true });
+  if (error || !data) {
+    return { ok: false, error: error?.message ?? "Could not start the upload" };
   }
+  return { ok: true, path: data.path, token: data.token };
+}
 
+/** Step 2: after the browser's upload, check the file landed as a PDF and record it. */
+export async function recordSiteAssetUpload(
+  id: SiteAssetId,
+  originalFilename: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
   const supabase = createServiceClient();
   const pdfPath = `${id}.pdf`;
 
-  const { error: uploadError } = await supabase.storage
-    .from("site-assets")
-    .upload(pdfPath, file, { contentType: "application/pdf", upsert: true });
-
-  if (uploadError) {
-    return { ok: false, error: uploadError.message };
+  const { data: info, error: infoError } = await supabase.storage.from("site-assets").info(pdfPath);
+  if (infoError || !info) {
+    return { ok: false, error: "The upload didn't reach storage: please try again" };
+  }
+  const contentType = (info as { contentType?: string }).contentType;
+  if (contentType && contentType !== "application/pdf") {
+    return { ok: false, error: "The stored file isn't a PDF: please upload the PDF again" };
   }
 
   const { error: dbError } = await supabase
     .from("site_assets")
-    .update({ pdf_path: pdfPath, original_filename: file.name, updated_at: new Date().toISOString() })
+    .update({ pdf_path: pdfPath, original_filename: originalFilename, updated_at: new Date().toISOString() })
     .eq("id", id);
 
   if (dbError) {

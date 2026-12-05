@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { SiteAsset } from "@/lib/site-assets";
+import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { Button, Icon, StatusPill } from "@/components/ds";
 
 export default function UploadAssetCard({ asset }: { asset: SiteAsset }) {
@@ -15,24 +16,54 @@ export default function UploadAssetCard({ asset }: { asset: SiteAsset }) {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    setUploading(true);
     setError(null);
-
-    const formData = new FormData();
-    formData.set("file", file);
-
-    const res = await fetch(`/api/admin/assets/${asset.id}`, { method: "POST", body: formData });
-
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      setError(body.error ?? "Upload failed");
-      setUploading(false);
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      setError("Only PDF files are allowed");
+      if (inputRef.current) inputRef.current.value = "";
       return;
     }
 
-    setUploading(false);
-    if (inputRef.current) inputRef.current.value = "";
-    router.refresh();
+    setUploading(true);
+    const sizeMb = `${(file.size / (1024 * 1024)).toFixed(1)} MB`;
+    const post = (payload: object) =>
+      fetch(`/api/admin/assets/${asset.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+    try {
+      // 1. A one-time signed link. 2. The browser uploads the PDF straight to Storage (not through
+      // our server, whose requests stop at 4.5 MB). 3. The server checks it and records it.
+      const start = await post({ action: "start" });
+      const startBody = await start.json().catch(() => ({}));
+      if (!start.ok || !startBody.token) {
+        setError(startBody.error ?? "Couldn't start the upload: please try again");
+        return;
+      }
+
+      const { error: uploadError } = await createBrowserSupabaseClient()
+        .storage.from("site-assets")
+        .uploadToSignedUrl(startBody.path, startBody.token, file, { contentType: "application/pdf", upsert: true });
+      if (uploadError) {
+        setError(`Upload failed (${sizeMb}): ${uploadError.message}`);
+        return;
+      }
+
+      const finish = await post({ action: "finish", filename: file.name });
+      if (!finish.ok) {
+        const finishBody = await finish.json().catch(() => ({}));
+        setError(finishBody.error ?? "Uploaded, but couldn't record it: please try again");
+        return;
+      }
+
+      router.refresh();
+    } catch {
+      setError(`Upload failed (${sizeMb}): check the connection and try again`);
+    } finally {
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
   }
 
   return (
