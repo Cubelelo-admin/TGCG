@@ -6,6 +6,8 @@ import { buildRegistrationSearchFilter, parseSearchField } from "@/lib/registrat
 
 export const runtime = "nodejs";
 
+const PAGE_SIZE = 1000;
+
 const COLUMNS = [
   "registration_code",
   "group_id",
@@ -68,28 +70,55 @@ export async function GET(request: Request) {
   const field = parseSearchField(searchParams.get("field"));
 
   const supabase = createServiceClient();
-  let query = supabase
-    .from("registrations")
-    .select(
-      "id, registration_code, group_id, full_name, email, phone, gender, city, organization, running_community, date_of_birth, tshirt_size, emergency_phone, aadhar_number, bank_name_location, bank_account_number, bank_ifsc, pan_number, govt_id_drive_file_id, payment_status, payment_method, manual_payment_mode, manual_payment_ref, manual_payment_note, manual_paid_by, manual_paid_at, poc_name, amount_inr, bib_number, checked_in, created_at, ticket_categories(name)"
-    )
-    .eq("event_id", event.id)
-    .order("created_at", { ascending: false });
-
-  if (status) query = query.eq("payment_status", status);
-  if (method === "direct") query = query.neq("payment_method", "razorpay");
-  else if (method) query = query.eq("payment_method", method);
   const searchFilter = await buildRegistrationSearchFilter(supabase, event.id, q, field);
-  if (searchFilter) query = query.or(searchFilter);
 
-  const [{ data, error }, { data: adjustmentRows }] = await Promise.all([
-    query,
-    // Small table — fetch the whole event's rather than an id list that could overflow the URL.
-    supabase
-      .from("registration_adjustments")
-      .select("registration_id, from_category_name, to_category_name, amount_inr, mode, reference, poc_name, created_at")
-      .eq("event_id", event.id)
-      .order("created_at", { ascending: true }),
+  // PostgREST caps every response at 1000 rows (Supabase "Max rows"), so page
+  // through with .range(). The id tie-breaker keeps pages stable when many rows
+  // share a created_at (bulk imports).
+  const fetchAllRegistrations = async () => {
+    const all: unknown[] = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+      let query = supabase
+        .from("registrations")
+        .select(
+          "id, registration_code, group_id, full_name, email, phone, gender, city, organization, running_community, date_of_birth, tshirt_size, emergency_phone, aadhar_number, bank_name_location, bank_account_number, bank_ifsc, pan_number, govt_id_drive_file_id, payment_status, payment_method, manual_payment_mode, manual_payment_ref, manual_payment_note, manual_paid_by, manual_paid_at, poc_name, amount_inr, bib_number, checked_in, created_at, ticket_categories(name)"
+        )
+        .eq("event_id", event.id);
+      if (status) query = query.eq("payment_status", status);
+      if (method === "direct") query = query.neq("payment_method", "razorpay");
+      else if (method) query = query.eq("payment_method", method);
+      if (searchFilter) query = query.or(searchFilter);
+
+      const { data, error } = await query
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, from + PAGE_SIZE - 1);
+      if (error) return { data: null, error };
+      all.push(...(data ?? []));
+      if (!data || data.length < PAGE_SIZE) return { data: all, error: null };
+    }
+  };
+
+  // Small table — fetch the whole event's rather than an id list that could overflow the URL.
+  const fetchAllAdjustments = async () => {
+    const all: unknown[] = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from("registration_adjustments")
+        .select("registration_id, from_category_name, to_category_name, amount_inr, mode, reference, poc_name, created_at")
+        .eq("event_id", event.id)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, from + PAGE_SIZE - 1);
+      if (error) return all; // table missing (migration 0024 pending) — export without adjustments
+      all.push(...(data ?? []));
+      if (!data || data.length < PAGE_SIZE) return all;
+    }
+  };
+
+  const [{ data, error }, adjustmentRows] = await Promise.all([
+    fetchAllRegistrations(),
+    fetchAllAdjustments(),
   ]);
   if (error) {
     return NextResponse.json({ error: "Export failed" }, { status: 500 });
