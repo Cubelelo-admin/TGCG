@@ -584,10 +584,14 @@ they can be found and deleted.
 - [x] **Step 2: Commit**: the migration, the test, this plan, the Part 2 plan, the spec, and every changed `src/` file
   by path (not `.taste-skill/` or `shots/`). Message `0048: corporate handover: parts from zones, what to count,
   shorts and top-ups, collected`, with the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- [ ] **Step 3: Push** (deploys production): `git fetch`, then
+- [x] **Step 3: Push** (deploys production): `git fetch`, then
   `GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never timeout 45 git push origin main`.
-- [ ] **Step 4: After the deploy:** on www.tgcg.run, the handover desk lists the orders (or "No corporate order
+- [x] **Step 4: After the deploy:** on www.tgcg.run, the handover desk lists the orders (or "No corporate order
   yet."), with no write.
+
+  Result 7 Dec: committed c3e282a, rebased onto a teammate's 9335460 (CSV export paging) and pushed as 7010d0d;
+  the Vercel production build was READY; www.tgcg.run/admin/kit/handover shows "Corporate handover" and "No
+  corporate order yet.", no write.
 
 ## Schedule
 
