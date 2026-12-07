@@ -64,6 +64,11 @@
   const missing = C.races.filter((r) => !ROUTES[r.gpx]);
   if (missing.length) console.warn("GPX not found in data/routes.js (run build.ps1):", missing.map((r) => r.gpx));
 
+  // Points that are on no race's route (venue area): shown on every race and listed as Start / Finish facilities
+  const isVenue = (s) => s.lat != null && s.lng != null && !s.races && !s.km &&
+    races.every((r) => !passesOf(r.route, [s.lat, s.lng]).length);
+  const venueStations = new Set((C.stations || []).filter(isVenue));
+
   // Resolve stations per race -> [{station, m, latlng}]
   function stationsFor(race) {
     const out = [];
@@ -74,10 +79,17 @@
       } else if (s.lat != null && s.lng != null) {
         const passes = passesOf(race.route, [s.lat, s.lng]);
         if (passes.length) passes.forEach((m) => out.push({ s, m, ll: [s.lat, s.lng] }));
-        else if (s.races) out.push({ s, m: null, ll: [s.lat, s.lng] }); // explicitly assigned but off-route
+        else if (s.races || venueStations.has(s)) out.push({ s, m: null, ll: [s.lat, s.lng] }); // off-route: assigned, or at the venue
       }
     });
     return out.sort((a, b) => (a.m ?? 1e12) - (b.m ?? 1e12));
+  }
+
+  // Facilities at the common Start / Finish: points passed in the first / last 300 m of a race, plus venue points
+  function startFinishItems(race) {
+    const t = race.route.total, list = [];
+    stationsFor(race).forEach((e) => { if (e.m == null || e.m < 300 || e.m > t - 300) list.push(...(e.s.items || [])); });
+    return [...new Set([...(C.startLine || []), ...list])];
   }
 
   // ---------- header ----------
@@ -120,7 +132,17 @@
   }
   setTiles();
 
-  const layers = { route: L.layerGroup().addTo(map), stations: L.layerGroup().addTo(map), km: L.layerGroup().addTo(map) };
+  const layers = { route: L.layerGroup().addTo(map), km: L.layerGroup().addTo(map) };
+  // Station categories (from the venue plan sheet), each with its own filter and map layer
+  const CATS = [
+    { id: "Replenish",     emoji: "💧", label: "Hydration & recharge" },
+    { id: "Medical Aid",   emoji: "➕", label: "Medical aid" },
+    { id: "Facilities",    emoji: "🚻", label: "Toilets" },
+    { id: "Entertainment", emoji: "🎵", label: "Entertainment" },
+  ];
+  const catOf = (s) => CATS.find((c) => c.id === s.category) ? s.category : "Replenish";
+  const catLayers = Object.fromEntries(CATS.map((c) => [c.id, L.layerGroup().addTo(map)]));
+  const usedCats = CATS.filter((c) => (C.stations || []).some((s) => catOf(s) === c.id));
   const placesLayer = L.layerGroup().addTo(map);
   const PLACE_ICONS = {
     parking: { emoji: "🅿️", color: "#2459c6", label: "Parking" },
@@ -136,12 +158,18 @@
     recharge: { emoji: "⚡", color: "#e09f1f", label: "Recharge station" },
     water:   { emoji: "💧", color: "#1f8fd6", label: "Hydration" },
     aid:     { emoji: "🍌", color: "#e09f1f", label: "Aid station" },
-    medical: { emoji: "➕", color: "#d62839", label: "Medical" },
+    medical: { emoji: "➕", color: "#d62839", label: "Medical aid" },
+    ambulance: { emoji: "🚑", color: "#d62839", label: "Ambulance" },
+    physio:  { emoji: "💆", color: "#c2255c", label: "Physiotherapy" },
     toilet:  { emoji: "🚻", color: "#5c6b7a", label: "Toilets" },
+    music:   { emoji: "🎵", color: "#7b3fc4", label: "Entertainment" },
   };
-  const stIcon = (type) => {
-    const t = ICONS[type] || ICONS.water;
-    return L.divIcon({ className: "", html: `<div class="st-icon" style="background:${t.color}"><span>${t.emoji}</span></div>`, iconSize: [30, 30], iconAnchor: [15, 34], popupAnchor: [0, -32] });
+  const icn = (type) => ICONS[type] || ICONS.water;
+  // dx: sideways shift in px, so different categories at the same spot sit side by side
+  const stIcon = (types, dx = 0) => {
+    const t = icn(types[0]), more = types.slice(1).map((x) => icn(x).emoji).join("");
+    return L.divIcon({ className: "", html: `<div class="st-icon" style="background:${t.color}"><span>${t.emoji}</span>${more ? `<em>${more}</em>` : ""}</div>`,
+      iconSize: [30, 30], iconAnchor: [15 - dx, 34], popupAnchor: [dx, -32] });
   };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmtKm = (m) => (m / 1000).toFixed(1);
@@ -161,10 +189,16 @@
   });
   $("tglPlaces").addEventListener("change", (e) => e.target.checked ? map.addLayer(placesLayer) : map.removeLayer(placesLayer));
 
-  ["tglRoute", "tglStations", "tglKm"].forEach((id, i) => {
-    const key = ["route", "stations", "km"][i];
+  ["tglRoute", "tglKm"].forEach((id, i) => {
+    const key = ["route", "km"][i];
     $(id).addEventListener("change", (e) => e.target.checked ? map.addLayer(layers[key]) : map.removeLayer(layers[key]));
   });
+  // One filter per station category
+  $("catToggles").innerHTML = usedCats.map((c, i) => `<label><input type="checkbox" data-cat="${i}" checked> ${c.emoji} ${esc(c.label)}</label>`).join("");
+  $("catToggles").querySelectorAll("input").forEach((inp) => inp.addEventListener("change", () => {
+    const lg = catLayers[usedCats[+inp.dataset.cat].id];
+    inp.checked ? map.addLayer(lg) : map.removeLayer(lg);
+  }));
 
   function setFull(full) {
     $("mapCard").classList.toggle("full", full);
@@ -198,7 +232,7 @@
     out.sort((a, b) => a.km - b.km);
     const f = r.raw[r.raw.length - 1];
     out.push({ km: r.total / 1000, label: (r.total / 1000).toFixed(r.total % 1000 ? 3 : 0).replace(/\.?0+$/, "") + " (Finish)", finish: true,
-      lat: f[0], lng: f[1], ele: f[2], facilities: [...(C.startLine || []), ...(fac.finish || [])] });
+      lat: f[0], lng: f[1], ele: f[2], facilities: [...new Set([...startFinishItems(race), ...(fac.finish || [])])] });
     // Course stations: add their items to the km row they fall on (within 250 m; return passes on
     // out & back courses land e.g. at 39.2 km)
     const passes = stationsFor(race).filter((e) => e.m != null);
@@ -251,7 +285,7 @@
   function kmInterval(total) { return total > 25000 ? 5 : total > 12000 ? 2 : 1; }
 
   function drawMap(race) {
-    Object.values(layers).forEach((l) => l.clearLayers());
+    [...Object.values(layers), ...Object.values(catLayers)].forEach((l) => l.clearLayers());
     const r = race.route, latlngs = r.raw.map((p) => [p[0], p[1]]);
     L.polyline(latlngs, { color: "#fff", weight: 9, opacity: 0.9 }).addTo(layers.route);
     const line = L.polyline(latlngs, { color: race.color, weight: 5, opacity: 1 }).addTo(layers.route);
@@ -303,10 +337,11 @@
     // start / finish
     // one common Start & Finish for every track
     const sfp = C.event.startFinish ? [C.event.startFinish.lat, C.event.startFinish.lng] : [r.raw[0][0], r.raw[0][1]];
+    const sfItems = startFinishItems(race);
     const sf = (txt) => L.divIcon({ className: "", html: `<div class="sf-icon">${txt}</div>`, iconSize: null, iconAnchor: [0, 26] });
     L.marker(sfp, { icon: sf("🏁 Start / Finish"), zIndexOffset: 500 })
       .bindPopup(`<h3>Start & Finish · all tracks</h3>${esc(C.event.venue)}` +
-        (C.startLine && C.startLine.length ? `<div style="margin-top:4px">Facilities:</div><div class="tags">${C.startLine.map((i) => `<span class="tag">${esc(i)}</span>`).join("")}</div>` : "") +
+        (sfItems.length ? `<div style="margin-top:4px">Facilities:</div><div class="tags">${sfItems.map((i) => `<span class="tag">${esc(i)}</span>`).join("")}</div>` : "") +
         `<div style="margin-top:4px"><a href="${gmaps(sfp[0], sfp[1])}" target="_blank" rel="noopener">Open this point in Google Maps ↗</a></div>` +
         (C.event.venueLink ? `<div><a href="${esc(C.event.venueLink)}" target="_blank" rel="noopener">Venue location ↗</a></div>` : "")).addTo(layers.route);
 
@@ -327,31 +362,49 @@
       g.forEach((u) => uturnMarkers.push({ m: u.m, mk }));
     });
 
-    // stations
+    // stations: one marker per spot. Points of the same category within 30 m (e.g. male & female toilets,
+    // hydration + recharge) share a marker; different categories at the same spot are fanned out side by side.
     currentStations = stationsFor(race);
-    const byStation = new Map();
-    currentStations.forEach((e) => { if (!byStation.has(e.s)) byStation.set(e.s, []); byStation.get(e.s).push(e); });
+    const spots = [];
+    const seen = new Set();
+    currentStations.forEach((e) => {
+      if (seen.has(e.s)) return; // a station passed twice is still one place on the map
+      seen.add(e.s);
+      const cat = catOf(e.s);
+      const g = spots.find((g) => g.cat === cat && hav(g.ll, e.ll) < 30);
+      if (g) g.list.push(e.s); else spots.push({ cat, ll: e.ll, list: [e.s] });
+    });
+    const passKms = (st) => currentStations.filter((e) => e.s === st && e.m != null).map((e) => fmtKm(e.m) + " km").join(" & ");
     stationMarkers = [];
-    byStation.forEach((entries, st) => {
-      const kms = entries.filter((e) => e.m != null).map((e) => fmtKm(e.m) + " km").join(" & ");
-      const html = `<h3>${esc(st.name)}</h3><div>${esc((ICONS[st.type] || ICONS.water).label)}${kms ? " · " + kms : ""}</div>` +
-        (st.cutoff ? `<div>Cut-off: <b>${esc(st.cutoff)}</b></div>` : "") +
-        (st.note ? `<div>${esc(st.note)}</div>` : "") +
-        (st.items && st.items.length ? `<div class="tags">${st.items.map((i) => `<span class="tag">${esc(i)}</span>`).join("")}</div>` : "");
-      entries.forEach((e) => {
-        const mk = L.marker(e.ll, { icon: stIcon(st.type) }).bindPopup(html).addTo(layers.stations);
-        stationMarkers.push({ e, mk });
-      });
+    const placed = [];
+    spots.forEach((g) => {
+      const near = placed.filter((p) => hav(p.ll, g.ll) < 30).length; // other categories already drawn here
+      placed.push(g);
+      const dx = near ? (near % 2 ? 1 : -1) * Math.ceil(near / 2) * 30 : 0;
+      const html = g.list.map((st) => {
+        const kms = passKms(st);
+        return `<h3>${esc(st.name)}</h3><div>${esc(icn(st.type).label)}${kms ? " · " + kms : venueStations.has(st) ? " · Start / Finish area" : ""}</div>` +
+          (st.cutoff ? `<div>Cut-off: <b>${esc(st.cutoff)}</b></div>` : "") +
+          (st.note ? `<div>${esc(st.note)}</div>` : "") +
+          (st.items && st.items.length ? `<div class="tags">${st.items.map((i) => `<span class="tag">${esc(i)}</span>`).join("")}</div>` : "");
+      }).join('<hr class="pop-sep">') +
+        `<div style="margin-top:6px"><a href="${gmaps(g.ll[0], g.ll[1])}" target="_blank" rel="noopener">Open in Google Maps ↗</a></div>`;
+      const types = [...new Set(g.list.map((s) => s.type))];
+      const mk = L.marker(g.ll, { icon: stIcon(types, dx), zIndexOffset: g.cat === "Entertainment" ? 0 : 300 })
+        .bindTooltip(g.list.map((s) => s.name).filter((v, i, a) => a.indexOf(v) === i).join(" · "), { offset: [dx, -20] })
+        .bindPopup(html).addTo(catLayers[g.cat]);
+      currentStations.forEach((e) => { if (g.list.includes(e.s)) stationMarkers.push({ e, mk, cat: g.cat }); });
     });
   }
 
   function drawLegend(race) {
-    const types = [...new Set(currentStations.map((e) => e.s.type || "water"))];
+    const order = Object.keys(ICONS);
+    const types = [...new Set(currentStations.map((e) => e.s.type || "water"))].sort((a, b) => order.indexOf(a) - order.indexOf(b));
     $("legend").innerHTML =
       `<span><i style="background:${race.color}"></i>${esc(race.label)} route${race.track ? " · " + esc(race.track) : ""}</span>` +
       `<span>➤ Direction of running</span>` +
       `<span><b style="background:#fff;color:#222;border:2px solid ${race.color}">1</b>Km marker (tap for facilities)</span>` +
-      types.map((t) => `<span>${(ICONS[t] || ICONS.water).emoji} ${(ICONS[t] || ICONS.water).label}</span>`).join("") +
+      types.map((t) => `<span>${icn(t).emoji} ${icn(t).label}</span>`).join("") +
       [...new Set((C.places || []).map((p) => p.type))].map((t) => { const i = PLACE_ICONS[t] || PLACE_ICONS.info; return `<span>${i.emoji} ${i.label}</span>`; }).join("");
   }
 
@@ -394,9 +447,10 @@
     const xStep = kmInterval(r.total) * 1000;
     for (let m = 0; m <= r.total + 1; m += xStep) grid += `<text x="${x(m)}" y="${H - 8}" text-anchor="middle">${m / 1000}</text>`;
 
-    const stMarks = currentStations.filter((e) => e.m != null).map((e) =>
-      `<text x="${x(e.m)}" y="${pad.t + 12}" text-anchor="middle" font-size="12">${(ICONS[e.s.type] || ICONS.water).emoji}</text>` +
-      `<line x1="${x(e.m)}" x2="${x(e.m)}" y1="${pad.t + 16}" y2="${y(y0)}" stroke="${(ICONS[e.s.type] || ICONS.water).color}" stroke-dasharray="2 3"/>`).join("");
+    // hydration / recharge and medical only (toilets and music would crowd the chart)
+    const stMarks = currentStations.filter((e) => e.m != null && /^(Replenish|Medical Aid)$/.test(catOf(e.s))).map((e) =>
+      `<text x="${x(e.m)}" y="${pad.t + 12}" text-anchor="middle" font-size="12">${icn(e.s.type).emoji}</text>` +
+      `<line x1="${x(e.m)}" x2="${x(e.m)}" y1="${pad.t + 16}" y2="${y(y0)}" stroke="${icn(e.s.type).color}" stroke-dasharray="2 3"/>`).join("");
 
     box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
       <defs><linearGradient id="eg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${race.color}" stop-opacity=".45"/><stop offset="1" stop-color="${race.color}" stop-opacity=".05"/></linearGradient></defs>
@@ -436,8 +490,8 @@
       if (dot) { dot.setAttribute("cx", cx); dot.setAttribute("cy", cy); }
     }
     let html = `<strong>${fmtKm(m)} km</strong> · ${Math.round(p[2])} m`;
-    const ahead = currentStations.filter((e) => e.m != null && e.m >= m - 50)[0];
-    if (ahead) html += ` · Next station: <strong>${esc(ahead.s.name)}</strong> in ${fmtKm(Math.max(0, ahead.m - m))} km`;
+    const ahead = currentStations.filter((e) => e.m != null && e.m >= m - 50 && catOf(e.s) === "Replenish")[0];
+    if (ahead) html += ` · Next <strong>${esc(icn(ahead.s.type).label.toLowerCase())}</strong> in ${fmtKm(Math.max(0, ahead.m - m))} km`;
     $("readout").innerHTML = html;
   }
 
@@ -451,17 +505,28 @@
   // ---------- station list ----------
   function drawStationList() {
     if (!currentStations.length) {
-      $("stationList").innerHTML = `<p class="empty">Water station details coming soon.</p>`;
+      $("stationList").innerHTML = `<p class="empty">Station details coming soon.</p>`;
       return;
     }
-    $("stationList").innerHTML = `<table><thead><tr><th>Km</th><th>Station</th><th>Available</th><th>Cut-off</th></tr></thead><tbody>` +
-      currentStations.map((e, i) => `<tr class="clickable" data-i="${i}"><td>${e.m != null ? fmtKm(e.m) : "–"}</td><td>${(ICONS[e.s.type] || ICONS.water).emoji} ${esc(e.s.name)}</td><td>${esc((e.s.items || []).join(", "))}</td><td>${esc(e.s.cutoff || "")}</td></tr>`).join("") +
+    // Grouped by category; within a category in course order, venue points (no km) last
+    const hasCutoff = currentStations.some((e) => e.s.cutoff);
+    const cols = hasCutoff ? 4 : 3;
+    $("stationList").innerHTML = `<table class="station-table"><thead><tr><th>Km</th><th>Station</th><th>Available</th>${hasCutoff ? "<th>Cut-off</th>" : ""}</tr></thead><tbody>` +
+      usedCats.map((c) => {
+        const rows = currentStations.map((e, i) => ({ e, i })).filter(({ e }) => catOf(e.s) === c.id);
+        if (!rows.length) return "";
+        return `<tr class="cat-row"><th colspan="${cols}">${c.emoji} ${esc(c.label)} <small>${rows.length}</small></th></tr>` +
+          rows.map(({ e, i }) => `<tr class="clickable" data-i="${i}"><td>${e.m != null ? fmtKm(e.m) : "Venue"}</td><td>${icn(e.s.type).emoji} ${esc(e.s.name)}</td><td>${esc((e.s.items || []).join(", "))}</td>${hasCutoff ? `<td>${esc(e.s.cutoff || "")}</td>` : ""}</tr>`).join("");
+      }).join("") +
       `</tbody></table>`;
     $("stationList").querySelectorAll("tr[data-i]").forEach((tr) => tr.addEventListener("click", () => {
-      const sm = stationMarkers[+tr.dataset.i];
+      const sm = stationMarkers.find((x) => x.e === currentStations[+tr.dataset.i]);
       if (!sm) return;
+      // make sure that category is switched on
+      const ci = usedCats.findIndex((c) => c.id === sm.cat), inp = $("catToggles").querySelector(`input[data-cat="${ci}"]`);
+      if (inp && !inp.checked) { inp.checked = true; map.addLayer(catLayers[sm.cat]); }
       $("mapCard").scrollIntoView({ behavior: "smooth", block: "center" });
-      map.setView(sm.e.ll, Math.max(map.getZoom(), 15));
+      map.setView(sm.e.ll, Math.max(map.getZoom(), 17));
       sm.mk.openPopup();
     }));
   }

@@ -43,33 +43,53 @@ window.CONFIG = {
       link: "https://maps.app.goo.gl/Zj2QNejofLHAUkP16" },
   ],
 
-  // Water / aid stations. Give EITHER lat+lng, OR km per race.
-  //   type: "water" | "aid" | "medical" | "toilet"
-  //   races: which race ids pass it (omit = all races)
-  // Examples:
-  //   { name: "WS1 · Main Gate", type: "water", lat: 21.1621, lng: 81.7852, items: ["Water", "Electrolyte"] },
-  //   { name: "WS2", type: "aid", km: { "42k": [7.5, 30], "21k": [7.5] }, items: ["Water", "Bananas"], cutoff: "08:30" },
-  //   Positions are the km points on the GPX (Track A = 21K file, Track B = 6K file). A station is shown on
-  //   every pass of a race (out & back, 42K second lap) and its items appear in that km's row in the km table.
+  // Course stations: hydration, recharge, medical, toilets and entertainment.
+  // GENERATED from course-map-tools/TGCG 2026 Venue Plan Coordinates.xlsx (sheet "Coordinates").
+  // Do not edit between the markers: update the Excel file, then run  node course-map-tools/build-stations.js
+  //   category: "Replenish" | "Medical Aid" | "Facilities" | "Entertainment"  (the filters on the map)
+  //   type: icon (water, recharge, medical, physio, ambulance, toilet, music)
+  //   A point within 80 m of a race route is shown on that race at every pass (out & back, 42K second lap)
+  //   and its items appear in that km row of the km table. Points on no route (venue area) show on every race
+  //   and are listed as Start / Finish facilities.
   stations: [
-    { name: "1 KM Mark", type: "recharge", lat: 21.162674, lng: 81.783322,
-      items: ["Recharge Station", "Hydration", "Toilet", "Music"] },
-    // Track A (42K / 21K / 10K)
-    { name: "3 KM Mark · Track A", type: "recharge", lat: 21.175997, lng: 81.791806, races: ["42k", "21k", "10k"],
-      items: ["Recharge Station"] },
-    { name: "5 KM Mark · Track A", type: "recharge", lat: 21.192991, lng: 81.798125, races: ["42k", "21k", "10k"],
-      items: ["Recharge Station", "Hydration", "Medical aid", "Toilet"] },
-    { name: "8 KM Mark · Track A", type: "water", lat: 21.209278, lng: 81.813655, races: ["42k", "21k", "10k"],
-      items: ["Hydration"] },
-    { name: "10.5 KM Mark · Track A", type: "recharge", lat: 21.192885, lng: 81.816025, races: ["42k", "21k", "10k"],
-      items: ["Recharge Station", "Hydration", "Medical aid", "Toilet"] },
-    // Track B (6K)
-    { name: "2 KM Mark · Track B", type: "water", lat: 21.159453, lng: 81.792061, races: ["6k"],
-      items: ["Hydration"] },
-    { name: "3 KM Mark · Track B", type: "water", lat: 21.161400, lng: 81.799595, races: ["6k"],
-      items: ["Hydration", "Toilet", "Medical aid"] },
+    // <stations:auto> (generated, do not edit)
+    // Replenish
+    { category: "Replenish", type: "water", name: "Hydration", lat: 21.1657724, lng: 81.7739403, items: ["Hydration"] },
+    { category: "Replenish", type: "water", name: "Hydration", lat: 21.1600916, lng: 81.7938103, items: ["Hydration"] },
+    { category: "Replenish", type: "water", name: "Hydration", lat: 21.1636714, lng: 81.7873031, items: ["Hydration"] },
+    { category: "Replenish", type: "recharge", name: "Recharge Station", lat: 21.1637048, lng: 81.7871649, items: ["Recharge Station"] },
+    { category: "Replenish", type: "recharge", name: "Recharge Station", lat: 21.1726688, lng: 81.7905241, items: ["Recharge Station"] },
+    { category: "Replenish", type: "recharge", name: "Recharge Station", lat: 21.193025, lng: 81.7980965, items: ["Recharge Station"] },
+    { category: "Replenish", type: "recharge", name: "Recharge Station", lat: 21.2090698, lng: 81.8130943, items: ["Recharge Station"] },
+    { category: "Replenish", type: "recharge", name: "Recharge Station", lat: 21.1934788, lng: 81.816189, items: ["Recharge Station"] },
+    // Medical Aid
+    { category: "Medical Aid", type: "physio", name: "Physio F95", lat: 21.1657462, lng: 81.7740252, items: ["Physiotherapy"] },
+    { category: "Medical Aid", type: "medical", name: "Medical Aid Stall", lat: 21.1657639, lng: 81.7739815, items: ["Medical aid"] },
+    { category: "Medical Aid", type: "ambulance", name: "Medical Aid Ambulance 04", lat: 21.1620263, lng: 81.7996097, items: ["Ambulance"] },
+    { category: "Medical Aid", type: "ambulance", name: "Medical Aid Ambulance 02", lat: 21.1931276, lng: 81.7981298, items: ["Ambulance"] },
+    { category: "Medical Aid", type: "ambulance", name: "Medical Aid Ambulance 03", lat: 21.19246, lng: 81.81589, items: ["Ambulance"] },
+    { category: "Medical Aid", type: "ambulance", name: "Medical Aid Ambulance 01", lat: 21.1648991, lng: 81.7776201, items: ["Ambulance"] },
+    // Facilities
+    { category: "Facilities", type: "toilet", name: "Bio Toilet Female 2", lat: 21.1625611, lng: 81.7838772, items: ["Toilet (Female)"] },
+    { category: "Facilities", type: "toilet", name: "Bio Toilet Female 3", lat: 21.1873535, lng: 81.7959046, items: ["Toilet (Female)"] },
+    { category: "Facilities", type: "toilet", name: "Bio Toilet Female 6", lat: 21.1977721, lng: 81.8172631, items: ["Toilet (Female)"] },
+    { category: "Facilities", type: "toilet", name: "Bio Toilet Female 9 & 10", lat: 21.1621904, lng: 81.7979859, items: ["Toilet (Female)"] },
+    { category: "Facilities", type: "toilet", name: "Bio Toilet Male 1", lat: 21.1625796, lng: 81.78382, items: ["Toilet (Male)"] },
+    { category: "Facilities", type: "toilet", name: "Bio Toilet Male 4", lat: 21.1873345, lng: 81.7958949, items: ["Toilet (Male)"] },
+    { category: "Facilities", type: "toilet", name: "Bio Toilet Male 5", lat: 21.1977321, lng: 81.8172524, items: ["Toilet (Male)"] },
+    { category: "Facilities", type: "toilet", name: "Male / Female Toilet", lat: 21.1669643, lng: 81.7692926, items: ["Toilet (Male & Female)"] },
+    { category: "Facilities", type: "toilet", name: "Bio Toilet Male 7 & 8", lat: 21.1621764, lng: 81.7979204, items: ["Toilet (Male)"] },
+    { category: "Facilities", type: "toilet", name: "Male / Female Toilet", lat: 21.1658625, lng: 81.7714338, items: ["Toilet (Male & Female)"] },
+    // Entertainment
+    { category: "Entertainment", type: "music", name: "Dhumal Wala", lat: 21.1655834, lng: 81.7743398, items: ["Dhumal Wala"] },
+    { category: "Entertainment", type: "music", name: "Dhol Wala Medal", lat: 21.1660425, lng: 81.7714258, items: ["Dhol Wala Medal"] },
+    { category: "Entertainment", type: "music", name: "Artist Gadwa Baja", lat: 21.1727083, lng: 81.7905423, items: ["Artist Gadwa Baja"] },
+    { category: "Entertainment", type: "music", name: "Artist Solo Singer with Clap Box", lat: 21.1621057, lng: 81.7976611, items: ["Artist Solo Singer with Clap Box"] },
+    { category: "Entertainment", type: "music", name: "DJ on Wheels", lat: 21.1618028, lng: 81.7867717, items: ["DJ on Wheels"] },
+    { category: "Entertainment", type: "music", name: "TGCG Anthem", lat: 21.1845, lng: 81.79496, items: ["TGCG Anthem"] },
+    { category: "Entertainment", type: "music", name: "Dhol Wala", lat: 21.2022421, lng: 81.801466, items: ["Dhol Wala"] },
+    { category: "Entertainment", type: "music", name: "TGCG Anthem", lat: 21.2090698, lng: 81.8130943, items: ["TGCG Anthem"] },
+    { category: "Entertainment", type: "music", name: "Dhol Wala", lat: 21.1936253, lng: 81.8161786, items: ["Dhol Wala"] },
+    // </stations:auto>
   ],
-
-  // Facilities at the common Start / Finish line (shown in its popup and on the Finish row)
-  startLine: ["Hydration", "Medical aid", "Fire station", "Physiotherapy aid", "Doctor support", "Toilet", "Music"],
 };

@@ -127,10 +127,22 @@ export function readTrack(publicPath: string): TrackInfo | null {
 // ---------- Course stations (from the interactive map's data/config.js) ----------
 
 export type StationPass = { km: number; name: string; items: string[] };
-type CfgStation = { name: string; lat?: number; lng?: number; races?: string[]; items?: string[] };
+// category: "Replenish" | "Medical Aid" | "Facilities" | "Entertainment" (from the venue plan sheet)
+type CfgStation = { name: string; category?: string; lat?: number; lng?: number; races?: string[]; items?: string[] };
+
+const END_M = 300; // passes this close to the start or finish point count as the start/finish line, not the course
+const MERGE_M = 100; // passes closer than this are one aid point (e.g. hydration + recharge side by side)
 
 // Every point along a race's GPX where it passes a station from the course map config (same 80 m rule as the map).
-export function stationPasses(configPublicPath: string, gpxPublicPath: string, raceId: string): StationPass[] {
+// Only on-course points: anything near the start / finish line (incl. the 42K halfway pass) is left out,
+// because callers add the start/finish themselves.
+// `categories` limits which stations count (stations without a category always count).
+export function stationPasses(
+  configPublicPath: string,
+  gpxPublicPath: string,
+  raceId: string,
+  categories: string[] = ["Replenish", "Medical Aid"],
+): StationPass[] {
   const p = parse(gpxPublicPath);
   if (!p) return [];
   let stations: CfgStation[] = [];
@@ -146,6 +158,7 @@ export function stationPasses(configPublicPath: string, gpxPublicPath: string, r
   const out: StationPass[] = [];
   for (const s of stations) {
     if (s.lat == null || s.lng == null || (s.races && !s.races.includes(raceId))) continue;
+    if (s.category && !categories.includes(s.category)) continue;
     let group: { last: number; bestM: number; bestD: number } | null = null;
     const flush = () => group && out.push({ km: group.bestM / 1000, name: s.name, items: s.items ?? [] });
     for (let m = 0; m <= total; m += 20) {
@@ -161,5 +174,13 @@ export function stationPasses(configPublicPath: string, gpxPublicPath: string, r
     }
     flush();
   }
-  return out.sort((a, b) => a.km - b.km);
+  const merged: StationPass[] = [];
+  for (const sp of out.filter((x) => { const q = pointAt(p, x.km * 1000); return hav(q, pointAt(p, 0)) >= END_M && hav(q, pointAt(p, total)) >= END_M; }).sort((a, b) => a.km - b.km)) {
+    const prev = merged[merged.length - 1];
+    if (prev && (sp.km - prev.km) * 1000 < MERGE_M) {
+      if (!prev.name.split(" · ").includes(sp.name)) prev.name += ` · ${sp.name}`;
+      prev.items = [...new Set([...prev.items, ...sp.items])];
+    } else merged.push({ ...sp, items: [...sp.items] });
+  }
+  return merged;
 }

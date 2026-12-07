@@ -108,6 +108,12 @@ h2 { margin: 0; font-size: 17px; }
 .arrow-icon svg { filter: drop-shadow(0 0 1px rgba(0,0,0,.6)); }
 .st-icon { width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: grid; place-items: center; border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,.35); }
 .st-icon span { transform: rotate(45deg); font-size: 14px; line-height: 1; }
+/* second icon when two kinds share one spot (e.g. hydration + recharge) */
+.st-icon em { position: absolute; top: -9px; left: 50%; transform: translateX(-50%) rotate(45deg); font: normal 11px/1 sans-serif; background: #fff; border-radius: 9px; padding: 2px 3px; box-shadow: 0 1px 3px rgba(0,0,0,.35); white-space: nowrap; }
+.st-icon { position: relative; }
+.cat-toggles { display: contents; }
+.station-table tr.cat-row th { text-align: left; padding-top: 14px; font-size: 14px; background: transparent; }
+.station-table tr.cat-row small { color: var(--muted); font-weight: 500; margin-left: 4px; }
 .pl-icon { width: 30px; height: 30px; border-radius: 8px; border: 2px solid #fff; display: grid; place-items: center; font-size: 15px; box-shadow: 0 2px 5px rgba(0,0,0,.35); }
 .ut-icon { background: #111; color: #fff; border: 2px solid var(--c); border-radius: 6px; padding: 2px 7px; font: 700 11px Inter, sans-serif; white-space: nowrap; box-shadow: 0 2px 5px rgba(0,0,0,.35); }
 tr.ut-row td { background: color-mix(in srgb, var(--accent) 12%, transparent); }

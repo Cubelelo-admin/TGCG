@@ -161,17 +161,18 @@ export const raipurRules: EventRules = {
         },
         {
           q: "Are there toilets at the venue and along the course?",
-          a: "Yes. There are toilets for ladies and gents at the start / finish area, and at the 1 KM, 5 KM and 10.5 KM stations on Track A and the 3 KM station on Track B.",
+          a: "Yes. There are toilets for ladies and gents at the start / finish area, and separate male and female bio-toilets on the course: at about 1 km, 4.3 km and 10 km on Track A (you pass them again on the way back), and at about 1 km and 3 km on Track B.",
           link: { href: "/course-map", label: "See them on the course map" },
         },
         {
           q: "Will there be medical assistance?",
-          a: "Yes. There is medical aid, doctor support and physiotherapy at the start / finish, and medical aid at stations on the course. If you feel unwell, we advise you not to run. Follow your doctor's advice.",
+          a: "Yes. There is a medical aid stall and physiotherapy at the start / finish, and ambulances on the course: near the start, at about 5 km and 10.5 km on Track A, and at about 3 km on Track B. If you feel unwell, we advise you not to run. Follow your doctor's advice.",
+          link: { href: "/course-map", label: "Medical points on the course map" },
         },
         {
           q: "What are the aid stations serving?",
-          a: "Aid stations serve water and glucose, and the volunteers will help with anything else you may need. Recharge stations along the course are marked on the course map.",
-          link: { href: "/course-map", label: "Aid stations on the course map" },
+          a: "Aid stations serve water and glucose, and the volunteers will help with anything else you may need. There is hydration at the start / finish, and hydration and recharge stations along the course, all marked on the course map.",
+          link: { href: "/course-map", label: "Hydration points on the course map" },
         },
         { q: "Can I run for a cause?", a: "You are free to spread your message as long as it is socially acceptable." },
         {

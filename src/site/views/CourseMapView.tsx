@@ -9,10 +9,10 @@ import { waLink } from "@/site/lib/event";
 import { stationPasses } from "@/site/lib/gpx";
 
 export default function CourseMapView({ e }: { e: EventConfig }) {
-  // Does the map's config already have water stations / aid points for any route?
+  // Does the map's config already have stations (hydration, medical, toilets, entertainment) for any route?
   const configPath = e.courseMap?.replace(/index\.html$/, "data/config.js");
   const hasStations = Boolean(
-    configPath && e.races.some((r) => r.gpx && r.courseMapId && stationPasses(configPath, r.gpx, r.courseMapId).length > 0),
+    configPath && e.races.some((r) => r.gpx && r.courseMapId && stationPasses(configPath, r.gpx, r.courseMapId, ["Replenish", "Medical Aid", "Facilities", "Entertainment"]).length > 0),
   );
   return (
     <>
@@ -43,7 +43,7 @@ export default function CourseMapView({ e }: { e: EventConfig }) {
               <CourseMapFrame src={e.courseMap} title={`${e.shortName} interactive course map`} />
               <p className="muted center mt">
                 {hasStations
-                  ? "Tap a water station or aid point on the map to see what's there."
+                  ? "Tap a hydration, medical, toilet or entertainment point on the map to see what's there."
                   : "Water stations and km-wise facilities will be added to the map before race day."}{" "}
                 <Link href={`${e.basePath}/race-day`} className="link">
                   Race-day guide →

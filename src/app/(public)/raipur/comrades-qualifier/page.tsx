@@ -296,9 +296,10 @@ export default function ComradesPage() {
                   <li key={`${a.name}-${a.km}`}>
                     <span className="cq-aid-km">{fmtKm(a.km)}</span>
                     <div>
-                      <strong>{a.items.includes("Recharge Station") ? "⚡ Recharge" : a.items.includes("Hydration") ? "💧 Hydration" : "🏁 Halfway"}</strong>
+                      <strong>{a.items.includes("Recharge Station") ? "⚡ Recharge" : a.items.includes("Hydration") ? "💧 Hydration" : a.name.startsWith("Start / Finish") ? "🏁 Halfway" : "➕ Medical"}</strong>
                       {(() => {
-                        const rest = a.items.filter((x) => x !== "Recharge Station" && !(x === "Hydration" && !a.items.includes("Recharge Station")));
+                        const lead = a.items.includes("Recharge Station") ? "Recharge Station" : a.items.includes("Hydration") ? "Hydration" : "";
+                        const rest = a.items.filter((x) => x !== lead);
                         return rest.length ? <span>{rest.join(" · ")}</span> : null;
                       })()}
                     </div>
