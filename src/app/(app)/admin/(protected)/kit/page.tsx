@@ -1,7 +1,8 @@
 import { requireAdmin } from "@/lib/admin-auth";
 import Link from "next/link";
 import { getAdminEvent } from "@/lib/admin-event";
-import { getKitOverview, loadGroupHandoverInfo } from "@/lib/kit";
+import { getKitOverview } from "@/lib/kit";
+import { loadCorpHandoverInfo } from "@/lib/corporate-handover";
 import { loadCorpOrderCodes } from "@/lib/corporate";
 import { Card, EmptyState, Icon, KpiCard, KpiRow, PageHeader, buttonClass, type IconName } from "@/components/ds";
 import { PocTable } from "./KitControls";
@@ -11,7 +12,7 @@ const STATIONS: { href: string; label: string; icon: IconName }[] = [
   { href: "/admin/kit/floor", label: "Floor board", icon: "eye" },
   { href: "/admin/kit/stock", label: "Stock & desks", icon: "package" },
   { href: "/admin/kit/special", label: "Special tasks", icon: "sparkle" },
-  { href: "/admin/kit/handover", label: "Stage / day-0 handover", icon: "handover" },
+  { href: "/admin/kit/handover", label: "Corporate handover", icon: "handover" },
   { href: "/admin/kit/counter", label: "Expo counter", icon: "userCheck" },
   { href: "/admin/kit/exceptions", label: "Exceptions desk", icon: "warning" },
 ];
@@ -30,7 +31,7 @@ export default async function KitPage() {
 
   const [{ pocs, channels }, handover, orders] = await Promise.all([
     getKitOverview(event.id),
-    loadGroupHandoverInfo(event.id),
+    loadCorpHandoverInfo(event.id),
     loadCorpOrderCodes(event.id),
   ]);
   const paid = (channel: string) =>

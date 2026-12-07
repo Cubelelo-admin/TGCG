@@ -9,7 +9,7 @@ import { OTP_MAX_ATTEMPTS, OTP_RESEND_COOLDOWN_SECONDS, OTP_TTL_MINUTES, generat
  * A WhatsApp code goes to one of the group's authorised receivers; an admin can instead issue an override code
  * (read out by phone) when no code can arrive. Both live in kit_handover_codes, hashed. They are kept apart
  * from phone_otp_verifications, whose "latest row per phone" drives the registration checkout gate.
- * kit_handover then accepts only a verified, fresh (15 min), unused code of the group.
+ * kit_corp_handover (0048) then accepts only a verified, fresh (15 min), unused code of the company.
  */
 
 type Result = { ok: true; message?: string; [k: string]: unknown } | { ok: false; message: string; [k: string]: unknown };
@@ -157,11 +157,14 @@ export async function verifyAdminCode(eventId: string, group: string, code: stri
   return checkCode(row as CodeRow, code, "override");
 }
 
-/** Admin: a one-time override code for a group, shown once. kit_override_code checks the reason and logs it. */
+/**
+ * Admin: a one-time override code for a company, shown once. kit_corp_override_code (0048) checks the reason and that
+ * the company has an order still to go out, and logs it.
+ */
 export async function createOverrideCode(eventId: string, group: string, reason: string, admin: string): Promise<Result> {
   const supabase = createServiceClient();
   const code = generateOtpCode();
-  const { data, error } = await supabase.rpc("kit_override_code", {
+  const { data, error } = await supabase.rpc("kit_corp_override_code", {
     p_event_id: eventId,
     p_group: group,
     p_code_hash: hashOtpCode(code),
@@ -169,7 +172,7 @@ export async function createOverrideCode(eventId: string, group: string, reason:
     p_admin: admin,
   });
   if (error) {
-    console.error("kit_override_code failed", error);
+    console.error("kit_corp_override_code failed", error);
     return { ok: false, message: "Could not make the code: try again" };
   }
   const res = data as { ok: boolean; message?: string };

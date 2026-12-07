@@ -6,7 +6,7 @@ import { Button, DataTable, EmptyState, Icon, StatusPill, type ColumnDef } from 
 import { postKit } from "./ScanInput";
 import { HandoverPhotoButton, OverrideCodeButton, ReceiversButton } from "./ReceiverControls";
 import { CreateOrderButton } from "./CorporateOrders";
-import type { KitGroupHandoverInfo } from "@/lib/kit";
+import type { CorpHandoverInfo } from "@/lib/corporate-shared";
 
 export function ChannelToggle({
   eventId,
@@ -75,8 +75,8 @@ export function PocTable({
 }: {
   eventId: string;
   pocs: PocRow[];
-  /** 0042: receivers, open boxes and the handover per corporate group (kit_group = POC name). */
-  handover?: Record<string, KitGroupHandoverInfo>;
+  /** 0048: receivers, the order's boxes and its handover parts per company (kit_group = POC name). */
+  handover?: Record<string, CorpHandoverInfo>;
   /** 0047: each company's corporate order. */
   orders?: Record<string, { code: string; status: string }>;
 }) {
@@ -109,7 +109,7 @@ export function PocTable({
               locked={!!order}
             />
             {order ? (
-              <StatusPill tone={order.status === "ready" ? "active" : "warning"}>
+              <StatusPill tone={order.status === "ready" ? "active" : order.status === "picking" ? "warning" : "pending"}>
                 Order <span className="font-mono">{order.code}</span> · {ORDER_STATUS[order.status] ?? order.status}
               </StatusPill>
             ) : (
@@ -134,17 +134,19 @@ export function PocTable({
 }
 
 /**
- * 0042: who may collect, the override code while boxes are still to go out, and the photo once handed over.
- * 0045: a group can go out in parts, so one pill and photo per handover, and how many boxes are out so far.
+ * 0042: who may collect, the override code while the order isn't fully handed over, and the photo of each part.
+ * 0048: the company's order goes out in parts (one pill and photo per part), with how many boxes are out so far.
  */
-function CorporateHandoverControls({ eventId, group, info }: { eventId: string; group: string; info?: KitGroupHandoverInfo }) {
+function CorporateHandoverControls({ eventId, group, info }: { eventId: string; group: string; info?: CorpHandoverInfo }) {
   const handovers = info?.handovers ?? [];
   const open = info?.openBoxes ?? 0;
   const total = info?.totalBoxes ?? 0;
+  // kit_corp_override_code's rule (choice P): an order with a box still to go out, or one not yet fulfilled.
+  const canOverride = !!info?.hasOrder && (!info.fulfilled || open > 0);
   return (
     <>
       <ReceiversButton eventId={eventId} group={group} receivers={info?.receivers ?? []} />
-      {open > 0 && <OverrideCodeButton eventId={eventId} group={group} />}
+      {canOverride && <OverrideCodeButton eventId={eventId} group={group} />}
       {handovers.map((h) => (
         <Fragment key={h.id}>
           <StatusPill tone="active">

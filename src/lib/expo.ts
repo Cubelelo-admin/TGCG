@@ -745,8 +745,9 @@ export interface PickerTask {
   crate: string | null;
   bins: PickerBin[];
   allPicked: boolean;
-  /** Corporate tasks: the company, and how many are due (T-shirts: in how many sizes). No runner data. */
-  corp: { company: string; due: number; sizes: number } | null;
+  /** Corporate tasks: the company, and how many are left to pack, order-wide (T-shirts: in how many sizes). No runner data.
+   *  topup (0048, choice N): a short's top-up went into this task. */
+  corp: { company: string; due: number; sizes: number; topup: boolean } | null;
 }
 
 export interface PickerState {
@@ -828,12 +829,22 @@ export async function loadPickerState(eventId: string, email: string): Promise<P
 
   // A corporate task (0047) has no lines or bins: the offer card shows the company and what is due.
   if (order.kind === "corporate") {
-    const { data: needs } = await supabase
-      .from("kit_order_needs")
-      .select("size, qty")
-      .eq("order_id", task.order_id)
-      .eq("item", task.kind);
-    const rows = (needs ?? []) as { size: string | null; qty: number }[];
+    const [{ data: needs }, topup, { data: orderBoxes }] = await Promise.all([
+      supabase.from("kit_order_needs").select("size, qty").eq("order_id", task.order_id).eq("item", task.kind),
+      // Before 0048 the table is missing: the count is null and the pill stays off.
+      supabase.from("kit_order_shorts").select("id", { count: "exact", head: true }).eq("task_id", task.id),
+      supabase.from("kit_boxes").select("id").eq("order_id", task.order_id),
+    ]);
+    // What is left to pack per size, order-wide (kit_corp_due − kit_corp_packed). A new task has nothing packed, so
+    // this is what is due; a top-up task (0048) shows only the top-up, not the whole order's count again.
+    const boxIds = ((orderBoxes ?? []) as { id: string }[]).map((b) => b.id);
+    const { data: packedLines } = boxIds.length
+      ? await supabase.from("kit_box_lines").select("size, qty").in("box_id", boxIds).eq("item", task.kind)
+      : { data: [] };
+    const left = new Map<string, number>();
+    for (const n of (needs ?? []) as { size: string | null; qty: number }[]) left.set(n.size ?? "", (left.get(n.size ?? "") ?? 0) + n.qty);
+    for (const l of (packedLines ?? []) as { size: string | null; qty: number }[]) left.set(l.size ?? "", (left.get(l.size ?? "") ?? 0) - l.qty);
+    const rows = [...left].map(([size, qty]) => ({ size: size || null, qty: Math.max(qty, 0) })).filter((r) => r.qty > 0);
     state.task = {
       id: task.id,
       kind: task.kind as ExpoKind,
@@ -848,6 +859,7 @@ export async function loadPickerState(eventId: string, email: string): Promise<P
         company: order.kit_group ?? "",
         due: rows.reduce((n, r) => n + r.qty, 0),
         sizes: new Set(rows.map((r) => r.size).filter(Boolean)).size,
+        topup: (topup.count ?? 0) > 0,
       },
     };
     return state;

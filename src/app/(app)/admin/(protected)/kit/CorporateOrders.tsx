@@ -1,8 +1,8 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Banner, Button, Card, EmptyState, Icon, StatusPill } from "@/components/ds";
+import { Banner, Button, Card, EmptyState, Icon, StatusPill, TextField } from "@/components/ds";
 import {
   CORP_ITEM_NAME,
   PICKER_ITEM_LABEL,
@@ -10,10 +10,12 @@ import {
   type CorpOrder,
   type CorpOrderLine,
   type CorpPreview,
+  type CorpShort,
 } from "@/lib/corporate-shared";
 import { SIZES } from "@/lib/inventory-shared";
 import { postCorp } from "./corporate-client";
-import { usePoll } from "./expo-client";
+import { chime, useLatestReply, usePoll } from "./expo-client";
+import ShortForm, { type ShortInput } from "./handover/ShortForm";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
 
@@ -165,6 +167,173 @@ function lineName(l: CorpOrderLine) {
   return l.size ? `${CORP_ITEM_NAME[l.item]} ${l.size}` : CORP_ITEM_NAME[l.item];
 }
 
+/** "3 of 5 boxes dropped", "3 of 5 boxes handed over" once a part is out, "5 boxes handed over" when fulfilled. */
+function boxesText(o: CorpOrder) {
+  const { total, dropped, handedOver } = o.boxes;
+  if (total === 0) return "No box yet";
+  if (handedOver >= total) return `${plural(total, "box", "boxes")} handed over`;
+  const out = `${fmt(dropped)} of ${plural(total, "box", "boxes")} dropped`;
+  return handedOver > 0 ? `${out} · ${fmt(handedOver)} of ${fmt(total)} handed over` : out;
+}
+
+const IST = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+/** "5 × T-shirt M", "2 × Bib clips". */
+const shortWhat = (s: CorpShort) => `${fmt(s.qty)} × ${PICKER_ITEM_LABEL[s.item]}${s.size ? ` ${s.size}` : ""}`;
+
+type Answer = { ok: boolean; message?: string };
+
+/**
+ * An order's shorts (0048, choices K, L, M): each with where it came from and when, and for an open one Make top-up
+ * and Close (a reason in place, then Close short). Report short opens ShortForm, as at the desk.
+ */
+function OrderShorts({
+  order,
+  run,
+}: {
+  order: CorpOrder;
+  run: (body: Record<string, unknown>) => Promise<Answer>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [closing, setClosing] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+
+  async function act(body: Record<string, unknown>) {
+    setBusy(true);
+    const res = await run(body);
+    setBusy(false);
+    setNote({ ok: res.ok, text: res.message ?? (res.ok ? "Done" : "Try again") });
+    return res;
+  }
+
+  async function report(s: ShortInput) {
+    setFormError(null);
+    setBusy(true);
+    const res = await run({ action: "short", orderId: order.id, ...s });
+    setBusy(false);
+    if (!res.ok) return setFormError(res.message ?? "Could not record the short");
+    setReporting(false);
+    setNote({ ok: true, text: res.message ?? "Short recorded" });
+  }
+
+  async function close(shortId: string) {
+    const res = await act({ action: "short-close", shortId, reason });
+    if (res.ok) {
+      setClosing(null);
+      setReason("");
+    }
+  }
+
+  return (
+    <div className="mt-3 border-t border-line-secondary pt-3">
+      {order.shorts.length > 0 && (
+        <ul className="mb-3 space-y-2">
+          {order.shorts.map((s) => (
+            <li key={s.id} className="text-14">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={s.status === "open" ? "font-semibold text-on-tint-orange" : "text-ink-secondary"}>
+                  Short: {shortWhat(s)}
+                </span>
+                <span className="text-ink-tertiary">
+                  · {s.source === "desk" ? "Desk" : "Kit page"} · {IST.format(new Date(s.reportedAt))}
+                  {s.note ? ` · ${s.note}` : ""}
+                </span>
+                {s.status === "topped_up" ? (
+                  <StatusPill tone={s.taskStatus === "done" ? "active" : "info"}>
+                    {s.taskStatus === "done" ? "Topped up" : "Top-up packing"}
+                  </StatusPill>
+                ) : s.status === "closed" ? (
+                  <StatusPill tone="pending">Closed: {s.closedReason ?? ""}</StatusPill>
+                ) : closing !== s.id ? (
+                  <>
+                    <Button size="sm" variant="dark" disabled={busy} onClick={() => void act({ action: "topup", shortId: s.id })}>
+                      <Icon name="package" size={14} />
+                      Make top-up
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => {
+                        setClosing(s.id);
+                        setReason("");
+                      }}
+                    >
+                      Close
+                    </Button>
+                  </>
+                ) : null}
+              </div>
+              {s.status === "open" && closing === s.id && (
+                <div className="mt-2 flex flex-wrap items-end gap-2">
+                  <div className="min-w-[240px] flex-1">
+                    <TextField
+                      id={`close-${s.id}`}
+                      label="Why close it without a top-up?"
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value.slice(0, 200))}
+                      maxLength={200}
+                      disabled={busy}
+                    />
+                  </div>
+                  <Button disabled={busy} onClick={() => setClosing(null)}>
+                    Cancel
+                  </Button>
+                  <Button variant="dark" disabled={busy || reason.trim().length < 3} onClick={() => void close(s.id)}>
+                    <Icon name="check" size={16} />
+                    Close short
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {reporting ? (
+        <ShortForm
+          onSubmit={(s) => void report(s)}
+          onCancel={() => {
+            setReporting(false);
+            setFormError(null);
+          }}
+          busy={busy}
+          error={formError}
+        />
+      ) : (
+        <Button
+          size="sm"
+          disabled={busy}
+          onClick={() => {
+            setReporting(true);
+            setNote(null);
+          }}
+        >
+          <Icon name="alert" size={14} />
+          Report short
+        </Button>
+      )}
+      {note && (
+        <p
+          role={note.ok ? "status" : "alert"}
+          className={`mt-2 w-fit rounded-4 px-1.5 py-1 text-12 font-medium ${
+            note.ok ? "bg-tint-green text-on-tint-green" : "bg-tint-orange text-on-tint-orange"
+          }`}
+        >
+          {note.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Packed (dark) with dropped (green) inside it, out of due. */
 function Bar({ due, packed, dropped }: { due: number; packed: number; dropped: number }) {
   const pct = (n: number) => `${due > 0 ? Math.min(100, Math.round((n / due) * 100)) : 0}%`;
@@ -185,21 +354,46 @@ function Bar({ due, packed, dropped }: { due: number; packed: number; dropped: n
 /**
  * The Kit page's Corporate orders card (polls every 5 s): one block per order with its status and zones, and per item
  * and size how many are due, packed and dropped, with the task's state ("Packing: Ravi", "Waiting: no active picker
- * has Bottle"). No runner names.
+ * has Bottle"). 0048: an orange banner lists the open shorts (a chime when a new one appears after load), and each
+ * order lists its shorts with Make top-up / Close, and Report short. No runner names.
  */
 export default function CorporateOrders({ eventId }: { eventId: string }) {
   const [orders, setOrders] = useState<CorpOrder[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const reply = useLatestReply();
+  // Open shorts seen at the last answer; null until the first, so shorts open at load don't chime (choice O).
+  const shortsSeen = useRef<Set<string> | null>(null);
+
+  function show(next: CorpOrder[]) {
+    const open = next.flatMap((o) => o.shorts.filter((s) => s.status === "open").map((s) => s.id));
+    if (shortsSeen.current && open.some((id) => !shortsSeen.current!.has(id))) chime();
+    shortsSeen.current = new Set(open);
+    setOrders(next);
+  }
 
   usePoll(async () => {
+    const ticket = reply.begin();
     const res = await postCorp<{ orders?: CorpOrder[] }>({ action: "orders", eventId });
+    if (reply.isStale(ticket)) return;
     if (!res.ok || !res.orders) {
       setError(res.message ?? "Can't load the orders: retrying");
       return;
     }
     setError(null);
-    setOrders(res.orders);
+    show(res.orders);
   }, 5000);
+
+  /** A short, top-up or close: the answer carries the fresh orders. */
+  async function run(body: Record<string, unknown>): Promise<Answer> {
+    const ticket = reply.begin();
+    const res = await postCorp<{ orders?: CorpOrder[] }>({ ...body, eventId });
+    if (res.orders && !reply.isStale(ticket)) show(res.orders);
+    return res;
+  }
+
+  const openShorts = (orders ?? []).flatMap((o) =>
+    o.shorts.filter((s) => s.status === "open").map((s) => ({ company: o.company, short: s })),
+  );
 
   return (
     <Card title="Corporate orders" className="mb-6">
@@ -207,6 +401,18 @@ export default function CorporateOrders({ eventId }: { eventId: string }) {
         One order per company, made with Create order in the groups table below. Each item is a task for a picker with that
         item; the boxes go to the company&apos;s zone. Grey = packed, green = dropped in the zone.
       </p>
+      {openShorts.length > 0 && (
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-3 rounded-8 bg-tint-orange px-4 py-3 text-14 font-medium text-on-tint-orange"
+        >
+          <Icon name="warning" size={20} className="mt-px shrink-0" />
+          <p className="min-w-0">
+            {plural(openShorts.length, "open short")}:{" "}
+            {openShorts.map(({ company, short }) => `${company} ${shortWhat(short)}`).join(" · ")}
+          </p>
+        </div>
+      )}
       {error && (
         <p className="mb-3">
           <StatusPill tone="expired">{error}</StatusPill>
@@ -229,23 +435,29 @@ export default function CorporateOrders({ eventId }: { eventId: string }) {
                     {statusText(o)}
                   </StatusPill>
                   <span className="text-14 text-ink-tertiary">
-                    {o.boxes.total === 0
-                      ? "No box yet"
-                      : `${fmt(o.boxes.dropped)} of ${plural(o.boxes.total, "box", "boxes")} dropped`}
+                    {boxesText(o)}
                     {o.status === "picking" && o.zones.length > 0 ? ` · ${o.zones.join(", ")}` : ""}
                   </span>
                 </div>
               </div>
               <div className="mt-3 grid grid-cols-[minmax(110px,max-content)_1fr_auto] items-center gap-x-4 gap-y-2 text-14">
-                {o.tasks.map((t) => {
-                  const lines = o.lines.filter((l) => l.item === t.item);
+                {/* One row per item. After a top-up an item has a done task and the top-up's task: a pill each. */}
+                {[...new Set(o.tasks.map((t) => t.item))].map((item) => {
+                  const lines = o.lines.filter((l) => l.item === item);
                   return (
-                    <Fragment key={t.item}>
+                    <Fragment key={item}>
                       <p className="col-span-3 mt-1 flex flex-wrap items-center gap-2 border-t border-line-secondary pt-2 font-medium text-ink first:mt-0 first:border-0 first:pt-0">
-                        {PICKER_ITEM_LABEL[t.item]}
-                        <StatusPill tone={t.status === "done" ? "active" : t.stuck ? "expired" : t.status === "queued" ? "pending" : "info"}>
-                          {t.state}
-                        </StatusPill>
+                        {PICKER_ITEM_LABEL[item]}
+                        {o.tasks
+                          .filter((t) => t.item === item)
+                          .map((t) => (
+                            <StatusPill
+                              key={t.id}
+                              tone={t.status === "done" ? "active" : t.stuck ? "expired" : t.status === "queued" ? "pending" : "info"}
+                            >
+                              {t.topup ? `Top-up: ${t.state}` : t.state}
+                            </StatusPill>
+                          ))}
                       </p>
                       {lines.map((l) => (
                         <Fragment key={`${l.item}|${l.size ?? ""}`}>
@@ -266,6 +478,7 @@ export default function CorporateOrders({ eventId }: { eventId: string }) {
                   after it): they collect at the expo.
                 </p>
               )}
+              {o.status !== "cancelled" && <OrderShorts order={o} run={run} />}
             </li>
           ))}
         </ul>

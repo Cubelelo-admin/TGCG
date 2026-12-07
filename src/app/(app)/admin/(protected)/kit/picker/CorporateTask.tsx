@@ -293,8 +293,12 @@ export default function CorporateTask({
     <div className="flex flex-col gap-3">
       {/* Header: company, order, item, and what is due, packed and left. */}
       <Card>
-        <p className="text-12 font-medium uppercase tracking-wide text-ink-tertiary">
-          {task.orderCode} · {itemName}
+        <p className="flex flex-wrap items-center gap-2 text-12 font-medium text-ink-tertiary">
+          <span className="uppercase tracking-wide">
+            {task.orderCode} · {itemName}
+          </span>
+          {/* 0048 (choice N): a short's top-up went into this task. */}
+          {task.topup && <StatusPill tone="info">Top-up</StatusPill>}
         </p>
         <p className="mt-0.5 break-words text-24 font-semibold text-ink">{task.company}</p>
         <table className="mt-3 w-full text-14">

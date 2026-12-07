@@ -6,9 +6,9 @@ import { shrinkImage } from "@/lib/image-shrink";
 import { postKit } from "../ScanInput";
 
 /**
- * Day-0 handover, 0042 (docs/corporate-receiver-check-design.md): pick one of the group's authorised receivers,
- * verify a WhatsApp code sent to them (or an admin's override code), then photograph them with the boxes.
- * The volunteer sees names and the last 4 digits only.
+ * The corporate handover's receiver check, 0042 (docs/corporate-receiver-check-design.md), used by the order desk
+ * since 0048: pick one of the company's authorised receivers, verify a WhatsApp code sent to them (or an admin's
+ * override code), then photograph them with the boxes. The volunteer sees names and the last 4 digits only.
  */
 
 export interface ReceiverCheckState {
@@ -49,11 +49,12 @@ export default function ReceiverCheck({
   onChange,
 }: {
   eventId: string;
+  /** The company (kit_group): codes and receivers are per company. */
   group: string;
   receivers: Receiver[];
   /** Every box is scanned out: only then can a code be sent (a verified code lasts 15 minutes). */
   ready: boolean;
-  /** Bumped by the station when kit_handover refused the code or the photo, to make the volunteer redo it. */
+  /** Bumped by the station when kit_corp_handover refused the code or the photo, to make the volunteer redo it. */
   codeRejected: number;
   photoRejected: number;
   onRefresh: () => void;
@@ -71,7 +72,7 @@ export default function ReceiverCheck({
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  // A refusal from kit_handover (stale or used code, photo not recognised): redo that step.
+  // A refusal from kit_corp_handover (stale or used code, photo not recognised): redo that step.
   const [seenCode, setSeenCode] = useState(codeRejected);
   const [seenPhoto, setSeenPhoto] = useState(photoRejected);
   if (seenCode !== codeRejected) {

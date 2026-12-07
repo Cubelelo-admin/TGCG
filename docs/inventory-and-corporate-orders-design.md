@@ -57,6 +57,9 @@ So:
 | 28 | Large T-shirt tasks | One task covering every size, as written. Mostly whole stock boxes, so it is quick, and mixed-size boxes stay. |
 | 29 | Print station login | A volunteer with the new `print` role. An admin can open it too. |
 | 30 | Expo T-shirt stock | Expo T-shirt boxes are marked For expo at inbound; corporate packing refuses them. |
+| 31 | BIB shorts | Not at the desk. A missing BIB is sorted at the exceptions desk at the expo. |
+| 32 | Closing a short | An admin can close a short without a top-up, with a reason. |
+| 33 | Short from the Kit page | An admin can record a short from the Kit page too. |
 
 ## 1. Items, lot sizes and weighing
 

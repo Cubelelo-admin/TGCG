@@ -1,115 +1,19 @@
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/server";
 import { buildRegistrationSearchFilter } from "@/lib/registration-search";
+import { corporateStatusFor } from "@/lib/corporate-handover";
+import type { CorpRunnerStatus } from "@/lib/corporate-shared";
 
 /**
- * Flow B kit distribution (supabase/migrations/0025_kit_flow_b.sql). The group-box packing screen and its
- * manifest went in 0047 (corporate orders: lib/corporate.ts); the handover desk keeps its group-box reads until Part 3.
+ * Flow B kit distribution (supabase/migrations/0025_kit_flow_b.sql). Corporate kits go through orders now: packing
+ * in lib/corporate.ts (0047), the handover in lib/corporate-handover.ts (0048). The old group-box reads are gone.
  */
 
 export type KitBoxStatus = "open" | "closed" | "ready" | "staged" | "handed_over" | "collected";
 export type KitChannel = "expo" | "corporate";
 
-export interface KitGroupBoxes {
-  group: string;
-  boxes: { code: string; boxNo: number | null; status: KitBoxStatus }[];
-  /** Authorised receivers (0042). The handover volunteer sees these, so never the full mobile. */
-  receivers: KitHandoverReceiver[];
-}
-
-export interface KitHandoverReceiver {
-  id: string;
-  name: string;
-  mobileLast4: string;
-}
-
 /** Private bucket for the handover photo of the receiver with the boxes (0042). */
 export const HANDOVER_PHOTO_BUCKET = "kit-handovers";
-
-export async function loadGroupBoxes(eventId: string): Promise<KitGroupBoxes[]> {
-  const supabase = createServiceClient();
-  const out = new Map<string, KitGroupBoxes>();
-  // Paged: 4,600 runners / 20 per box is far below the cap, but never assume.
-  for (let from = 0; ; from += 1000) {
-    const { data } = await supabase
-      .from("kit_boxes")
-      .select("code, box_no, status, kit_group")
-      .eq("event_id", eventId)
-      .eq("kind", "group_box")
-      .order("kit_group")
-      .order("box_no")
-      .range(from, from + 999);
-    for (const b of data ?? []) {
-      const g = out.get(b.kit_group) ?? { group: b.kit_group as string, boxes: [], receivers: [] };
-      g.boxes.push({ code: b.code, boxNo: b.box_no, status: b.status });
-      out.set(b.kit_group, g);
-    }
-    if (!data || data.length < 1000) break;
-  }
-  const { data: receivers } = await supabase
-    .from("kit_group_receivers")
-    .select("id, kit_group, name, mobile")
-    .eq("event_id", eventId)
-    .order("created_at");
-  for (const r of receivers ?? []) {
-    out.get(r.kit_group as string)?.receivers.push({
-      id: r.id as string,
-      name: r.name as string,
-      mobileLast4: String(r.mobile).slice(-4),
-    });
-  }
-  return [...out.values()];
-}
-
-/** Per corporate group, for the admin Kit page: receivers (full mobile), boxes and the handovers. */
-export interface KitGroupHandoverInfo {
-  receivers: { id: string; name: string; mobile: string }[];
-  /** Boxes not handed over yet. */
-  openBoxes: number;
-  /** 0045: every box of the group, for "3 of 5 boxes handed over". */
-  totalBoxes: number;
-  /** 0045: one per part, oldest first. */
-  handovers: {
-    id: string;
-    receiverName: string;
-    verifiedBy: "otp" | "override" | null;
-    hasPhoto: boolean;
-    boxCount: number;
-  }[];
-}
-
-export async function loadGroupHandoverInfo(eventId: string): Promise<Record<string, KitGroupHandoverInfo>> {
-  const supabase = createServiceClient();
-  const out: Record<string, KitGroupHandoverInfo> = {};
-  const get = (g: string) => (out[g] ??= { receivers: [], openBoxes: 0, totalBoxes: 0, handovers: [] });
-
-  for (const g of await loadGroupBoxes(eventId)) {
-    get(g.group).openBoxes = g.boxes.filter((b) => b.status !== "handed_over").length;
-    get(g.group).totalBoxes = g.boxes.length;
-  }
-  const [{ data: receivers }, { data: handovers }] = await Promise.all([
-    supabase.from("kit_group_receivers").select("id, kit_group, name, mobile").eq("event_id", eventId).order("created_at"),
-    supabase
-      .from("kit_handovers")
-      .select("id, kit_group, receiver_name, verified_by, photo_path, box_count, handed_at")
-      .eq("event_id", eventId)
-      .order("handed_at"),
-  ]);
-  for (const r of receivers ?? []) {
-    get(r.kit_group as string).receivers.push({ id: r.id as string, name: r.name as string, mobile: r.mobile as string });
-  }
-  // Ordered by handed_at, so the parts come oldest first.
-  for (const h of handovers ?? []) {
-    get(h.kit_group as string).handovers.push({
-      id: h.id as string,
-      receiverName: h.receiver_name as string,
-      verifiedBy: (h.verified_by as "otp" | "override" | null) ?? null,
-      hasPhoto: !!h.photo_path,
-      boxCount: Number(h.box_count),
-    });
-  }
-  return out;
-}
 
 export interface KitRunnerLookup {
   registrationId: string;
@@ -124,79 +28,8 @@ export interface KitRunnerLookup {
   bagCode: string | null;
   bagStatus: KitBoxStatus | null;
   shelfAddress: string | null;
-  /** The corporate group box this runner is packed in, if any (and who it was handed to, 0041). */
-  groupBox: KitRunnerGroupBox | null;
-}
-
-export interface KitRunnerGroupBox {
-  code: string;
-  boxNo: number | null;
-  status: KitBoxStatus;
-  handedTo: string | null;
-  /** IST, e.g. "4 Dec, 6:20 pm". */
-  handedAt: string | null;
-  /** 0042: how the receiver was checked (null for handovers before 0042), and the photo. */
-  handoverId: string | null;
-  verifiedBy: "otp" | "override" | null;
-  hasPhoto: boolean;
-}
-
-const IST_SHORT = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata",
-  day: "numeric",
-  month: "short",
-  hour: "numeric",
-  minute: "2-digit",
-});
-
-/** Each runner's corporate group box, with the handover's receiver once handed over. */
-async function groupBoxesFor(regIds: string[]): Promise<Map<string, KitRunnerGroupBox>> {
-  const out = new Map<string, KitRunnerGroupBox>();
-  if (regIds.length === 0) return out;
-  const supabase = createServiceClient();
-  const { data } = await supabase
-    .from("kit_items")
-    .select("registration_id, kit_boxes!inner(code, box_no, status, kind, handover_id, handed_over_at)")
-    .in("registration_id", regIds)
-    .eq("kit_boxes.kind", "group_box");
-  type Row = {
-    registration_id: string;
-    kit_boxes: { code: string; box_no: number | null; status: KitBoxStatus; handover_id: string | null; handed_over_at: string | null };
-  };
-  const rows = (data ?? []) as unknown as Row[];
-
-  // kit_boxes.handover_id has no foreign key, so the receivers are a second small query.
-  const handoverIds = [...new Set(rows.map((r) => r.kit_boxes.handover_id).filter((x): x is string => !!x))];
-  const handovers = new Map<string, { name: string; verifiedBy: "otp" | "override" | null; hasPhoto: boolean }>();
-  if (handoverIds.length > 0) {
-    const { data: hs } = await supabase
-      .from("kit_handovers")
-      .select("id, receiver_name, verified_by, photo_path")
-      .in("id", handoverIds);
-    for (const h of hs ?? []) {
-      handovers.set(h.id as string, {
-        name: h.receiver_name as string,
-        verifiedBy: (h.verified_by as "otp" | "override" | null) ?? null,
-        hasPhoto: !!h.photo_path,
-      });
-    }
-  }
-
-  for (const r of rows) {
-    if (out.has(r.registration_id)) continue;
-    const b = r.kit_boxes;
-    out.set(r.registration_id, {
-      code: b.code,
-      boxNo: b.box_no,
-      status: b.status,
-      handedTo: b.handover_id ? (handovers.get(b.handover_id)?.name ?? null) : null,
-      handedAt: b.handed_over_at ? IST_SHORT.format(new Date(b.handed_over_at)) : null,
-      handoverId: b.handover_id,
-      verifiedBy: b.handover_id ? (handovers.get(b.handover_id)?.verifiedBy ?? null) : null,
-      hasPhoto: b.handover_id ? !!handovers.get(b.handover_id)?.hasPhoto : false,
-    });
-  }
-  return out;
+  /** 0048 (choice R): where a corporate runner's kit is; null for expo runners. */
+  corporate: CorpRunnerStatus | null;
 }
 
 /** Runner by pass (registration code) or BIB number, within an event. */
@@ -232,7 +65,7 @@ export async function lookupRunner(eventId: string, scan: string): Promise<KitRu
   const bag = boxes.find((b) => b.kind === "expo_bag") ?? null;
   const cat = row.ticket_categories as unknown as { name: string } | null;
   const aadhar = (row.aadhar_number as string | null)?.replace(/\D/g, "") ?? "";
-  const groupBox = (await groupBoxesFor([row.id as string])).get(row.id as string) ?? null;
+  const corporate = (await corporateStatusFor([row.id as string])).get(row.id as string) ?? null;
 
   return {
     registrationId: row.id,
@@ -247,7 +80,7 @@ export async function lookupRunner(eventId: string, scan: string): Promise<KitRu
     bagCode: bag?.code ?? null,
     bagStatus: bag?.status ?? null,
     shelfAddress: bag?.shelf_address ?? null,
-    groupBox,
+    corporate,
   };
 }
 
@@ -281,7 +114,7 @@ export async function searchDeskRunners(eventId: string, term: string): Promise<
     return [];
   }
 
-  const groupBoxes = await groupBoxesFor((data ?? []).map((r) => r.id as string));
+  const corporate = await corporateStatusFor((data ?? []).map((r) => r.id as string));
 
   return (data ?? []).map((row) => {
     const boxes = (row.kit_boxes ?? []) as unknown as {
@@ -307,7 +140,7 @@ export async function searchDeskRunners(eventId: string, term: string): Promise<
       bagCode: bag?.code ?? null,
       bagStatus: bag?.status ?? null,
       shelfAddress: bag?.shelf_address ?? null,
-      groupBox: groupBoxes.get(row.id as string) ?? null,
+      corporate: corporate.get(row.id as string) ?? null,
       paymentStatus: row.payment_status,
       phone: row.phone,
       boxScanned: bag ? bag.kit_items.filter((i) => i.scanned_at).length : null,

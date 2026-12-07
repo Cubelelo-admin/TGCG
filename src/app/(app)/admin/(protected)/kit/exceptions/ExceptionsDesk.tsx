@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ResultBanner, postKit, type Banner as ResultBannerState } from "../ScanInput";
 import type { DeskRunner } from "@/lib/kit";
+import type { CorpRunnerStatus } from "@/lib/corporate-shared";
 import { HandoverPhotoButton } from "../ReceiverControls";
 import {
   Banner,
@@ -87,6 +88,26 @@ export default function ExceptionsDesk({ eventId }: { eventId: string }) {
   );
 }
 
+/** The corporate pill (0048, choice R): where the runner's company order is. */
+function corpText(kitGroup: string | null, c: CorpRunnerStatus | null): string {
+  const head = `Corporate: ${c?.company ?? kitGroup ?? "no company"}`;
+  if (!c) return head;
+  switch (c.state) {
+    case "no_order":
+      return `${head} · no order yet`;
+    case "not_in_order":
+      return `${head} · not in order ${c.orderCode}`;
+    case "packing":
+      return `${head} · order ${c.orderCode} · packing`;
+    case "ready":
+      return `${head} · order ${c.orderCode} · ready${c.zones.length ? ` in ${c.zones.join(", ")}` : ""}`;
+    case "partly":
+      return `${head} · order ${c.orderCode} · ${c.boxesOut} of ${c.boxesTotal} ${c.boxesTotal === 1 ? "box" : "boxes"} handed over`;
+    case "handed":
+      return `${head} · order ${c.orderCode}`;
+  }
+}
+
 function RunnerCard({
   runner: r,
   onDone,
@@ -108,15 +129,11 @@ function RunnerCard({
 
   const paid = r.paymentStatus === "paid";
   const corporate = r.channel === "corporate";
-  const box = r.groupBox;
-  const handedOver = box?.status === "handed_over";
-  // Expo bag collected, or (0041) the runner's corporate box went to the company rep.
-  const collected = r.bagStatus === "collected" || handedOver;
-  const corporateText = corporate
-    ? `Corporate: ${r.kitGroup}${
-        !box ? " · not in a box" : handedOver ? "" : ` · Box ${box.boxNo} (${box.code}), ${box.status.replace("_", " ")}`
-      }`
-    : "Expo";
+  const corp = r.corporate;
+  const part = corp?.state === "handed" ? corp.lastHandover : null;
+  // Expo bag collected, or (0048, choice H) kit_reg_collected: the runner's order was fulfilled.
+  const collected = r.bagStatus === "collected" || !!corp?.collected;
+  const corporateText = corporate ? corpText(r.kitGroup, corp) : "Expo";
 
   async function run(body: Record<string, unknown>) {
     setBusy(true);
@@ -157,14 +174,14 @@ function RunnerCard({
       <div className="mt-3 flex flex-wrap gap-2">
         <StatusPill tone={paid ? "active" : "expired"}>{paid ? "Paid" : r.paymentStatus}</StatusPill>
         <StatusPill tone={corporate ? "warning" : "pending"}>{corporateText}</StatusPill>
-        {handedOver && box && (
+        {part && (
           <StatusPill tone="active">
-            Handed over to {box.handedTo ?? "the company rep"}
-            {box.verifiedBy === "otp" ? " · OTP" : box.verifiedBy === "override" ? " · Admin override" : " · Not checked"}
-            {box.handedAt ? ` · ${box.handedAt}` : ""} · Box {box.boxNo} ({box.code})
+            Handed over to {part.receiverName}
+            {part.verifiedBy === "otp" ? " · OTP" : part.verifiedBy === "override" ? " · admin override" : " · not checked"}
+            {` · ${part.at}`}
           </StatusPill>
         )}
-        {handedOver && box?.hasPhoto && box.handoverId && <HandoverPhotoButton handoverId={box.handoverId} />}
+        {part?.hasPhoto && <HandoverPhotoButton handoverId={part.id} />}
         {r.bagCode ? (
           <StatusPill tone={bagTone}>
             Bag {r.bagCode}: {r.bagStatus?.replace("_", " ")}
@@ -293,10 +310,7 @@ function RunnerCard({
                 size="sm"
                 variant="dark"
                 disabled={busy || collectReason.trim().length < 3}
-                onClick={() => {
-                  if (!confirm(`Mark ${r.name}'s kit as collected without scanning the bag?`)) return;
-                  void run({ action: "desk-collect", registrationId: r.registrationId, reason: collectReason });
-                }}
+                onClick={() => run({ action: "desk-collect", registrationId: r.registrationId, reason: collectReason })}
               >
                 Mark collected
               </Button>

@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 
 /*
  * Corporate packing, Part 2 (0047; docs/inventory-and-corporate-orders-plan-part2.md, Task 5).
- * Orders (list, preview, create): admins. Packing (a task's state and every step of it): pickers and admins. The 0047
+ * Orders (list, preview, create) and, from 0048, shorts, top-ups and closing a short: admins. Packing (a task's state and every step of it): pickers and admins. The 0047
  * functions check that the task is accepted by the signed-in email (kit_corp_check), so a picker can only work on
  * their own task. The actor is always the session's email, never the body.
  * Refusals come back as 200 {ok:false, message} in the function's own words; server errors as 500 "Server error: try
@@ -28,6 +28,23 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("orders"), eventId }),
   z.object({ action: z.literal("preview"), eventId, company }),
   z.object({ action: z.literal("create"), eventId, company }),
+  // admin, 0048: shorts from the Kit page (choice L), top-ups (choice M), closing a short (choice K)
+  z.object({
+    action: z.literal("short"),
+    eventId,
+    orderId: uuid,
+    item: z.string().trim().min(1, "Pick the item").max(20),
+    size: z.string().trim().max(5).nullable().optional(),
+    qty: z.number().int().min(0).max(100000),
+    note: z.string().trim().max(200, "Keep the note to 200 characters").nullable().optional(),
+  }),
+  z.object({ action: z.literal("topup"), eventId, shortId: uuid }),
+  z.object({
+    action: z.literal("short-close"),
+    eventId,
+    shortId: uuid,
+    reason: z.string().trim().min(3, "Enter a reason (at least 3 characters)").max(200),
+  }),
   // picker
   z.object({ action: z.literal("task"), taskId }),
   z.object({ action: z.literal("box-new"), taskId, station }),
@@ -62,7 +79,7 @@ const bodySchema = z.discriminatedUnion("action", [
 type Body = z.infer<typeof bodySchema>;
 type Action = Body["action"];
 
-const ADMIN_ONLY = new Set<Action>(["orders", "preview", "create"]);
+const ADMIN_ONLY = new Set<Action>(["orders", "preview", "create", "short", "topup", "short-close"]);
 
 function allowed(role: AdminRole | null, action: Action): boolean {
   if (role === "admin") return true;
@@ -119,6 +136,39 @@ export async function POST(request: Request) {
       case "create": {
         const res = await call("kit_corp_order_create", { p_event_id: body.eventId, p_group: body.company, p_admin: email });
         return res ? NextResponse.json(res) : SERVER_ERROR();
+      }
+
+      // Each answers with the fresh orders, so the Kit page's card redraws from one source. The order must be the
+      // event's: the shorts and top-ups are checked against it by the function, the event here.
+      case "short": {
+        const { data: o } = await supabase.from("kit_orders").select("id").eq("id", body.orderId).eq("event_id", body.eventId).maybeSingle();
+        if (!o) return NextResponse.json({ ok: false, message: "Order not found" });
+        const res = await call("kit_corp_short_report", {
+          p_order: body.orderId,
+          p_item: body.item,
+          p_size: body.size ?? null,
+          p_qty: body.qty,
+          p_note: body.note ?? null,
+          p_source: "admin",
+          p_actor: email,
+        });
+        return res ? NextResponse.json({ ...res, orders: await loadCorpOrders(body.eventId) }) : SERVER_ERROR();
+      }
+
+      case "topup":
+      case "short-close": {
+        const { data: sh } = await supabase
+          .from("kit_order_shorts")
+          .select("id, kit_orders!inner(event_id)")
+          .eq("id", body.shortId)
+          .eq("kit_orders.event_id", body.eventId)
+          .maybeSingle();
+        if (!sh) return NextResponse.json({ ok: false, message: "Short not found" });
+        const res =
+          body.action === "topup"
+            ? await call("kit_corp_topup", { p_short: body.shortId, p_admin: email })
+            : await call("kit_corp_short_close", { p_short: body.shortId, p_reason: body.reason, p_admin: email });
+        return res ? NextResponse.json({ ...res, orders: await loadCorpOrders(body.eventId) }) : SERVER_ERROR();
       }
 
       case "task": {

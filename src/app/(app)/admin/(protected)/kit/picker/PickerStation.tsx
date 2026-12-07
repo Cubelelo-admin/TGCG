@@ -376,7 +376,11 @@ function OfferCard({
         {corp ? (
           // A corporate task (0047): the company, the item and the order, with how many are due.
           <div className="min-w-0">
-            <p className="text-12 font-medium uppercase tracking-wide text-on-tint-orange">New corporate task</p>
+            <p className="flex flex-wrap items-center gap-2 text-12 font-medium text-on-tint-orange">
+              <span className="uppercase tracking-wide">New corporate task</span>
+              {/* 0048 (choice N): a short's top-up went into this task. */}
+              {corp.topup && <StatusPill tone="info">Top-up</StatusPill>}
+            </p>
             <p className="mt-1 break-words text-24 font-semibold text-ink">{corp.company}</p>
             <p className="text-16 text-ink">
               {KIND_LABEL[task.kind]} · <span className="font-mono">{task.orderCode}</span>

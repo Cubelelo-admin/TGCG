@@ -11,8 +11,8 @@ export default async function KitHandoverPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
-        title="Corporate handover (day 0)"
-        subtitle={`${event.name}. Stage each ready group box, then on day 0 scan every box of a group out to the company rep and record who collected it.`}
+        title="Corporate handover"
+        subtitle="Hand each company its boxes from its zones. The rep counts against the list before signing."
       />
       <HandoverStation eventId={event.id} />
     </div>

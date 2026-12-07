@@ -835,13 +835,16 @@ and deleted.
 
 ### Task 14: Commit and push (on the user's go-ahead only)
 
-- [ ] **Step 1: Commit**: the migration, the test, the plan, the spec, and every changed `src/` file by path (not
+- [x] **Step 1: Commit**: the migration, the test, the plan, the spec, and every changed `src/` file by path (not
   `.taste-skill/` or `shots/`). Message `0047: corporate orders: tasks, packing with label checks, manifests, zones`,
   with the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- [ ] **Step 2: Push** (deploys production): `git fetch`, then
+- [x] **Step 2: Push** (deploys production): `git fetch`, then
   `GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never timeout 45 git push origin main`.
-- [ ] **Step 3: After the deploy:** on www.tgcg.run, the Kit page shows the Corporate orders card and Create order per
+- [x] **Step 3: After the deploy:** on www.tgcg.run, the Kit page shows the Corporate orders card and Create order per
   company, with no write.
+
+  Result 5 Dec: committed and pushed as e1ef144; the Vercel build was READY; the Kit page shows "No corporate order
+  yet." (ticked 7 Dec, with Part 3's commit).
 
 ## Schedule
 

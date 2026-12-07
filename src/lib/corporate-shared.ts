@@ -53,7 +53,7 @@ export const CORP_ITEM_ORDER: PickerItem[] = ["tshirt", "bib", "bottle", "bag", 
 
 /* ------------------------------------------------------------------ the picker's task */
 
-/** kit_boxes.status of an order box (choice F). handed_over comes in Part 3. */
+/** kit_boxes.status of an order box (choice F); handed_over once a part goes out (0048). */
 export type CorpBoxStatus = "open" | "closed" | "ready" | "staged" | "handed_over";
 
 /** A stock box to take from (kit_corp_sources). */
@@ -141,6 +141,8 @@ export interface CorpTaskView {
   zone: string | null;
   /** Set for an item weighed on the scale (kit_inv_items). */
   weigh: { unitG: number; tolerancePct: number } | null;
+  /** 0048 (choice N): a short's top-up went into this task. */
+  topup: boolean;
 }
 
 /** The step the packing screen shows, from the task's state alone (so a reload resumes at the right step). */
@@ -169,7 +171,10 @@ export interface CorpOrderLine {
 }
 
 export interface CorpOrderTask {
+  id: string;
   item: PickerItem;
+  /** 0048 (choice N): a short's top-up went into this task. An item can then have a done task and a top-up task. */
+  topup: boolean;
   status: CorpTaskView["status"];
   /** "Offered to Ravi", "Packing: Ravi", "Waiting: no active picker has Bottle", "Done". */
   state: string;
@@ -186,11 +191,105 @@ export interface CorpOrder {
   readyAt: string | null;
   /** Zones its boxes are in or it holds, oldest first. */
   zones: string[];
-  boxes: { total: number; dropped: number };
+  /** dropped counts boxes in a zone or handed over; handedOver (0048) those handed over only. */
+  boxes: { total: number; dropped: number; handedOver: number };
   lines: CorpOrderLine[];
   tasks: CorpOrderTask[];
   /** Paid runners of the company who are not in the order (registered or paid later, or made expo). */
   late: number;
+  /** 0048: every short of the order, oldest first. */
+  shorts: CorpShort[];
+}
+
+/* ------------------------------------------------------------------ the handover (0048) */
+
+/** The items a short can be for (choice I: no BIB). */
+export const SHORT_ITEMS = ["tshirt", "bag", "bottle", "napkin", "clip"] as const satisfies readonly PickerItem[];
+export type ShortItem = (typeof SHORT_ITEMS)[number];
+
+/** A short the rep counted (kit_order_shorts). */
+export interface CorpShort {
+  id: string;
+  item: ShortItem;
+  size: string | null;
+  qty: number;
+  note: string | null;
+  /** desk = the handover desk; admin = the Kit page (choice L). */
+  source: "desk" | "admin";
+  status: "open" | "topped_up" | "closed";
+  reportedAt: string;
+  reportedBy: string | null;
+  closedReason: string | null;
+  /** The top-up's task, once topped up, and its state: still packing or done. */
+  taskId: string | null;
+  taskStatus: CorpTaskView["status"] | null;
+}
+
+/** One order on the handover desk's list (choice D). */
+export interface HandoverOrderRow {
+  id: string;
+  code: string;
+  company: string;
+  status: "picking" | "ready" | "fulfilled";
+  readyAt: string | null;
+  /** Zones its boxes wait in now. */
+  zones: string[];
+  /** Tasks done of tasks (cancelled ones left out): "4 of 6 items ready". */
+  tasks: { done: number; total: number };
+  boxes: { total: number; staged: number; handedOver: number };
+  openShorts: number;
+}
+
+/** A line of a box as the desk shows it: a quantity of an item and size, or a BIB run. */
+export interface HandoverLine {
+  item: PickerItem;
+  size: string | null;
+  qty: number;
+  bibFrom: number | null;
+  bibTo: number | null;
+}
+
+/** One order opened at the desk (choice E). No runner details. */
+export interface HandoverOrderView {
+  row: HandoverOrderRow;
+  /** The company's authorised receivers (0042): never the full mobile at the desk. */
+  receivers: { id: string; name: string; mobileLast4: string }[];
+  /** The boxes of this part: every box waiting in a zone. */
+  part: { code: string; no: number; zone: string | null; lines: HandoverLine[] }[];
+  /** A row per item, and per size for T-shirts. toCome = due − handed over before − in this part, never below 0. */
+  totals: { item: PickerItem; size: string | null; due: number; handedBefore: number; inPart: number; toCome: number }[];
+  /** Items of tasks not done yet, in item order. */
+  itemsToCome: PickerItem[];
+  shorts: CorpShort[];
+  /** Parts handed over before, oldest first. at is IST. */
+  parts: { receiverName: string; at: string; boxes: number; verifiedBy: "otp" | "override" | null }[];
+}
+
+/** Per company, for the Kit page's handover controls (admin only: the full mobile). */
+export interface CorpHandoverInfo {
+  receivers: { id: string; name: string; mobile: string }[];
+  hasOrder: boolean;
+  fulfilled: boolean;
+  /** Order boxes not handed over yet. */
+  openBoxes: number;
+  totalBoxes: number;
+  /** One per part, oldest first. */
+  handovers: { id: string; receiverName: string; verifiedBy: "otp" | "override" | null; hasPhoto: boolean; boxCount: number }[];
+}
+
+/** Where a corporate runner's kit is, for the exceptions desk card (choice R). */
+export interface CorpRunnerStatus {
+  company: string;
+  orderCode: string | null;
+  state: "packing" | "ready" | "partly" | "handed" | "not_in_order" | "no_order";
+  /** Zones the order's boxes wait in. */
+  zones: string[];
+  boxesOut: number;
+  boxesTotal: number;
+  /** The part that fulfilled the order (state handed), else the latest part. at is IST. */
+  lastHandover: { id: string; receiverName: string; at: string; verifiedBy: "otp" | "override" | null; hasPhoto: boolean } | null;
+  /** kit_reg_collected (choice H). */
+  collected: boolean;
 }
 
 /** kit_corp_order_preview. */

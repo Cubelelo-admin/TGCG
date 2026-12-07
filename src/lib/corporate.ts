@@ -17,6 +17,7 @@ import {
   type CorpOrder,
   type CorpOrderLine,
   type CorpOrderTask,
+  type CorpShort,
   type CorpSizeSources,
   type CorpTaskView,
   type PickerItem,
@@ -50,6 +51,62 @@ async function pickerName(eventId: string, email: string | null): Promise<string
     .eq("email", email.toLowerCase())
     .maybeSingle();
   return (data as { name: string | null } | null)?.name?.trim() || email.split("@")[0];
+}
+
+/* ------------------------------------------------------------------ shorts (0048) */
+
+/** Every short of these orders, oldest first, with the state of its top-up's task. Empty before 0048. */
+export async function loadCorpShorts(orderIds: string[]): Promise<Map<string, CorpShort[]>> {
+  const out = new Map<string, CorpShort[]>();
+  if (orderIds.length === 0) return out;
+  const supabase = createServiceClient();
+  type Row = {
+    id: string;
+    order_id: string;
+    item: CorpShort["item"];
+    size: string | null;
+    qty: number;
+    note: string | null;
+    source: CorpShort["source"];
+    status: CorpShort["status"];
+    reported_at: string;
+    reported_by: string | null;
+    closed_reason: string | null;
+    task_id: string | null;
+  };
+  const rows = await allRows<Row>("loadCorpShorts", (from, to) =>
+    supabase
+      .from("kit_order_shorts")
+      .select("id, order_id, item, size, qty, note, source, status, reported_at, reported_by, closed_reason, task_id")
+      .in("order_id", orderIds)
+      .order("reported_at")
+      .order("id")
+      .range(from, to)
+  );
+  const taskIds = [...new Set(rows.map((r) => r.task_id).filter((x): x is string => !!x))];
+  const { data: tasks } = taskIds.length
+    ? await supabase.from("kit_tasks").select("id, status").in("id", taskIds)
+    : { data: [] as { id: string; status: CorpTaskView["status"] }[] };
+  const taskStatus = new Map(((tasks ?? []) as { id: string; status: CorpTaskView["status"] }[]).map((t) => [t.id, t.status]));
+  for (const r of rows) {
+    const list = out.get(r.order_id) ?? [];
+    list.push({
+      id: r.id,
+      item: r.item,
+      size: r.size,
+      qty: r.qty,
+      note: r.note,
+      source: r.source,
+      status: r.status,
+      reportedAt: r.reported_at,
+      reportedBy: r.reported_by,
+      closedReason: r.closed_reason,
+      taskId: r.task_id,
+      taskStatus: r.task_id ? (taskStatus.get(r.task_id) ?? null) : null,
+    });
+    out.set(r.order_id, list);
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ the picker's task */
@@ -95,7 +152,7 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
   if (!order || order.kind !== "corporate") return null;
   const item = task.kind as PickerItem;
 
-  const [needs, boxes, zone, inv, sources] = await Promise.all([
+  const [needs, boxes, orderBoxes, zone, inv, sources, topup] = await Promise.all([
     supabase.from("kit_order_needs").select("size, qty").eq("order_id", order.id).eq("item", item),
     allRows<BoxRow>("loadCorpTask boxes", (from, to) =>
       supabase
@@ -104,6 +161,11 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
         .eq("task_id", taskId)
         .order("box_no")
         .range(from, to)
+    ),
+    // Every box of the order, for packed (kit_corp_packed's rule): a top-up task (0048) packs against the order's
+    // boxes of this item, including those of the item's first task and those already handed over.
+    allRows<{ id: string }>("loadCorpTask order boxes", (from, to) =>
+      supabase.from("kit_boxes").select("id").eq("order_id", order.id).order("id").range(from, to)
     ),
     supabase
       .from("kit_zones")
@@ -114,22 +176,32 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
       .maybeSingle(),
     supabase.from("kit_inv_items").select("weigh, unit_g, tolerance_pct").eq("event_id", order.event_id).eq("item", item).maybeSingle(),
     supabase.rpc("kit_corp_sources", { p_task: taskId }),
+    // 0048 (choice N): a short's top-up went into this task. Before 0048 the table is missing: no pill.
+    supabase.from("kit_order_shorts").select("id", { count: "exact", head: true }).eq("task_id", taskId),
   ]);
   quiet(needs.error, "loadCorpTask needs");
+  quiet(topup.error, "loadCorpTask topup");
   quiet(sources.error, "kit_corp_sources");
 
   const boxIds = boxes.map((b) => b.id);
-  const lines =
+  const orderBoxIds = orderBoxes.map((b) => b.id);
+  const [lines, orderLines] = await Promise.all([
     boxIds.length === 0
-      ? []
-      : await allRows<LineRow>("loadCorpTask lines", (from, to) =>
+      ? Promise.resolve([] as LineRow[])
+      : allRows<LineRow>("loadCorpTask lines", (from, to) =>
           supabase
             .from("kit_box_lines")
             .select("id, box_id, stock_box_id, item, size, qty, how, grams, bib_from, bib_to, folder")
             .in("box_id", boxIds)
             .order("id")
             .range(from, to)
-        );
+        ),
+    orderBoxIds.length === 0
+      ? Promise.resolve([] as { id: string; size: string | null; qty: number }[])
+      : allRows<{ id: string; size: string | null; qty: number }>("loadCorpTask order lines", (from, to) =>
+          supabase.from("kit_box_lines").select("id, size, qty").in("box_id", orderBoxIds).eq("item", item).order("id").range(from, to)
+        ),
+  ]);
 
   // The stock boxes the lines came from and the one being counted from; the zones the boxes were dropped in.
   const open = [...boxes].reverse().find((b) => b.status === "open" || b.status === "closed" || b.status === "ready") ?? null;
@@ -146,7 +218,8 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
   const stockById = new Map(((stock.data ?? []) as StockRow[]).map((s) => [s.id, s]));
   const zoneById = new Map(((zones.data ?? []) as { id: string; code: string }[]).map((z) => [z.id, z.code]));
 
-  // Due, packed and left per size (one row for an item with no sizes). Packed counts open boxes too (choice L).
+  // Due, packed and left per size (one row for an item with no sizes), order-wide as kit_corp_due/kit_corp_packed.
+  // Packed counts open boxes too (choice L).
   const due = new Map<string, CorpDue>();
   const key = (s: string | null) => s ?? "";
   for (const n of (needs.data ?? []) as { size: string | null; qty: number }[]) {
@@ -154,7 +227,7 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
     row.due += n.qty;
     due.set(key(n.size), row);
   }
-  for (const l of lines) {
+  for (const l of orderLines) {
     const row = due.get(key(l.size)) ?? { size: l.size, due: 0, packed: 0, left: 0 };
     row.packed += l.qty;
     due.set(key(l.size), row);
@@ -205,6 +278,7 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
     boxes: boxes.map(toBox),
     zone: (zone.data as { code: string } | null)?.code ?? null,
     weigh: w?.weigh && w.unit_g != null ? { unitG: Number(w.unit_g), tolerancePct: Number(w.tolerance_pct) } : null,
+    topup: (topup.count ?? 0) > 0,
   };
 }
 
@@ -265,12 +339,14 @@ export async function loadCorpOrders(eventId: string): Promise<CorpOrder[]> {
   ]);
 
   const boxIds = boxes.map((b) => b.id);
-  const lines =
+  const [lines, shorts] = await Promise.all([
     boxIds.length === 0
-      ? []
-      : await allRows<{ box_id: string; item: PickerItem; size: string | null; qty: number }>("loadCorpOrders lines", (from, to) =>
+      ? Promise.resolve([])
+      : allRows<{ box_id: string; item: PickerItem; size: string | null; qty: number }>("loadCorpOrders lines", (from, to) =>
           supabase.from("kit_box_lines").select("box_id, item, size, qty").in("box_id", boxIds).order("id").range(from, to)
-        );
+        ),
+    loadCorpShorts(ids),
+  ]);
 
   const boxById = new Map(boxes.map((b) => [b.id, b]));
   const zoneCode = new Map(zones.map((z) => [z.id, z.code]));
@@ -306,19 +382,21 @@ export async function loadCorpOrders(eventId: string): Promise<CorpOrder[]> {
     const used = myBoxes.map((b) => (b.zone_id ? zoneCode.get(b.zone_id) : undefined)).filter((z): z is string => !!z);
     const zoneList = [...new Set([...held, ...used])].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
 
+    const orderShorts = shorts.get(o.id) ?? [];
     const orderTasks: CorpOrderTask[] = tasks
       .filter((t) => t.order_id === o.id && t.status !== "cancelled" && isPickerItem(t.kind))
       .sort((a, b) => itemRank(a.kind) - itemRank(b.kind))
       .map((t) => {
         const item = t.kind as PickerItem;
+        const base = { id: t.id, item, status: t.status, topup: orderShorts.some((s) => s.taskId === t.id) };
         const p = t.picker_id ? pickerById.get(t.picker_id) : undefined;
-        if (t.status === "done") return { item, status: t.status, state: "Done", stuck: false };
-        if (t.status === "offered") return { item, status: t.status, state: `Offered to ${nameOf(p)}`, stuck: false };
-        if (t.status === "accepted") return { item, status: t.status, state: `Packing: ${nameOf(p)}`, stuck: false };
+        if (t.status === "done") return { ...base, state: "Done", stuck: false };
+        if (t.status === "offered") return { ...base, state: `Offered to ${nameOf(p)}`, stuck: false };
+        if (t.status === "accepted") return { ...base, state: `Packing: ${nameOf(p)}`, stuck: false };
         const able = pickers.some((x) => x.active && (x.specialties ?? []).includes(item));
         return able
-          ? { item, status: t.status, state: "Waiting for a free picker", stuck: false }
-          : { item, status: t.status, state: `Waiting: no active picker has ${PICKER_ITEM_LABEL[item]}`, stuck: true };
+          ? { ...base, state: "Waiting for a free picker", stuck: false }
+          : { ...base, state: `Waiting: no active picker has ${PICKER_ITEM_LABEL[item]}`, stuck: true };
       });
 
     return {
@@ -329,10 +407,15 @@ export async function loadCorpOrders(eventId: string): Promise<CorpOrder[]> {
       createdAt: o.created_at,
       readyAt: o.ready_at,
       zones: zoneList,
-      boxes: { total: myBoxes.length, dropped: myBoxes.filter((b) => b.status === "staged" || b.status === "handed_over").length },
+      boxes: {
+        total: myBoxes.length,
+        dropped: myBoxes.filter((b) => b.status === "staged" || b.status === "handed_over").length,
+        handedOver: myBoxes.filter((b) => b.status === "handed_over").length,
+      },
       lines: [...byKey.values()].sort((a, b) => itemRank(a.item) - itemRank(b.item) || sizeRank(a.size) - sizeRank(b.size)),
       tasks: orderTasks,
       late: regs.filter((r) => r.poc_name === o.kit_group && !inOrder.has(r.id) && !r.checked_in).length,
+      shorts: shorts.get(o.id) ?? [],
     };
   });
 }

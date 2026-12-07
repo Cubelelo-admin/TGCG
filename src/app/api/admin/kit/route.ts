@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/admin-auth";
 import { createServiceClient } from "@/lib/supabase/server";
-import { HANDOVER_PHOTO_BUCKET, loadGroupBoxes, lookupRunner, searchDeskRunners } from "@/lib/kit";
+import { HANDOVER_PHOTO_BUCKET, lookupRunner, searchDeskRunners } from "@/lib/kit";
+import { loadHandoverOrder, loadHandoverOrders } from "@/lib/corporate-handover";
 import { lockMessage } from "@/lib/kit-lock";
 import { createOverrideCode, sendHandoverCode, verifyAdminCode, verifyHandoverCode } from "@/lib/kit-handover-codes";
 import { TSHIRT_SIZES } from "@/lib/registration-schema";
@@ -12,6 +13,7 @@ export const runtime = "nodejs";
 const code = z.string().trim().min(1).max(60);
 const eventId = z.string().uuid();
 const group = z.string().trim().min(1).max(200);
+const orderId = z.string().uuid();
 const sixDigits = z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code");
 
 const bodySchema = z.discriminatedUnion("action", [
@@ -21,21 +23,30 @@ const bodySchema = z.discriminatedUnion("action", [
     pocName: z.string().trim().min(1).max(200),
     channel: z.enum(["expo", "corporate"]),
   }),
-  z.object({ action: z.literal("stage"), boxCode: code }),
-  z.object({ action: z.literal("groups"), eventId }),
+  // 0048: the corporate handover desk works on orders (the old stage and groups actions are gone).
+  z.object({ action: z.literal("handover-orders"), eventId }),
+  z.object({ action: z.literal("handover-order"), eventId, orderId }),
   z.object({
     action: z.literal("handover"),
     eventId,
-    group,
+    orderId,
     // 0042: an authorised receiver, a verified code (WhatsApp or admin) and the uploaded photo.
     receiverId: z.string().uuid("Pick the receiver"),
     codeId: z.string().uuid("Verify the WhatsApp code first"),
     photoPath: z.string().trim().min(1, "Take a photo of the receiver with the boxes").max(200),
-    boxCodes: z.array(code).min(1).max(200),
-    // 0041: hand over although some paid runners of the group are in no box (they stay not collected).
-    confirmUnboxed: z.boolean().optional(),
-    // 0045: hand over the staged boxes although other boxes of the group are still open or ready.
+    boxCodes: z.array(code).min(1, "Scan every box out").max(500),
+    // 0048 (choice B): hand over the boxes in a zone although items are still to come.
     confirmPart: z.boolean().optional(),
+  }),
+  // 0048 (choice J): the rep counted fewer than the list. kit_corp_short_report checks item, size and how many.
+  z.object({
+    action: z.literal("short"),
+    eventId,
+    orderId,
+    item: z.string().trim().min(1, "Pick the item").max(20),
+    size: z.string().trim().max(5).nullable().optional(),
+    qty: z.number().int().min(0).max(100000),
+    note: z.string().trim().max(200, "Keep the note to 200 characters").nullable().optional(),
   }),
   z.object({ action: z.literal("handover-send-code"), eventId, group, receiverId: z.string().uuid("Pick the receiver") }),
   z.object({ action: z.literal("handover-verify-code"), codeId: z.string().uuid("Send a code first"), code: sixDigits }),
@@ -73,9 +84,10 @@ const bodySchema = z.discriminatedUnion("action", [
 
 type RpcResult = { ok: boolean; message?: string } & Record<string, unknown>;
 const HANDOVER_ACTIONS = new Set<z.infer<typeof bodySchema>["action"]>([
-  "groups",
-  "stage",
+  "handover-orders",
+  "handover-order",
   "handover",
+  "short",
   "handover-send-code",
   "handover-verify-code",
   "handover-admin-code",
@@ -92,8 +104,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const body = parsed.data;
-  // Admins: everything. Handover volunteers (0031): the corporate group-box actions only,
-  // which carry group names and box codes, never runner details. Everyone else: nothing.
+  // Admins: everything. Handover volunteers (0031): the corporate handover actions only, which carry company
+  // names, order and box codes, items and quantities, never runner details. Everyone else: nothing.
   const allowed = session.authorized || (session.role === "handover" && HANDOVER_ACTIONS.has(body.action));
   if (!allowed) return NextResponse.json({ error: "Not allowed for your role" }, { status: 403 });
   const supabase = createServiceClient();
@@ -110,6 +122,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, message: "Server error, scan again" }, { status: 500 });
     }
     return NextResponse.json(data as RpcResult);
+  }
+
+  // A handover desk step (0048): the function's answer plus the order as it is now, so the screen redraws from one
+  // source. Nothing changed on a refusal, but the fresh order still shows what the desk should see.
+  async function withOrder(event: string, order: string, fn: string, args: Record<string, unknown>) {
+    const { data, error } = await supabase.rpc(fn, args);
+    if (error) {
+      console.error(`${fn} failed`, error);
+      return NextResponse.json({ ok: false, message: "Server error: try again" }, { status: 500 });
+    }
+    return NextResponse.json({ ...(data as RpcResult), order: await loadHandoverOrder(event, order) });
   }
 
   switch (body.action) {
@@ -166,28 +189,48 @@ export async function POST(request: Request) {
       });
     }
 
-    case "stage":
-      return rpc("kit_stage", { p_box_code: body.boxCode, p_admin: session.email });
+    case "handover-orders":
+      return NextResponse.json({ ok: true, orders: await loadHandoverOrders(body.eventId) });
 
-    case "groups":
-      return NextResponse.json({ ok: true, groups: await loadGroupBoxes(body.eventId) });
+    case "handover-order": {
+      const order = await loadHandoverOrder(body.eventId, body.orderId);
+      if (!order) return NextResponse.json({ ok: false, message: "Order not found" });
+      return NextResponse.json({ ok: true, order });
+    }
 
     case "handover": {
-      // kit_handover checks the path's shape and that no other handover used it; this checks it was uploaded.
+      // An order of this event only (the photo path is checked against the order's event in kit_corp_handover).
+      if (!(await loadHandoverOrder(body.eventId, body.orderId))) {
+        return NextResponse.json({ ok: false, message: "Order not found" });
+      }
+      // kit_corp_handover checks the path's shape and that no other handover used it; this checks it was uploaded.
       const { data: uploaded } = await supabase.storage.from(HANDOVER_PHOTO_BUCKET).exists(body.photoPath);
       if (!uploaded) {
         return NextResponse.json({ ok: false, message: "The photo upload wasn't recognised: take it again" });
       }
-      return rpc("kit_handover", {
-        p_event_id: body.eventId,
-        p_group: body.group,
+      return withOrder(body.eventId, body.orderId, "kit_corp_handover", {
+        p_order: body.orderId,
         p_receiver_id: body.receiverId,
         p_code_id: body.codeId,
         p_photo_path: body.photoPath,
         p_codes: body.boxCodes,
-        p_admin: session.email,
-        p_confirm_unboxed: body.confirmUnboxed ?? false,
+        p_actor: session.email,
         p_confirm_part: body.confirmPart ?? false,
+      });
+    }
+
+    case "short": {
+      if (!(await loadHandoverOrder(body.eventId, body.orderId))) {
+        return NextResponse.json({ ok: false, message: "Order not found" });
+      }
+      return withOrder(body.eventId, body.orderId, "kit_corp_short_report", {
+        p_order: body.orderId,
+        p_item: body.item,
+        p_size: body.size ?? null,
+        p_qty: body.qty,
+        p_note: body.note ?? null,
+        p_source: "desk",
+        p_actor: session.email,
       });
     }
 
