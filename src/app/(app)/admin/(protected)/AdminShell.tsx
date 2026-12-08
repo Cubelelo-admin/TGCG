@@ -21,7 +21,7 @@ const NAV: NavEntry[] = [
   { key: "kit-floor", label: "Floor board", href: "/admin/kit/floor", icon: "eye", sub: true },
   { key: "kit-handover", label: "Handover", href: "/admin/kit/handover", icon: "handover", sub: true },
   { key: "kit-counter", label: "Counter", href: "/admin/kit/counter", icon: "userCheck", sub: true },
-  { key: "kit-exceptions", label: "Exceptions", href: "/admin/kit/exceptions", icon: "warning", sub: true },
+  { key: "kit-exceptions", label: "Support desk", href: "/admin/kit/exceptions", icon: "warning", sub: true },
   { key: "kit-labels", label: "Labels", href: "/admin/kit/labels", icon: "label", sub: true },
 ];
 const BOTTOM_NAV: NavEntry[] = [{ key: "configuration", label: "Configuration", href: "/admin/assets", icon: "configuration" }];

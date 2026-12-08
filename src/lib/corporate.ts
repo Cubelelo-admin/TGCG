@@ -413,6 +413,7 @@ export async function loadCorpOrders(eventId: string): Promise<CorpOrder[]> {
           : { ...base, state: `Waiting: no active picker has ${PICKER_ITEM_LABEL[PICKER_FOR[item]]}`, stuck: true };
       });
 
+    const hero = byKey.get(k("superhero", null));
     return {
       id: o.id,
       code: o.code,
@@ -420,6 +421,7 @@ export async function loadCorpOrders(eventId: string): Promise<CorpOrder[]> {
       status: o.status,
       createdAt: o.created_at,
       readyAt: o.ready_at,
+      heroes: { due: hero?.due ?? 0, packed: hero?.packed ?? 0 },
       zones: zoneList,
       boxes: {
         total: myBoxes.length,

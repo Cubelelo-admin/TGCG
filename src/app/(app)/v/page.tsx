@@ -36,6 +36,7 @@ export default async function VolunteerAppPage({
       stations={stations}
       assignedDesk={assignedDesk}
       specialTasks={session.role === "admin" || session.superUser}
+      supportDesk={session.role === "admin" || session.superUser}
     />
   );
 }

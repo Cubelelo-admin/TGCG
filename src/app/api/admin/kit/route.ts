@@ -278,12 +278,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, runners: await searchDeskRunners(body.eventId, body.term) });
 
     case "swap-size":
-      return rpc("kit_swap_size", {
-        p_reg_id: body.registrationId,
-        p_size: body.size,
-        p_reason: body.reason ?? null,
-        p_admin: session.email,
-      });
+      // 0051 (choice I): a size swap is a kit change, stock-checked, on the runner. kit_swap_size stays in the
+      // database (frozen tests); a screen open from before the update gets the words.
+      return NextResponse.json({ ok: false, message: "Size swaps are made with Change kit on the support desk" });
 
     case "desk-collect":
       return rpc("kit_desk_collect", {

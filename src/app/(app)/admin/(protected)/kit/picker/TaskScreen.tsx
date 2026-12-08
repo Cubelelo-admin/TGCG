@@ -62,7 +62,8 @@ export default function TaskScreen({
   const inputRef = useRef<HTMLInputElement>(null);
   const inputId = useId();
   // Codes that already did their job in this task (a bin or BIB picked). The camera keeps seeing a
-  // label after it is scanned: those repeats are dropped instead of showing "already picked".
+  // label after it is scanned: those repeats are dropped instead of showing "already picked". Not a T-shirt task's
+  // codes (0051): every shirt of a size carries the same QR, so it is scanned once per shirt.
   const usedCodes = useRef(new Set<string>());
 
   // A laptop with a hardware scanner types straight into the box. (On a phone, focusing it would
@@ -79,7 +80,7 @@ export default function TaskScreen({
   async function scan(raw: string, fromCamera: boolean) {
     const value = raw.trim().toUpperCase();
     if (!value || (fromCamera && usedCodes.current.has(value))) return;
-    if (await onScan(value)) usedCodes.current.add(value);
+    if ((await onScan(value)) && task.kind !== "tshirt") usedCodes.current.add(value);
   }
 
   return (
@@ -212,6 +213,21 @@ function StepCard({
   return (
     <>
       <section className="rounded-12 border-2 border-dark bg-white px-4 py-3.5">
+        {step.type === "shirts" && (
+          <>
+            <p className="text-14 font-semibold text-ink-tertiary">Take</p>
+            <p className="text-32 font-bold text-ink">
+              {bin.count - bin.picked} × size {bin.size ?? "?"}
+            </p>
+            <p className="mt-0.5 text-16 text-ink-secondary">
+              from bin <span className="break-all font-mono text-24 font-bold text-ink">{bin.code}</span>
+            </p>
+            <p className="mt-2 text-14 text-ink-secondary">Scan the QR on each shirt.</p>
+            <p className="mt-1 text-14 font-semibold tabular-nums text-ink">
+              {bin.picked} of {bin.count} picked
+            </p>
+          </>
+        )}
         {step.type === "take" && (
           <>
             <p className="text-14 font-semibold text-ink-tertiary">Take</p>

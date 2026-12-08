@@ -2,11 +2,14 @@
 
 import { Icon, Select } from "@/components/ds";
 import type { RunnerItems } from "@/lib/expo";
+import type { SupportStock } from "@/lib/support-shared";
 
 // Same list as TSHIRT_SIZES_ORDER in lib/expo (server-only, so not importable here) and kit_check_items (0038).
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"] as const;
 const MAX_TSHIRTS = 5;
 const MAX_BAGS = 5;
+/** The support desk's SUPERHERO BIBs on one runner (0051, the user's answer 3). */
+const MAX_HEROES = 5;
 
 export interface EditorRunner {
   id: string;
@@ -26,7 +29,7 @@ export function itemsSummary(items: RunnerItems): string {
     items.bib ? "BIB" : null,
     shirts.length ? `T-shirt ${shirts.join(", ")}` : null,
     items.bags ? `${items.bags} kit bag${items.bags === 1 ? "" : "s"}` : null,
-    items.superhero ? "SUPERHERO BIB" : null,
+    items.superhero ? (items.superhero > 1 ? `${items.superhero} SUPERHERO BIBs` : "SUPERHERO BIB") : null,
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : "Nothing";
 }
@@ -72,22 +75,34 @@ function Stepper({
   );
 }
 
+/** "12 free" beside a row in support mode; red when none are free. */
+function Free({ n }: { n: number | undefined }) {
+  if (n === undefined) return null;
+  return <span className={`text-12 tabular-nums ${n > 0 ? "text-ink-tertiary" : "font-semibold text-[#B42318]"}`}>{n} free</span>;
+}
+
 /**
- * The items of an order, runner by runner, with + / − (0038). The desk uses it before creating an
- * order (runners with a desk remark), a super user on an open order. Runners that can't be edited
- * are listed read-only. The server checks every limit again (kit_check_items).
+ * The items of an order, runner by runner, with + / − (0038). A super user uses it on an open order (special
+ * tasks); the support desk on one runner's kit (support mode, 0051 choice I). Runners that can't be edited are
+ * listed read-only. The server checks every limit again (kit_check_items, kit_support_check_items).
  * A child runner (BIB SUPERHERO, 0049 choice N) has one row only: SUPERHERO BIB, 0 or 1.
+ * Support mode: every runner gets every row (BIB, T-shirts, kits, SUPERHERO BIBs 0–5), each with its free count.
  */
 export default function ItemEditor({
   runners,
   value,
   editable,
   onChange,
+  support = false,
+  stock = null,
 }: {
   runners: EditorRunner[];
   value: Record<string, RunnerItems>;
   editable: (id: string) => boolean;
   onChange: (next: Record<string, RunnerItems>) => void;
+  support?: boolean;
+  /** Support mode: the free counts (support-stock). */
+  stock?: SupportStock | null;
 }) {
   function set(id: string, items: RunnerItems) {
     onChange({ ...value, [id]: items });
@@ -114,14 +129,14 @@ export default function ItemEditor({
             )}
             {!canEdit ? (
               <p className="mt-2 text-14 text-ink-tertiary">{itemsSummary(items)}</p>
-            ) : child ? (
+            ) : child && !support ? (
               <div className="mt-3 flex items-center justify-between gap-3">
                 <span className="text-14 text-ink-secondary">SUPERHERO BIB</span>
                 <Stepper
                   label="SUPERHERO BIB"
                   value={items.superhero ?? 0}
                   max={1}
-                  onChange={(n) => set(r.id, { ...items, superhero: n as 0 | 1 })}
+                  onChange={(n) => set(r.id, { ...items, superhero: n })}
                 />
               </div>
             ) : (
@@ -132,7 +147,10 @@ export default function ItemEditor({
                 </div>
                 {listed.map((s) => (
                   <div key={s} className="flex items-center justify-between gap-3">
-                    <span className="text-14 text-ink-secondary">T-shirt {s}</span>
+                    <span className="flex items-baseline gap-2 text-14 text-ink-secondary">
+                      T-shirt {s}
+                      {support && <Free n={stock?.tshirt[s]?.free} />}
+                    </span>
                     <Stepper
                       label={`T-shirt ${s}`}
                       value={items.tshirt[s] ?? 0}
@@ -154,9 +172,26 @@ export default function ItemEditor({
                   </div>
                 )}
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-14 text-ink-secondary">Kit bag</span>
+                  <span className="flex items-baseline gap-2 text-14 text-ink-secondary">
+                    {support ? "Kit" : "Kit bag"}
+                    {support && <Free n={stock?.kit.free} />}
+                  </span>
                   <Stepper label="kit bag" value={items.bags} max={MAX_BAGS} onChange={(n) => set(r.id, { ...items, bags: n })} />
                 </div>
+                {support && (
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="flex items-baseline gap-2 text-14 text-ink-secondary">
+                      SUPERHERO BIB
+                      <Free n={stock?.superhero.free} />
+                    </span>
+                    <Stepper
+                      label="SUPERHERO BIB"
+                      value={items.superhero ?? 0}
+                      max={MAX_HEROES}
+                      onChange={(n) => set(r.id, { ...items, superhero: n })}
+                    />
+                  </div>
+                )}
               </div>
             )}
           </li>

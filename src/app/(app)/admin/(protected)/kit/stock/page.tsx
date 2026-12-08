@@ -1,7 +1,7 @@
 import { requireAdmin } from "@/lib/admin-auth";
 import Link from "next/link";
 import { getAdminEvent } from "@/lib/admin-event";
-import { listStations, loadCartonBatches, loadStock, loadStockSettings } from "@/lib/expo";
+import { listStations, loadStock, loadStockSettings } from "@/lib/expo";
 import { Card, EmptyState, PageHeader } from "@/components/ds";
 import {
   inventoryReady,
@@ -20,7 +20,7 @@ import InventoryAdmin from "./InventoryAdmin";
 
 /**
  * Inventory (0046): items, T-shirt codes and (0049) the SUPERHERO BIB code, locations, zones, BIB folders and stock boxes for inbound. Kit flow v2 (0037):
- * desks A/B/C, size box sizes and alert level, carton batches, count corrections. 0050: the Retail card (the expo's
+ * desks A/B/C, size box sizes and alert level, count corrections (cartons retired in 0051: refills come from stock boxes). 0050: the Retail card (the expo's
  * need against Retail stock, and the spare %).
  */
 export default async function KitStockPage() {
@@ -35,10 +35,9 @@ export default async function KitStockPage() {
   }
 
   const settings = await loadStockSettings(event.id);
-  const [stock, batches, stations, ready, items, codes, heroCode, locations, zones, folders, folderSize, stockBoxes, retail] =
+  const [stock, stations, ready, items, codes, heroCode, locations, zones, folders, folderSize, stockBoxes, retail] =
     await Promise.all([
       loadStock(event.id, settings),
-      loadCartonBatches(event.id),
       listStations(event.id),
       inventoryReady(),
       loadInvItems(event.id),
@@ -70,7 +69,7 @@ export default async function KitStockPage() {
         initial={{ ready, items, codes, heroCode, locations, zones, folders, folderSize, stock: stockBoxes }}
         retail={retail}
       />
-      <StockAdmin eventId={event.id} settings={settings} stock={stock} batches={batches} stations={stations} />
+      <StockAdmin eventId={event.id} settings={settings} stock={stock} stations={stations} />
     </div>
   );
 }

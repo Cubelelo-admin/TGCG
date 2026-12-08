@@ -19,6 +19,7 @@ import RestockStation from "../admin/(protected)/kit/restock/RestockStation";
 import InboundStation from "../admin/(protected)/kit/inbound/InboundStation";
 import PrintStation from "../admin/(protected)/kit/print/PrintStation";
 import SpecialTasksPanel from "../admin/(protected)/kit/SpecialTasksPanel";
+import ExceptionsDesk from "../admin/(protected)/kit/exceptions/ExceptionsDesk";
 import SignOutButton from "../admin/(protected)/SignOutButton";
 import { usePoll } from "../admin/(protected)/kit/expo-client";
 
@@ -34,10 +35,10 @@ export const ROLE_TITLE: Record<VolunteerRole, string> = {
 const ROLE_HINT: Record<VolunteerRole, string> = {
   desk: "Scan the runner's pass to start an order. When it turns Ready, scan the pigeonhole and hand over.",
   picker:
-    "Tap Start to receive tasks. Scan each bin or BIB as you pick, then scan the pigeonhole.",
+    "Tap Start to receive tasks. Scan what you pick (each shirt's QR, the bin label or the BIB), then scan the pigeonhole.",
   handover:
     "Stage each ready group box. On day 0, scan every box of a group out to the company rep.",
-  restock: "Refill bins pickers flag as empty, then scan the bin label.",
+  restock: "Refill low counts from the stock boxes shown (scan the box, then how many). BIB folders: scan the label after refilling.",
   inbound: "Make stock box labels, put each box away (box, then location), and correct a count.",
   print: "Leave this page open: labels print as phones send them.",
 };
@@ -56,6 +57,7 @@ export default function VolunteerApp({
   stations,
   assignedDesk,
   specialTasks,
+  supportDesk = false,
 }: {
   email: string;
   /** The signed-in user's real role. */
@@ -69,12 +71,16 @@ export default function VolunteerApp({
   assignedDesk: string | null;
   /** Super users and admins (0038): the special-tasks panel above the role's screen. */
   specialTasks: boolean;
+  /** Super users and admins (0051, choice M): a Support desk tab beside the role's screen. */
+  supportDesk?: boolean;
 }) {
   const router = useRouter();
   const isAdmin = role === "admin";
   // Kept up to date by the desk screen's poll, for the header.
   const [desk, setDesk] = useState(assignedDesk);
   const roleRef = useRef(role);
+  const [pane, setPane] = useState<"role" | "support">("role");
+  const support = supportDesk && pane === "support";
 
   usePoll(async () => {
     const res = await fetch("/api/v/me", { cache: "no-store" }).catch(
@@ -172,13 +178,31 @@ export default function VolunteerApp({
       </header>
 
       <main
-        className={`mx-auto px-3 pb-8 pt-4 ${view === "desk" || view === "print" ? "max-w-5xl" : "max-w-lg"}`}
+        className={`mx-auto px-3 pb-8 pt-4 ${view === "desk" || view === "print" || support ? "max-w-5xl" : "max-w-lg"}`}
       >
         {eventId ? (
           <>
-            <p className="mb-4 text-14 text-ink-tertiary">{ROLE_HINT[view]}</p>
+            {supportDesk && (
+              <SegmentedControl
+                ariaLabel="Screen"
+                size="md"
+                className="mb-4"
+                value={pane}
+                onChange={setPane}
+                options={[
+                  { value: "role", label: ROLE_TITLE[view] },
+                  { value: "support", label: "Support desk" },
+                ]}
+              />
+            )}
+            <p className="mb-4 text-14 text-ink-tertiary">
+              {support
+                ? "Desk remarks, kit changes, lost passes and kits handed over without a scan. Every change is logged with who made it."
+                : ROLE_HINT[view]}
+            </p>
             {specialTasks && view !== "print" && <SpecialTasksPanel key="special" eventId={eventId} me={email} isAdmin={isAdmin} />}
-            {view === "desk" && (
+            {support && <ExceptionsDesk key="support" eventId={eventId} isAdmin={isAdmin} />}
+            {!support && view === "desk" && (
               <DeskStation
                 key="desk"
                 eventId={eventId}
@@ -188,19 +212,19 @@ export default function VolunteerApp({
                 onDeskChange={setDesk}
               />
             )}
-            {view === "picker" && (
+            {!support && view === "picker" && (
               <PickerStation key="picker" eventId={eventId} />
             )}
-            {view === "handover" && (
+            {!support && view === "handover" && (
               <HandoverStation key="handover" eventId={eventId} />
             )}
-            {view === "restock" && (
+            {!support && view === "restock" && (
               <RestockStation key="restock" eventId={eventId} />
             )}
-            {view === "inbound" && (
+            {!support && view === "inbound" && (
               <InboundStation key="inbound" eventId={eventId} isAdmin={isAdmin} />
             )}
-            {view === "print" && (
+            {!support && view === "print" && (
               <PrintStation key="print" eventId={eventId} />
             )}
           </>

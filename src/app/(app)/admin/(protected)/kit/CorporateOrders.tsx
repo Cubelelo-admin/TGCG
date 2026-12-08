@@ -16,6 +16,7 @@ import { SIZES } from "@/lib/inventory-shared";
 import { postCorp } from "./corporate-client";
 import { chime, useLatestReply, usePoll } from "./expo-client";
 import ShortForm, { type ShortInput } from "./handover/ShortForm";
+import { HeroesControl } from "./exceptions/CorpHeroes";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
 
@@ -404,7 +405,7 @@ function Bar({ due, packed, dropped }: { due: number; packed: number; dropped: n
  * and size how many are due, packed and dropped, with the task's state ("Packing: Ravi", "Waiting: no active picker
  * has Bottle"). 0048: an orange banner lists the open shorts (a chime when a new one appears after load), and each
  * order lists its shorts with Make top-up / Close, and Report short. 0050: Pack first / Unmark on each order not
- * handed over. No runner names.
+ * handed over. 0051: SUPERHERO BIBs on each open order (choice L). No runner names.
  */
 export default function CorporateOrders({ eventId }: { eventId: string }) {
   const [orders, setOrders] = useState<CorpOrder[] | null>(null);
@@ -412,6 +413,8 @@ export default function CorporateOrders({ eventId }: { eventId: string }) {
   const reply = useLatestReply();
   // Open shorts seen at the last answer; null until the first, so shorts open at load don't chime (choice O).
   const shortsSeen = useRef<Set<string> | null>(null);
+  // The answer to the last SUPERHERO BIB save (0051, choice L), shown under its order.
+  const [heroMsg, setHeroMsg] = useState<{ id: string; ok: boolean; text: string } | null>(null);
 
   function show(next: CorpOrder[]) {
     const open = next.flatMap((o) => o.shorts.filter((s) => s.status === "open").map((s) => s.id));
@@ -420,7 +423,7 @@ export default function CorporateOrders({ eventId }: { eventId: string }) {
     setOrders(next);
   }
 
-  usePoll(async () => {
+  async function load() {
     const ticket = reply.begin();
     const res = await postCorp<{ orders?: CorpOrder[] }>({ action: "orders", eventId });
     if (reply.isStale(ticket)) return;
@@ -430,7 +433,8 @@ export default function CorporateOrders({ eventId }: { eventId: string }) {
     }
     setError(null);
     show(res.orders);
-  }, 5000);
+  }
+  usePoll(load, 5000);
 
   /** A short, top-up, close or Pack first: the answer carries the fresh orders. */
   async function run(body: Record<string, unknown>): Promise<Answer> {
@@ -528,6 +532,22 @@ export default function CorporateOrders({ eventId }: { eventId: string }) {
                   {plural(o.late, "runner")} of {o.company} {o.late === 1 ? "isn't" : "aren't"} in this order (registered or paid
                   after it): they collect at the expo.
                 </p>
+              )}
+              {(o.status === "picking" || o.status === "ready") && (
+                <div className="mt-3 border-t border-line-secondary pt-3">
+                  <HeroesControl
+                    key={`${o.id}:${o.heroes.due}`}
+                    eventId={eventId}
+                    order={o}
+                    onSaved={(ok, text) => {
+                      setHeroMsg({ id: o.id, ok, text });
+                      if (ok) void load();
+                    }}
+                  />
+                  {heroMsg?.id === o.id && (
+                    <p className={`mt-1.5 text-14 ${heroMsg.ok ? "text-on-tint-green" : "text-[#B42318]"}`}>{heroMsg.text}</p>
+                  )}
+                </div>
               )}
               {o.status !== "cancelled" && <OrderShorts order={o} run={run} />}
             </li>

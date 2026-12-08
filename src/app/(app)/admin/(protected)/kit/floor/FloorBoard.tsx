@@ -326,7 +326,7 @@ function findIssues(board: Board, now: number): Issue[] {
         detail:
           box.kind === "superhero"
             ? `Below ${box.threshold}: add SUPERHERO BIBs, then set its count in Stock & desks. Waiting`
-            : `Below ${box.threshold}: restock refills it from a carton. Waiting`,
+            : `Below ${box.threshold}: restock refills it from a stock box. Waiting`,
         since: a.raisedAt,
       });
       continue;

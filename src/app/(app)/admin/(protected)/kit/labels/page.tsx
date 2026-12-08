@@ -2,8 +2,7 @@ import { requireAdmin } from "@/lib/admin-auth";
 import QRCode from "qrcode";
 import Link from "next/link";
 import { getAdminEvent } from "@/lib/admin-event";
-import { KIT_BIN_CODES } from "@/lib/kit";
-import { loadCartonLabels, loadCrateLabels, loadStock } from "@/lib/expo";
+import { loadCrateLabels, loadStock } from "@/lib/expo";
 import {
   folderLabel,
   inventoryReady,
@@ -22,9 +21,10 @@ import A6Label, { A6_LIST_CSS, type DrawnLabel } from "./A6Label";
 type Format = "a4" | "a6";
 
 /**
- * The label kinds (0046, plan Task 9). Part 1 removes the per-runner expo bag labels (choice C); size and bag boxes
- * and cartons stay until Part 4. Group boxes went in Part 2 (0047): order boxes and manifests print at the print
- * station. BIB files moved to BIB folders.
+ * The label kinds (0046, plan Task 9). Part 1 removes the per-runner expo bag labels (choice C). Group boxes went in
+ * Part 2 (0047): order boxes and manifests print at the print station. BIB files moved to BIB folders. 0051: T-shirt
+ * size bins (pickers scan the shirt's QR) and cartons (refills come from stock boxes) go; desk kit stacks (BAG-A) and
+ * desk SUPERHERO stacks (KID-A) print one per desk.
  */
 const KINDS: { type: string; title: string; note: string; until?: string }[] = [
   { type: "locations", title: "Locations", note: "Where stock is kept (LOC-…)." },
@@ -32,8 +32,8 @@ const KINDS: { type: string; title: string; note: string; until?: string }[] = [
   { type: "folders", title: "BIB folders", note: "One per folder holding a paid runner's BIB (BF-…). Reprint after registrations close." },
   { type: "stockboxes", title: "Stock boxes", note: "The ones not put away yet (SB-…). New boxes print at the print station." },
   { type: "crates", title: "Pigeonholes", note: "Per desk, as set up in Stock & desks." },
-  { type: "bins", title: "Size and bag boxes", note: "T-shirt size boxes (TS-M) and desk bag boxes (BAG-A).", until: "until Part 4" },
-  { type: "cartons", title: "Cartons", note: "Unused cartons (CT-…).", until: "until Part 4" },
+  { type: "stacks", title: "Desk kit stacks", note: "One per desk (BAG-A): scanned per kit at handover and at restock." },
+  { type: "herostacks", title: "Desk SUPERHERO stacks", note: "One per desk (KID-A): scanned at restock." },
 ];
 
 /** QR size per format: 600 px is sharp at about 3 inches on A6; 220 px is enough for an A4 sticker. */
@@ -67,21 +67,17 @@ export default async function KitLabelsPage({
     for (const f of await loadBibFolders(event.id)) labels.push(await folderLabel(f, qr));
   } else if (kind.type === "stockboxes") {
     for (const b of await loadWaitingStockBoxes(event.id)) labels.push(await stockBoxLabel(b, qr));
-  } else if (kind.type === "bins") {
-    // T-shirt size boxes. PACK is not a static bin: it prints below from its stock row (0044), only for an event
-    // with corporate runners.
-    for (const code of KIT_BIN_CODES) {
-      if (code === "PACK") continue;
-      labels.push({ code, title: code, lines: [`T-shirt size ${code.slice(3)}`, "Size box"], qr: await qr(code) });
-    }
-    // Bag boxes: one per desk (0037), and PACK for the corporate group boxes (0044, no desk).
-    for (const b of (await loadStock(event.id)).filter((s) => s.kind === "bag")) {
+  } else if (kind.type === "stacks" || kind.type === "herostacks") {
+    // One per desk (0037, 0049). PACK (corporate, no desk) is not a desk stack.
+    const want = kind.type === "stacks" ? "bag" : "superhero";
+    for (const b of (await loadStock(event.id)).filter((s) => s.kind === want && s.station)) {
       labels.push({
         code: b.code,
         title: b.code,
-        lines: b.station
-          ? [`Kit bags for desk ${b.station}`, "Scan once per bag at handover"]
-          : ["Kit bags for corporate packing", "Scan once per bag into a group box"],
+        lines:
+          want === "bag"
+            ? [`Kits for desk ${b.station}`, "Scan once per kit at handover"]
+            : [`SUPERHERO BIBs for desk ${b.station}`, "Scan with a SUPERHERO box at restock"],
         qr: await qr(b.code),
       });
     }
@@ -95,20 +91,10 @@ export default async function KitLabelsPage({
         qr: await qr(c.label),
       });
     }
-  } else if (kind.type === "cartons") {
-    // Unused cartons (0037), or one batch's code range.
-    for (const c of await loadCartonLabels(event.id, from, to)) {
-      labels.push({
-        code: c.code,
-        title: c.kind === "tshirt" ? `${c.qty} × T-shirt ${c.size}` : `${c.qty} × kit bag`,
-        lines: [c.kind === "tshirt" ? `Goes into TS-${c.size}` : "Goes into a bag box", "Scan with the box at restock"],
-        qr: await qr(c.code),
-      });
-    }
   }
 
-  // A4: bins, crates and cartons are scanned on the expo floor (bigger stickers, two to a row); the rest three to a row.
-  const large = ["bins", "crates", "cartons", "locations", "zones", "folders", "stockboxes"].includes(kind.type);
+  // A4: every kind is scanned on the floor or in the store (bigger stickers, two to a row).
+  const large = ["stacks", "herostacks", "crates", "locations", "zones", "folders", "stockboxes"].includes(kind.type);
   const other = format === "a6" ? "a4" : "a6";
   const keep = new URLSearchParams({ type: kind.type, format: other, ...(from ? { from } : {}), ...(to ? { to } : {}) });
 
@@ -125,7 +111,6 @@ export default async function KitLabelsPage({
               {format === "a6"
                 ? "A6 (4 × 6 inch), one label per page: pick the label printer and 4 × 6 paper in the print dialog. "
                 : "Print on A4 sticker sheets (turn headers and footers off in the print dialog). "}
-              {kind.type === "cartons" && (from || to) ? `Cartons ${from ?? "…"} to ${to ?? "…"}. ` : ""}
               {kind.note}{" "}
               <Link href={`/admin/kit/labels?${keep.toString()}`} className="text-link underline decoration-dashed underline-offset-4">
                 {other === "a6" ? "A6 labels instead" : "A4 sheet instead"}

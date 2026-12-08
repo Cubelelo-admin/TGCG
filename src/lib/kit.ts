@@ -108,9 +108,7 @@ export async function searchDeskRunners(eventId: string, term: string): Promise<
 
   const { data, error } = await supabase
     .from("registrations")
-    .select(
-      "id, full_name, phone, payment_status, registration_code, bib_number, tshirt_size, aadhar_number, kit_channel, kit_group, kit_bib, ticket_categories(name, bib_fixed_label), kit_boxes(code, status, shelf_address, kind, kit_items(scanned_at))"
-    )
+    .select(DESK_RUNNER_COLS)
     .eq("event_id", eventId)
     .or(filter)
     .order("full_name")
@@ -119,8 +117,47 @@ export async function searchDeskRunners(eventId: string, term: string): Promise<
     console.error("desk search failed", error);
     return [];
   }
+  return toDeskRunners((data ?? []) as unknown[]);
+}
 
-  const rows = data ?? [];
+/** The same cards for runners of the event by id (the support desk's remarks list, 0051). At most 10. */
+export async function loadDeskRunners(eventId: string, ids: string[]): Promise<DeskRunner[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await createServiceClient()
+    .from("registrations")
+    .select(DESK_RUNNER_COLS)
+    .eq("event_id", eventId)
+    .in("id", ids.slice(0, 10))
+    .order("full_name");
+  if (error) {
+    console.error("desk runners failed", error);
+    return [];
+  }
+  return toDeskRunners((data ?? []) as unknown[]);
+}
+
+const DESK_RUNNER_COLS =
+  "id, full_name, phone, payment_status, registration_code, bib_number, tshirt_size, aadhar_number, kit_channel, kit_group, kit_bib, ticket_categories(name, bib_fixed_label), kit_boxes(code, status, shelf_address, kind, kit_items(scanned_at))";
+
+type DeskRow = {
+  id: string;
+  full_name: string;
+  phone: string | null;
+  payment_status: string;
+  registration_code: string | null;
+  bib_number: string | null;
+  tshirt_size: string | null;
+  aadhar_number: string | null;
+  kit_channel: KitChannel;
+  kit_group: string | null;
+  kit_bib: boolean | null;
+  ticket_categories: unknown;
+  kit_boxes: unknown;
+};
+
+async function toDeskRunners(data: unknown[]): Promise<DeskRunner[]> {
+  const rows = data as DeskRow[];
+  const supabase = createServiceClient();
   // Expo runners handed over at a desk (0037+ orders) have no collected bag box: ask kit_reg_collected,
   // as corporateStatusFor does for corporate runners. At most 10 rows (the limit above).
   const [corporate, expoCollected] = await Promise.all([

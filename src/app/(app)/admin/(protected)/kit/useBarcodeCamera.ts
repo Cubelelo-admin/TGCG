@@ -67,11 +67,17 @@ function cameraError(e: unknown): string {
  * is read only after onDetect's promise settles, so a slow scan never overlaps the next one.
  * `once`: stop reading after the first code. `onError`: the camera couldn't start (the message
  * says why, in words for the volunteer). The camera stops on unmount, even while still starting.
+ * `holdRepeats`: a code kept in view never fires again; it must be out of view for the repeat window first (the
+ * picker's shirts, 0051: every shirt of a size has the same QR, so one held shirt must not count twice).
  */
 export function useBarcodeCamera(
   videoRef: RefObject<HTMLVideoElement | null>,
   onDetect: (value: string) => void | Promise<void>,
-  { once = false, onError }: { once?: boolean; onError?: (message: string) => void } = {}
+  {
+    once = false,
+    onError,
+    holdRepeats = false,
+  }: { once?: boolean; onError?: (message: string) => void; holdRepeats?: boolean } = {}
 ): { starting: boolean; error: string | null } {
   const [starting, setStarting] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -126,7 +132,9 @@ export function useBarcodeCamera(
               const found = await detector.detect(video);
               const value = found.map((f) => f.rawValue.trim()).find(Boolean);
               const now = Date.now();
-              if (value && now - (seen.get(value) ?? 0) > REPEAT_MS) {
+              if (value && holdRepeats && now - (seen.get(value) ?? 0) <= REPEAT_MS) {
+                seen.set(value, now); // still in view: the window starts again
+              } else if (value && now - (seen.get(value) ?? 0) > REPEAT_MS) {
                 seen.set(value, now);
                 navigator.vibrate?.(60);
                 await onDetectRef.current(value);
@@ -155,7 +163,7 @@ export function useBarcodeCamera(
       clearTimeout(timer);
       stopStream();
     };
-  }, [videoRef, once]);
+  }, [videoRef, once, holdRepeats]);
 
   return { starting, error };
 }

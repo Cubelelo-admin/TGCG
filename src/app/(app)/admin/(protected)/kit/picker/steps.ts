@@ -5,9 +5,12 @@ import type { PickerBin, PickerLine, PickerTask, PickerTaskKind } from "@/lib/ex
  * shows only the first step not done yet. A scan that finishes a later step still counts, and that
  * step is skipped when its turn comes. T-shirts and packs: one step per bin (take, then scan the
  * bin label, which picks them). BIBs: open the bin, then one step per BIB. Last: the pigeonhole.
+ * T-shirts since 0051 (choice C): one step per size, "shirts": scan each shirt's QR (kit_expo_scan); no bin label.
+ * The size's bin stays TS-M, so "Bin is empty" still flags it.
  */
 
 export type Step =
+  | { type: "shirts"; bin: PickerBin; done: boolean }
   | { type: "take"; bin: PickerBin; done: boolean }
   | { type: "open"; bin: PickerBin; done: boolean }
   | { type: "bib"; bin: PickerBin; line: PickerLine; done: boolean }
@@ -19,6 +22,8 @@ export function taskSteps(task: PickerTask): Step[] {
     if (task.kind === "bib") {
       steps.push({ type: "open", bin, done: bin.opened });
       for (const line of bin.lines) steps.push({ type: "bib", bin, line, done: line.picked });
+    } else if (task.kind === "tshirt") {
+      steps.push({ type: "shirts", bin, done: bin.picked === bin.count });
     } else {
       steps.push({ type: "take", bin, done: bin.picked === bin.count });
     }
@@ -57,6 +62,8 @@ export function takeWhat(kind: PickerTaskKind, bin: PickerBin): string {
 /** The line across the top of the camera: what to point it at now. */
 export function cameraLine(task: PickerTask, step: Step): string {
   switch (step.type) {
+    case "shirts":
+      return `Scan the QR on each size ${step.bin.size ?? "?"} shirt (${Math.min(step.bin.picked + 1, step.bin.count)} of ${step.bin.count})`;
     case "take":
       return `Take ${takeWhat(task.kind, step.bin)}, then scan the label on bin ${step.bin.code}`;
     case "open":

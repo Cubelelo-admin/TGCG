@@ -52,15 +52,29 @@ export type TaskKind = PickerTaskKind | "special";
 export { TSHIRT_SIZES_ORDER };
 
 /**
- * One runner's items in an order (0038, kit_check_items): BIB 0/1, T-shirts per size, kit bags, and (0049) a child
- * runner's SUPERHERO BIB 0/1. The desk edits it before creating an order (runners with a desk remark), a super user
- * on an open order.
+ * One runner's items (0038, kit_check_items): BIB 0/1, T-shirts per size, kit bags, and SUPERHERO BIBs: a child
+ * runner's 0/1 (0049), 0-5 on any expo runner's kit saved by the support desk (0051, registrations.kit_items). A super
+ * user edits an open order's items (0038); the support desk saves a runner's kit (0051).
  */
 export interface RunnerItems {
   bib: 0 | 1;
   tshirt: Record<string, number>;
   bags: number;
-  superhero: 0 | 1;
+  superhero: number;
+}
+
+/** A kit saved by the support desk (registrations.kit_items, 0051) as RunnerItems: missing keys 0, sizes upper case. */
+export function savedKitItems(raw: unknown): RunnerItems | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const k = raw as { bib?: unknown; tshirt?: unknown; bags?: unknown; superhero?: unknown };
+  const tshirt: Record<string, number> = {};
+  if (k.tshirt && typeof k.tshirt === "object") {
+    for (const [size, n] of Object.entries(k.tshirt as Record<string, unknown>)) {
+      const q = Number(n) || 0;
+      if (q > 0) tshirt[size.toUpperCase()] = (tshirt[size.toUpperCase()] ?? 0) + q;
+    }
+  }
+  return { bib: Number(k.bib) === 1 ? 1 : 0, tshirt, bags: Number(k.bags) || 0, superhero: Number(k.superhero) || 0 };
 }
 
 /** Calls the dispatcher (expired offers → queue, queued tasks → free pickers). Every poll does this. */
@@ -80,8 +94,15 @@ export interface DeskRunner {
   tshirt: string | null;
   /** Why this runner can't go into a new order (null = can). Mirrors kit_order_blocker. */
   blocker: string | null;
-  /** The admin's note for the desk (0038): read before creating the order; allows editing its items. */
+  /** The admin's note for the desk (0038). */
   deskRemark: string | null;
+  /**
+   * The desk remark is open (0051, choice H): the desk can't order for this runner; they go to the support desk, which
+   * changes their kit or closes the remark.
+   */
+  deskRemarkOpen: boolean;
+  /** The support desk saved this runner's kit (0051, choice I): defaultItems is that kit. */
+  savedKit: boolean;
   /** An open special remark (0038): the order gets a special task for a super user. */
   hasSpecialRemark: boolean;
   /** What this runner collects by default. Mirrors kit_default_items (0038). */
@@ -108,17 +129,20 @@ type RunnerRow = {
   kit_tshirt: boolean;
   kit_bag: boolean;
   desk_remark: string | null;
+  desk_remark_done_at: string | null;
+  kit_items: unknown;
   special_remark: string | null;
   special_remark_done_at: string | null;
   ticket_categories: { name: string } | null;
   registration_groups: { booking_code: string | null } | null;
 };
 const RUNNER_COLS =
-  "id, full_name, registration_code, bib_number, tshirt_size, kit_channel, group_id, kit_bib, kit_tshirt, kit_bag, desk_remark, special_remark, special_remark_done_at, ticket_categories(name), registration_groups(booking_code)";
+  "id, full_name, registration_code, bib_number, tshirt_size, kit_channel, group_id, kit_bib, kit_tshirt, kit_bag, desk_remark, desk_remark_done_at, kit_items, special_remark, special_remark_done_at, ticket_categories(name), registration_groups(booking_code)";
 
 /**
- * Same rule as kit_default_items (0049, choice C): a child runner (BIB SUPERHERO) gets a SUPERHERO BIB when BIB is
- * ticked, and nothing else (no T-shirt even with a size set, no bag).
+ * Same rule as kit_default_items (0049, choice C; 0051): an expo runner's kit saved by the support desk; otherwise the
+ * ticks, where a child runner (BIB SUPERHERO) gets a SUPERHERO BIB when BIB is ticked, and nothing else (no T-shirt even
+ * with a size set, no bag).
  */
 export function defaultItems(r: {
   bib_number: string | null;
@@ -126,7 +150,11 @@ export function defaultItems(r: {
   kit_bib: boolean;
   kit_tshirt: boolean;
   kit_bag: boolean;
+  kit_channel?: string | null;
+  kit_items?: unknown;
 }): RunnerItems {
+  const saved = r.kit_channel === "expo" ? savedKitItems(r.kit_items) : null;
+  if (saved) return saved;
   const child = r.bib_number === "SUPERHERO";
   return {
     bib: r.kit_bib && r.bib_number && !child ? 1 : 0,
@@ -167,6 +195,8 @@ export async function deskLookup(eventId: string, scan: string): Promise<DeskLoo
     tshirt: r.kit_tshirt && r.bib_number !== "SUPERHERO" ? r.tshirt_size : null,
     blocker: blockers.get(r.id) ?? null,
     deskRemark: hasText(r.desk_remark) ? r.desk_remark!.trim() : null,
+    deskRemarkOpen: hasText(r.desk_remark) && !r.desk_remark_done_at,
+    savedKit: r.kit_channel === "expo" && savedKitItems(r.kit_items) !== null,
     hasSpecialRemark: hasText(r.special_remark) && !r.special_remark_done_at,
     defaultItems: defaultItems(r),
   });
@@ -181,8 +211,13 @@ export async function deskLookup(eventId: string, scan: string): Promise<DeskLoo
 async function orderBlockers(rows: RunnerRow[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   for (const r of rows) {
+    // A kit saved by the support desk counts, not the ticks (0051's kit_order_blocker).
+    const saved = r.kit_channel === "expo" ? savedKitItems(r.kit_items) : null;
+    const nothing = saved
+      ? saved.bib + Object.values(saved.tshirt).reduce((n, q) => n + q, 0) + saved.bags + saved.superhero === 0
+      : !r.kit_bib && !r.kit_tshirt && !r.kit_bag;
     if (r.kit_channel === "corporate") out.set(r.id, "Corporate: kit goes via the company rep");
-    else if (!r.kit_bib && !r.kit_tshirt && !r.kit_bag) out.set(r.id, "Nothing to collect (BIB, T-shirt and kit bag are off)");
+    else if (nothing) out.set(r.id, "Nothing to collect (BIB, T-shirt and kit bag are off)");
   }
   const ids = rows.map((r) => r.id);
   if (ids.length === 0) return out;
@@ -511,62 +546,6 @@ export async function loadStock(eventId: string, settings?: StockSettings): Prom
     .map((b) => ({ ...b, threshold: stockThreshold(s, b.kind), cap: stockCap(s, b.kind) }));
 }
 
-export interface CartonBatch {
-  kind: "tshirt" | "bag";
-  size: string | null;
-  qty: number;
-  first: string;
-  last: string;
-  total: number;
-  unused: number;
-  createdAt: string;
-}
-
-/** Cartons grouped into the batches they were made in (same minute, kind, size and quantity), newest first. */
-export async function loadCartonBatches(eventId: string): Promise<CartonBatch[]> {
-  const { data, error } = await createServiceClient()
-    .from("kit_cartons")
-    .select("code, kind, size, qty, status, created_at")
-    .eq("event_id", eventId)
-    .order("code", { ascending: true })
-    .limit(5000);
-  if (error) return [];
-  type Row = { code: string; kind: "tshirt" | "bag"; size: string | null; qty: number; status: string; created_at: string };
-  const batches = new Map<string, CartonBatch>();
-  for (const c of (data ?? []) as Row[]) {
-    const key = `${c.created_at.slice(0, 16)}|${c.kind}|${c.size}|${c.qty}`;
-    const b = batches.get(key) ?? { kind: c.kind, size: c.size, qty: c.qty, first: c.code, last: c.code, total: 0, unused: 0, createdAt: c.created_at };
-    b.last = c.code;
-    b.total += 1;
-    if (c.status === "new") b.unused += 1;
-    batches.set(key, b);
-  }
-  return [...batches.values()].sort((a, b) => b.first.localeCompare(a.first));
-}
-
-export interface CartonLabel {
-  code: string;
-  kind: "tshirt" | "bag";
-  size: string | null;
-  qty: number;
-}
-
-/** Unused cartons for printing, optionally one code range (a batch). */
-export async function loadCartonLabels(eventId: string, from?: string, to?: string): Promise<CartonLabel[]> {
-  let q = createServiceClient()
-    .from("kit_cartons")
-    .select("code, kind, size, qty")
-    .eq("event_id", eventId)
-    .eq("status", "new")
-    .order("code")
-    .limit(2000);
-  if (from) q = q.gte("code", from.toUpperCase());
-  if (to) q = q.lte("code", to.toUpperCase());
-  const { data, error } = await q;
-  if (error) return [];
-  return (data ?? []) as CartonLabel[];
-}
-
 export async function loadDeskBoard(eventId: string, station: string | null): Promise<DeskBoard> {
   const supabase = createServiceClient();
   const stations = await listStations(eventId);
@@ -783,7 +762,7 @@ export interface PickerBin {
   picked: number;
   /** Bin scanned: its lines show size/BIB. */
   opened: boolean;
-  /** An open "bin empty" alert (0031) exists for this bin: restock is on the way. */
+  /** A picker flagged this bin empty (0031) and the alert is open: restock is on the way. A low-stock alert alone doesn't count. */
   empty: boolean;
   lines: PickerLine[];
 }
@@ -814,21 +793,25 @@ export interface PickerState {
 }
 
 /**
- * What one scan during a task did (kit_task_scan, 0035). picked / opened / bib / done moved the
- * task on (ok); already / bin-first / not-all-picked are warnings; wrong-* are wrong scans. A
- * refusal (task not found, not accepted) has no result.
+ * What one scan during a task did (kit_task_scan, 0035; a T-shirt task through kit_expo_scan, 0051). picked / opened /
+ * bib / shirt / done moved the task on (ok); already / bin-first / not-all-picked are warnings; wrong-*, bin-label,
+ * not-needed and unknown-shirt are wrong scans. A refusal (task not found, not accepted) has no result.
  */
 export type TaskScanResult =
   | "picked"
   | "opened"
   | "bib"
+  | "shirt"
   | "done"
   | "already"
   | "bin-first"
   | "not-all-picked"
   | "wrong-pigeonhole"
   | "wrong-bib"
-  | "wrong-bin";
+  | "wrong-bin"
+  | "bin-label"
+  | "not-needed"
+  | "unknown-shirt";
 
 export async function loadPickerState(eventId: string, email: string): Promise<PickerState> {
   const supabase = createServiceClient();
@@ -948,13 +931,17 @@ export async function loadPickerState(eventId: string, email: string): Promise<P
   for (const b of binList) b.lines.sort((x, y) => (x.bib ?? "").localeCompare(y.bib ?? ""));
 
   if (task.status === "accepted" && binList.length > 0) {
+    // Only a picker's flag means empty. A floor count below its refill level has a 'system' alert open
+    // (0037) and still has stock; a picker who flags it then only adds a report (0031), so reports > 1.
     const { data: alerts } = await supabase
       .from("kit_bin_alerts")
-      .select("bin_code")
+      .select("bin_code, raised_by, reports")
       .eq("event_id", eventId)
       .eq("status", "open")
       .in("bin_code", binList.map((b) => b.code));
-    const open = new Set((alerts ?? []).map((a) => a.bin_code as string));
+    const open = new Set(
+      (alerts ?? []).filter((a) => a.raised_by !== "system" || a.reports > 1).map((a) => a.bin_code as string),
+    );
     for (const b of binList) b.empty = open.has(b.code);
   }
 
@@ -987,20 +974,45 @@ export interface BinAlert {
   system: boolean;
 }
 
-export interface RestockBoard {
-  /** Oldest first: the bin that has waited longest is refilled first. */
-  open: BinAlert[];
-  /** The last few refills, newest first. */
-  recent: BinAlert[];
-  /** Counted boxes (0037). A box here is refilled from a carton, not with the Refilled button. */
-  stock: StockBox[];
+/** A stock box that may refill a floor count (kit_refill_sources, 0051 choice E): an open one first, then the newest. */
+export interface RefillSource {
+  code: string;
+  qty: number;
+  location: string | null;
+  open: boolean;
+  retail: boolean;
 }
 
-/** Bins pickers flagged empty (0031), low stock boxes (0037) and the box counts. No runner data. */
-export async function loadRestockBoard(eventId: string): Promise<RestockBoard> {
+/** One refill from a stock box to a floor count (kit_refills, 0051). No names. */
+export interface RefillRow {
+  id: string;
+  floor: string;
+  box: string;
+  qty: number;
+  at: string;
+  undone: boolean;
+}
+
+export interface RestockBoard {
+  /** Oldest first: the bin that has waited longest is refilled first. sources: for a floor count (0051), where to take from. */
+  open: (BinAlert & { sources: RefillSource[] | null })[];
+  /** The last few resolved alerts, newest first. */
+  recent: BinAlert[];
+  /** Counted floor stock (0037, 0049): T-shirt sizes, desk kit stacks, desk SUPERHERO stacks. Refilled from stock boxes (0051). */
+  stock: StockBox[];
+  /** The signed-in person's last refill, while it can still be undone (15 minutes, kit_refill_undo). */
+  myLastRefill: RefillRow | null;
+  /** The event's last 10 refills, newest first. */
+  recentRefills: RefillRow[];
+}
+
+const UNDO_MS = 15 * 60_000;
+
+/** Bins pickers flagged empty (0031), low floor counts (0037), where to refill them from and the refills (0051). No runner data. */
+export async function loadRestockBoard(eventId: string, email: string): Promise<RestockBoard> {
   const supabase = createServiceClient();
   const cols = "id, bin_code, raised_at, raised_by, reports, resolved_at";
-  const [open, recent, stock] = await Promise.all([
+  const [open, recent, stock, refills] = await Promise.all([
     supabase.from("kit_bin_alerts").select(cols).eq("event_id", eventId).eq("status", "open").order("raised_at").limit(100),
     supabase
       .from("kit_bin_alerts")
@@ -1010,13 +1022,51 @@ export async function loadRestockBoard(eventId: string): Promise<RestockBoard> {
       .order("resolved_at", { ascending: false })
       .limit(8),
     loadStock(eventId),
+    supabase
+      .from("kit_refills")
+      .select("id, floor_code, qty, refilled_by, refilled_at, undone_at, kit_stock_boxes(code)")
+      .eq("event_id", eventId)
+      .order("refilled_at", { ascending: false })
+      .limit(40),
   ]);
   if (open.error) console.error("loadRestockBoard failed", open.error);
+  if (refills.error) console.error("loadRestockBoard: refills failed", refills.error);
   type Row = { id: string; bin_code: string; raised_at: string; raised_by: string; reports: number; resolved_at: string | null };
+  type RefillDb = {
+    id: string;
+    floor_code: string;
+    qty: number;
+    refilled_by: string;
+    refilled_at: string;
+    undone_at: string | null;
+    kit_stock_boxes: { code: string } | null;
+  };
+  const floor = new Set(stock.map((b) => b.code));
+  const alerts = await Promise.all(
+    ((open.data ?? []) as Row[]).map(async (r) => {
+      if (!floor.has(r.bin_code)) return { ...toBinAlert(r), sources: null };
+      const { data, error } = await supabase.rpc("kit_refill_sources", { p_event_id: eventId, p_floor: r.bin_code });
+      if (error) console.error("kit_refill_sources failed", error);
+      return { ...toBinAlert(r), sources: (data ?? []) as RefillSource[] };
+    })
+  );
+  const rows = (refills.data ?? []) as unknown as RefillDb[];
+  const toRefill = (f: RefillDb): RefillRow => ({
+    id: f.id,
+    floor: f.floor_code,
+    box: f.kit_stock_boxes?.code ?? "?",
+    qty: f.qty,
+    at: f.refilled_at,
+    undone: f.undone_at !== null,
+  });
+  const me = email.toLowerCase();
+  const mine = rows.find((f) => f.refilled_by === me && !f.undone_at);
   return {
-    open: ((open.data ?? []) as Row[]).map(toBinAlert),
+    open: alerts,
     recent: ((recent.data ?? []) as Row[]).map(toBinAlert),
     stock,
+    myLastRefill: mine && Date.now() - Date.parse(mine.refilled_at) < UNDO_MS ? toRefill(mine) : null,
+    recentRefills: rows.slice(0, 10).map(toRefill),
   };
 }
 

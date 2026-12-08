@@ -613,12 +613,15 @@ they can be found and deleted. Mock the OTP routes.
 
 ### Task 12: Commit and push (on the user's go-ahead only)
 
-- [ ] **Step 1: Commit**: the migration, the test, this plan, the spec, and every changed `src/` file by path (not
+- [x] **Step 1: Commit**: the migration, the test, this plan, the spec, and every changed `src/` file by path (not
   `.taste-skill/` or `shots/`). Message `0050: stock for 17 Dec: Retail for every item, packing lists, LIFO, Pack
   first, make kits`, with the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- [ ] **Step 2: Push** (deploys production): `git fetch`, rebase if the teammate pushed, then
+- [x] **Step 2: Push** (deploys production): `git fetch`, rebase if the teammate pushed, then
   `GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never timeout 45 git push origin main`.
-- [ ] **Step 3: After the deploy:** on www.tgcg.run, Stock & desks shows the Retail card, with no write.
+  Done 8 Dec: commit cde60c3, pushed `d35cc5b..cde60c3` (no teammate commits to rebase on).
+- [x] **Step 3: After the deploy:** on www.tgcg.run, Stock & desks shows the Retail card, with no write.
+
+  Done 8 Dec: deploy Ready; the Retail card shows on www.tgcg.run (Kit 0 made, spare 5%).
 
 ## Schedule
 

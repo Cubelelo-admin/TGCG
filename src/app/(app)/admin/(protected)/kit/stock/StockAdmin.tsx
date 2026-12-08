@@ -3,13 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, Card, EmptyState, Icon, SegmentedControl, StatusPill, TextField, buttonClass } from "@/components/ds";
-import type { CartonBatch, StockBox, StockSettings } from "@/lib/expo";
+import { Button, Card, EmptyState, Icon, StatusPill, TextField, buttonClass } from "@/components/ds";
+import type { StockBox, StockSettings } from "@/lib/expo";
 import { ResultBanner, alertFrom, type Alert } from "../ScanInput";
 import { postExpo } from "../expo-client";
-
-const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"] as const;
-type Size = (typeof SIZES)[number];
 
 /** A whole number from a text field, or null when it isn't one. */
 const int = (v: string) => (/^\d+$/.test(v.trim()) ? Number(v.trim()) : null);
@@ -18,13 +15,11 @@ export default function StockAdmin({
   eventId,
   settings,
   stock,
-  batches,
   stations,
 }: {
   eventId: string;
   settings: StockSettings;
   stock: StockBox[];
-  batches: CartonBatch[];
   stations: string[];
 }) {
   return (
@@ -34,7 +29,6 @@ export default function StockAdmin({
         <StockTable eventId={eventId} stock={stock} />
         <SettingsCard eventId={eventId} settings={settings} />
       </div>
-      <CartonsCard eventId={eventId} settings={settings} batches={batches} />
     </div>
   );
 }
@@ -108,9 +102,13 @@ function DesksCard({ eventId, stations }: { eventId: string; stations: string[] 
           <Icon name="print" size={14} />
           Pigeonhole labels
         </Link>
-        <Link href="/admin/kit/labels?type=bins" className={buttonClass({ variant: "outline", size: "sm" })}>
+        <Link href="/admin/kit/labels?type=stacks" className={buttonClass({ variant: "outline", size: "sm" })}>
           <Icon name="print" size={14} />
-          Size-box and bag-box labels
+          Desk kit stack labels
+        </Link>
+        <Link href="/admin/kit/labels?type=herostacks" className={buttonClass({ variant: "outline", size: "sm" })}>
+          <Icon name="print" size={14} />
+          Desk SUPERHERO stack labels
         </Link>
       </div>
     </Card>
@@ -192,7 +190,8 @@ function StockTable({ eventId, stock }: { eventId: string; stock: StockBox[] }) 
       ) : (
         <>
           <p className="-mt-2 mb-3 text-14 text-ink-tertiary">
-            Picks and handovers count down, carton refills count up. Type a counted number to correct a box.
+            Picks and handovers count down. Refilled from stock boxes on the restock screen. Correct a count here only after a
+            recount.
           </p>
           <ul className="divide-y divide-line-secondary">
             {stock.map((s) => {
@@ -231,99 +230,6 @@ function StockTable({ eventId, stock }: { eventId: string; stock: StockBox[] }) 
         </>
       )}
       <ResultBanner banner={alert} className="mt-3" />
-    </Card>
-  );
-}
-
-function CartonsCard({ eventId, settings, batches }: { eventId: string; settings: StockSettings; batches: CartonBatch[] }) {
-  const { busy, alert, run } = useAction();
-  const [kind, setKind] = useState<"tshirt" | "bag">("tshirt");
-  const [size, setSize] = useState<Size>("M");
-  const [qty, setQty] = useState(String(settings.tshirtCap));
-  const [count, setCount] = useState("1");
-  const q = int(qty);
-  const c = int(count);
-  const valid = q !== null && q >= 1 && q <= 1000 && c !== null && c >= 1 && c <= 200;
-
-  return (
-    <Card title="Cartons">
-      <p className="-mt-2 mb-4 text-14 text-ink-tertiary">
-        Make a label for each carton with what it holds. At restock, scanning a carton and a box adds the carton&apos;s quantity to the
-        box; each carton can be used once.
-      </p>
-      <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end">
-        <div>
-          <p className="mb-1.5 text-14 font-medium text-ink-secondary">Holds</p>
-          <SegmentedControl
-            size="md"
-            ariaLabel="Carton holds"
-            options={[
-              { value: "tshirt", label: "T-shirts" },
-              { value: "bag", label: "Kit bags" },
-            ]}
-            value={kind}
-            onChange={(v) => {
-              setKind(v as "tshirt" | "bag");
-              setQty(String(v === "tshirt" ? settings.tshirtCap : settings.bagCap));
-            }}
-          />
-        </div>
-        {kind === "tshirt" && (
-          <div>
-            <p className="mb-1.5 text-14 font-medium text-ink-secondary">Size</p>
-            <SegmentedControl
-              size="md"
-              ariaLabel="T-shirt size"
-              options={SIZES.map((s) => ({ value: s, label: s }))}
-              value={size}
-              onChange={(v) => setSize(v as Size)}
-            />
-          </div>
-        )}
-        <TextField label="Per carton" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} className="lg:w-32" />
-        <TextField label="How many cartons" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} className="lg:w-40" />
-        <Button
-          variant="dark"
-          disabled={busy || !valid}
-          onClick={() => run({ action: "create-cartons", eventId, kind, size: kind === "tshirt" ? size : null, qty: q, count: c })}
-        >
-          <Icon name="box" size={16} />
-          {busy ? "Making…" : `Make ${c ?? ""} carton label${c === 1 ? "" : "s"}`}
-        </Button>
-      </div>
-      <ResultBanner banner={alert} className="mt-3" />
-
-      <div className="mt-5">
-        {batches.length === 0 ? (
-          <p className="text-14 text-ink-muted">No cartons yet.</p>
-        ) : (
-          <ul className="divide-y divide-line-secondary">
-            {batches.map((b) => (
-              <li key={b.first} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-14">
-                <span className="w-44 font-medium text-ink">
-                  {b.total} × {b.qty} {b.kind === "tshirt" ? `T-shirts ${b.size}` : "kit bags"}
-                </span>
-                <span className="font-mono text-ink-secondary">
-                  {b.first}
-                  {b.total > 1 ? ` – ${b.last}` : ""}
-                </span>
-                <span className="text-ink-tertiary">
-                  {b.unused} unused · {new Date(b.createdAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
-                </span>
-                {b.unused > 0 && (
-                  <Link
-                    href={`/admin/kit/labels?type=cartons&from=${b.first}&to=${b.last}`}
-                    className={`${buttonClass({ variant: "outline", size: "sm" })} ml-auto`}
-                  >
-                    <Icon name="print" size={14} />
-                    Print labels
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
     </Card>
   );
 }

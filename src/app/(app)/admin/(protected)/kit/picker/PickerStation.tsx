@@ -13,11 +13,12 @@ import { itemCount } from "./steps";
 // 0047 (choice E): the six picker items. Expo tasks are BIB and T-shirt only; corporate tasks are any of the six.
 const ALL_KINDS: ExpoKind[] = [...PICKER_ITEMS];
 
-/** How serious each task-scan answer is (kit_task_scan, 0035; spec §4.3). */
+/** How serious each task-scan answer is (kit_task_scan, 0035; spec §4.3; a shirt's QR, kit_expo_scan, 0051). */
 const SCAN_TONE: Record<TaskScanResult, AlertTone> = {
   picked: "done",
   opened: "done",
   bib: "done",
+  shirt: "done",
   done: "done",
   already: "warn",
   "bin-first": "warn",
@@ -25,6 +26,9 @@ const SCAN_TONE: Record<TaskScanResult, AlertTone> = {
   "wrong-pigeonhole": "error",
   "wrong-bib": "error",
   "wrong-bin": "error",
+  "bin-label": "error",
+  "not-needed": "error",
+  "unknown-shirt": "error",
 };
 
 type ScanAnswer = { ok: boolean; result?: TaskScanResult; message?: string; hint?: string | null };
@@ -189,6 +193,8 @@ export default function PickerStation({ eventId }: { eventId: string }) {
     setBusy(false);
     const alert = scanAlert(res);
     if (alert.tone === "error") buzz();
+    // A shirt picked (0051): a short chime, so the picker can keep their eyes on the shirts.
+    else if (res.result === "shirt") chime();
     showBanner(alert);
     // The next step shows when this lands; the camera already reads the next code meanwhile.
     void refresh();

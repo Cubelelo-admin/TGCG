@@ -24,7 +24,8 @@ export default function TaskCamera({
   onError: (message: string) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const { starting } = useBarcodeCamera(videoRef, onScan, { onError });
+  // holdRepeats (0051): a shirt QR held in view counts once, not every 2.5 seconds.
+  const { starting } = useBarcodeCamera(videoRef, onScan, { onError, holdRepeats: true });
 
   return (
     <div className="relative h-[55dvh] overflow-hidden rounded-12 bg-black text-white">

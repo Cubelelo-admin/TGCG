@@ -1,9 +1,9 @@
 # Inventory, corporate orders and zones
 
-Status: questions and open points answered by the user on 5 Dec 2026. Parts 1–3 and child runners are live
-(0046–0049). The user's flow update of 8 Dec added decisions 34–47 and split Part 4 into 0050–0052 (section 16).
-Part 4a, Stock for 17 Dec (0050), is applied to the database and checked in the browser on production data (8 Dec);
-its screens go live with the push.
+Status: questions and open points answered by the user on 5 Dec 2026. Parts 1–3, child runners, Part 4a (Stock for
+17 Dec) and Part 4b (Expo for 18 Dec) are live (0046–0051). The user's flow update of 8 Dec added decisions 34–47 and
+split Part 4 into 0050–0052 (section 16). 0051 was applied to the database and checked in the browser on production
+data on 8 Dec. Part 4c, Alerts and screens (0052), is next.
 Replaces the corporate packing in 0025, 0040 and 0043–0044 (group boxes of 20 runners, packed one runner at a time).
 The "box overflow" design from 4 Dec is withdrawn. The handover desk from 0042 and 0045 stays.
 
@@ -292,8 +292,36 @@ Nothing can be packed beyond what is due for its size and item.
   - The floor count goes up, and the stock box goes down.
   - A T-shirt box refills `TS-<size>`.
   - A kit box refills a desk. They scan the desk's kit QR (`BAG-A`), because a kit box doesn't say which desk.
+  - A SUPERHERO BIB box refills a desk's `KID-` stack the same way.
+- Refills take Retail boxes until every corporate order is packed; then Corporate boxes count too. The screen
+  suggests the open box first, then the newest put away (last in, first out).
+- A restocker can undo their own last refill within 15 minutes, while the floor still holds what was moved.
+- Each refill is a `kit_refills` row. What Retail holds doesn't change: the stock only moves to the floor.
 - Cartons (`CT-…`) are retired: no new ones can be made, and the refill screen no longer takes them.
 - The desk handover is unchanged: pigeonhole → kit QR (`BAG-A`, once per kit) → runner's QR.
+
+### Support desk
+
+The exceptions desk becomes the **Support desk** (0051). It has two tabs, **Remarks** and **Search**. It also handles
+lost passes, unpaid runners and kits handed over without a scan, as before. Every change is logged with who made it.
+
+- **Desk remarks.** A runner with an open desk remark can't be put in an order at a desk. The desk shows the remark
+  and **Send to support desk**. The support desk closes the remark, with an optional note, or changes the kit, which
+  closes it with the change as the note. If the remark's text changes later, it opens again.
+- **Change kit.** BIB, T-shirts per size (up to 5), kits (0–5) and SUPERHERO BIBs (0–5); a child gets no T-shirt.
+  The editor shows how many of each are free: floor + Retail boxes put away − open orders. Corporate boxes count
+  only once every corporate order is packed. A kit that needs more than is free is refused, with the numbers.
+  - If the only change is the T-shirt size, the runner's T-shirt size changes.
+  - Any other change is saved on the runner (`registrations.kit_items`), and the desk orders that kit instead of
+    the ticks. **Back to the usual kit** clears it.
+  - A runner in an open order: the order is cancelled first. A corporate runner's kit goes with the company order.
+- **Remarks list.** Open, closed or all desk remarks, with each runner's kit and any open order, so that remarks can
+  be dealt with before the runner arrives. Special remarks show read-only. The list shows no mobile numbers.
+- **SUPERHERO BIBs on a corporate order.** The support desk (by company or order code) and the Kit page's corporate
+  orders set the number on any corporate order. A rise is a new need (source `edit`) and a SUPERHERO BIB task. The
+  number can't go below what is already packed. A handed-over order goes back to packing; its runners stay
+  collected.
+- **Volunteer app.** A super user gets a **Support desk** tab beside their role's screen, with mobiles masked.
 
 ### Making kits (17 Dec morning)
 
@@ -382,6 +410,7 @@ All labels are set up and printed from the admin side.
 | `kit_order_shorts` | Order × item × size → quantity missing, note, who recorded it, the top-up task |
 | `kit_kit_builds` | Made kits (0050): code `MK-…`, N, who, open / done / cancelled, the box being counted from |
 | `kit_kit_build_lines` | Kit build × Retail stock box × item → quantity, with how it was counted and the grams (like `kit_box_lines`) |
+| `kit_refills` | Refills (0051): stock box → floor code (`TS-M`, `BAG-A`, `KID-A`), quantity, who and when, and who undid it and when |
 
 | Changed | How |
 |---|---|
@@ -393,6 +422,8 @@ All labels are set up and printed from the admin side.
 | `kit_stock_settings` | adds the BIB folder size; 0050 adds `retail_spare_pct` (default 5) |
 | `kit_stock_boxes` (0050) | `for_expo` now means Retail on any item (a kit box is always Retail); adds `supplier_ref` and `build_id` (the kit build a kit box came from) |
 | `kit_orders` (0050) | adds `pack_first_at`: marked orders are offered first, in the order marked |
+| `registrations` (0051) | adds `kit_items` (the kit saved by the support desk; null = the usual kit from the ticks) and `desk_remark_done_by`, `desk_remark_done_at`, `desk_remark_done_note` (a closed desk remark; a changed remark clears them) |
+| `kit_order_needs` (0051) | `source` adds `edit`: a SUPERHERO BIB change on a corporate order |
 | `kit_cartons` | kept for history; no new rows |
 
 Every expo screen, list and count that reads `kit_orders` (desk, floor board, counter, status counts) is limited
@@ -409,7 +440,7 @@ Each part works on its own and ships separately. The race is on 20 Dec.
 | 3. Corporate handover | 0048 | Handover from zones with item totals, report short, top-ups, collected at the last box, exceptions desk card |
 | Child runners | 0049 | A child gets a SUPERHERO BIB only: corporate SUPERHERO task packed like bottles, a counted `KID-` stack per expo desk scanned once per child, the child category in Other registrations. Its own spec: [child-runner-kit-design.md](child-runner-kit-design.md) |
 | 4a. Stock for 17 Dec | 0050 | Retail for every item, with the retail need per item and size; inbound marks boxes Retail until the need is met; an admin moves an unopened box between Retail and Corporate; last in, first out pick suggestions; Pack first; Make kits from Retail into the Kits location; packing list CSV upload. Plan: [stock-for-17-dec-plan.md](stock-for-17-dec-plan.md) |
-| 4b. Expo for 18 Dec | 0051 | T-shirt QR picking, refills from stock boxes (kit boxes and `KID-` stacks too), cartons retired, the support desk (the exceptions desk extended), SUPERHERO BIBs on any order |
+| 4b. Expo for 18 Dec | 0051 | T-shirt QR picking, refills from stock boxes (kit boxes and `KID-` stacks too), cartons retired, the support desk (the exceptions desk extended), SUPERHERO BIBs on any order. Plan: [expo-for-18-dec-plan.md](expo-for-18-dec-plan.md) |
 | 4c. Alerts and screens | 0052 | Push notifications with ringing and vibration, the install popup, decline and 60-second alerts, the TV screen (BIB numbers only), the floor board (mockup first) |
 
 Child runners (0049) were added on 7 Dec, between Parts 3 and 4, so Part 4 moved from 0049 to 0050. On 8 Dec the
@@ -425,8 +456,8 @@ follows. Alerts and screens help on both days but nothing waits on them, so 0052
 | 2. Corporate packing | 11 Dec (live 5 Dec) | |
 | 3. Corporate handover | 13 Dec (live 7 Dec) | |
 | Child runners | live 8 Dec | |
-| 4a. Stock for 17 Dec | 11 Dec | Inbound, Retail, kit making and packing order are all used on 17 Dec |
-| 4b. Expo for 18 Dec | 13 Dec | The desks, refills and the support desk open on 18 Dec |
+| 4a. Stock for 17 Dec | 11 Dec (live 8 Dec) | Inbound, Retail, kit making and packing order are all used on 17 Dec |
+| 4b. Expo for 18 Dec | 13 Dec (live 8 Dec) | The desks, refills and the support desk open on 18 Dec |
 | 4c. Alerts and screens | 15 Dec | |
 | Rehearsal | 15–16 Dec | The whole flow end to end with test stock: inbound with a packing list, Retail marking, Pack first, packing, handover, make kits, expo pick, refill and the support desk, then alerts and the TV |
 

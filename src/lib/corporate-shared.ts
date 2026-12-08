@@ -217,6 +217,8 @@ export interface CorpOrder {
   status: "picking" | "ready" | "fulfilled" | "cancelled";
   createdAt: string;
   readyAt: string | null;
+  /** 0051 (choice L): SUPERHERO BIBs due (kit_corp_due) and packed (kit_corp_packed); the support desk sets due. */
+  heroes: { due: number; packed: number };
   /** Zones its boxes are in or it holds, oldest first. */
   zones: string[];
   /** dropped counts boxes in a zone or handed over; handedOver (0048) those handed over only. */

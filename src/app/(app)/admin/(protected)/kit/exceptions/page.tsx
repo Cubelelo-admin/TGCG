@@ -30,18 +30,18 @@ export default async function KitExceptionsPage() {
   return (
     <div className="max-w-[1040px]">
       <PageHeader
-        title="Exceptions desk"
+        title="Support desk"
         subtitle={
           <>
-            {event.name}. Size swaps, lost passes, unpaid runners, late sign-ups and kits handed over without a bag
-            scan. Search by name, mobile, BIB or pass code. Every change is logged with who made it.
+            {event.name}. Desk remarks, kit changes, lost passes, unpaid runners and kits handed over without a scan.
+            Search by name, mobile, BIB or pass code. Every change is logged with who made it.
           </>
         }
       />
 
       <ExceptionsDesk eventId={event.id} />
 
-      <Card title="Recent exceptions and rejected scans" className="mt-6">
+      <Card title="Recent changes and rejected scans" className="mt-6">
         <ExceptionLog rows={rows} />
       </Card>
     </div>

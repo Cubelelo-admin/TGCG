@@ -15,6 +15,9 @@ import {
 } from "@/lib/expo";
 import { notifyKitCollected } from "@/lib/notify";
 import { lockMessage } from "@/lib/kit-lock";
+import { loadSupportRemarks, loadSupportRunner, loadSupportStock, searchSupport } from "@/lib/support";
+import { loadStockBox } from "@/lib/inventory";
+import { loadCorpOrders } from "@/lib/corporate";
 
 export const runtime = "nodejs";
 
@@ -25,15 +28,20 @@ export const runtime = "nodejs";
  * it is never taken from the request body.
  * Assignments (0033): a desk volunteer works at the desk the admin assigned, and a picker on the items the admin assigned;
  * the station or specialties their screen sends are ignored. Admins are not restricted.
- * Every scan during a picker's task goes to task-scan (kit_task_scan, 0035), one call per scan. pick-bin, pick-item and
+ * Every scan during a picker's task goes to task-scan (kit_task_scan, 0035; kit_expo_scan since 0051), one call per scan. pick-bin, pick-item and
  * put-away stay so a phone still on the old screen keeps working; the new screen doesn't use them.
  * Kit flow v2 (0037): fulfil is the desk's handover (pigeonhole, bag box × bags, runner's QR), and each runner then gets
  * the "kit collected" WhatsApp after the response. Since 0049 it calls kit_expo_handover, which adds the SUPERHERO BIB
- * code scanned once per child (heroCode, heroes); 0038's kit_handover stays in the database, unused here. Restock refills a box from a carton (refill).
- * Stock settings, the SUPERHERO stack size (0049), cartons, count corrections and desk setup are admin-only.
- * Remarks (0038): create-order may carry edited items for runners with a desk remark (kit_create_order checks it).
+ * code scanned once per child (heroCode, heroes); 0038's kit_handover stays in the database, unused here.
+ * Stock settings, the SUPERHERO stack size (0049), count corrections and desk setup are admin-only.
  * Special tasks and editing an open order: admins, and volunteers the admin made Super user, whatever their role.
+ * Expo for 18 Dec (0051): a T-shirt task's scans go to kit_expo_scan (each shirt's QR); the desk's create-order calls
+ * kit_desk_order (a runner with an open desk remark goes to the support desk) and takes no item edits; restock refills
+ * the floor from stock boxes (refill-box, refill-sources, refill-undo) and cartons are retired. The support desk
+ * (support-*, corp-heroes): admins and super users; a super user sees mobiles masked.
  */
+
+const CARTONS_RETIRED = "Cartons are retired: refill from a stock box (SB-…)";
 
 const NO_DESK = "No desk assigned yet: ask the supervisor";
 
@@ -54,6 +62,14 @@ const runnerItems = z.object({
   superhero: z.union([z.literal(0), z.literal(1)]).default(0),
 });
 const itemsByRunner = z.record(uuid, runnerItems);
+/** The support desk's kit (0051, kit_support_check_items): SUPERHERO BIBs 0-5 for any runner. null = the usual kit. */
+const supportItems = z.object({
+  bib: z.union([z.literal(0), z.literal(1)]),
+  tshirt: z.partialRecord(z.enum(TSHIRT_SIZES_ORDER), z.number().int().min(0).max(5)),
+  bags: z.number().int().min(0).max(5),
+  superhero: z.number().int().min(0).max(5),
+});
+const reason = z.string().trim().max(200, "At most 200 characters").nullable().optional();
 
 const bodySchema = z.discriminatedUnion("action", [
   // desk
@@ -98,6 +114,38 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("restock-board"), eventId }),
   z.object({ action: z.literal("bin-refilled"), eventId, bin: code }),
   z.object({ action: z.literal("refill"), eventId, carton: code, box: code }),
+  // 0051 (choice D): a stock box to the floor. to = the desk's kit or SUPERHERO stack; qty = how many.
+  z.object({
+    action: z.literal("refill-box"),
+    eventId,
+    box: code,
+    to: z.string().trim().max(20).nullable().optional(),
+    qty: z.number().int().min(1, "Type how many").max(10000),
+  }),
+  z.object({ action: z.literal("refill-sources"), eventId, floor: code }),
+  z.object({ action: z.literal("refill-box-info"), eventId, box: code }),
+  z.object({ action: z.literal("refill-undo"), eventId }),
+  // support desk (0051): admins and super users
+  z.object({ action: z.literal("support-search"), eventId, term: z.string().trim().min(2, "Type at least 2 characters").max(100) }),
+  z.object({ action: z.literal("support-runner"), eventId, registrationId: uuid }),
+  z.object({ action: z.literal("support-remarks"), eventId, state: z.enum(["open", "closed", "all"]) }),
+  z.object({ action: z.literal("support-stock"), eventId }),
+  z.object({ action: z.literal("support-kit"), eventId, registrationId: uuid, items: supportItems.nullable(), reason }),
+  z.object({ action: z.literal("support-remark-close"), eventId, registrationId: uuid, note: reason }),
+  z.object({
+    action: z.literal("support-cancel-order"),
+    eventId,
+    orderId: uuid,
+    reason: z.string().trim().min(3, "A reason is required").max(200),
+  }),
+  z.object({
+    action: z.literal("support-collect"),
+    eventId,
+    registrationId: uuid,
+    reason: z.string().trim().min(3, "A reason is required").max(200),
+  }),
+  z.object({ action: z.literal("corp-heroes"), eventId, orderId: uuid, qty: z.number().int().min(0).max(1000) }),
+  z.object({ action: z.literal("corp-hero-orders"), eventId, term: z.string().trim().min(2, "Type at least 2 characters").max(100) }),
   // special tasks (0038): admins and super users
   z.object({ action: z.literal("special-list"), eventId }),
   z.object({ action: z.literal("special-take"), taskId: uuid }),
@@ -144,12 +192,33 @@ const PICKER_ACTIONS = new Set<Body["action"]>([
   "task-scan",
   "bin-empty",
 ]);
-const RESTOCK_ACTIONS = new Set<Body["action"]>(["restock-board", "bin-refilled", "refill"]);
+const RESTOCK_ACTIONS = new Set<Body["action"]>([
+  "restock-board",
+  "bin-refilled",
+  "refill",
+  "refill-box",
+  "refill-sources",
+  "refill-box-info",
+  "refill-undo",
+]);
 const SPECIAL_ACTIONS = new Set<Body["action"]>(["special-list", "special-take", "special-release", "special-done", "order-edit"]);
+/** The support desk (0051, choice M): admins and super users, whatever their role. */
+const SUPPORT_ACTIONS = new Set<Body["action"]>([
+  "support-search",
+  "support-runner",
+  "support-remarks",
+  "support-stock",
+  "support-kit",
+  "support-remark-close",
+  "support-cancel-order",
+  "support-collect",
+  "corp-heroes",
+  "corp-hero-orders",
+]);
 
 function allowed(role: AdminRole | null, action: Body["action"], superUser: boolean): boolean {
   if (role === "admin") return true;
-  if (SPECIAL_ACTIONS.has(action)) return superUser;
+  if (SPECIAL_ACTIONS.has(action) || SUPPORT_ACTIONS.has(action)) return superUser;
   if (role === "desk") return DESK_ACTIONS.has(action);
   if (role === "picker") return PICKER_ACTIONS.has(action);
   if (role === "restock") return RESTOCK_ACTIONS.has(action);
@@ -179,6 +248,12 @@ export async function POST(request: Request) {
     if (role !== "desk") return null;
     if (!myDesk) return NO_DESK;
     return order.station === myDesk ? null : `${order.code} is at desk ${order.station}: send the runner there`;
+  }
+
+  /** A runner of this event (the support desk's writes take a registration id from the screen). */
+  async function inEvent(event: string, registrationId: string) {
+    const { data } = await supabase.from("registrations").select("id").eq("id", registrationId).eq("event_id", event).maybeSingle();
+    return !!data;
   }
 
   // Business rejections come back as 200 {ok:false, message} so the screens show them in the banner.
@@ -215,12 +290,15 @@ export async function POST(request: Request) {
     case "create-order": {
       const station = role === "desk" ? myDesk : body.station;
       if (!station) return NextResponse.json({ ok: false, message: NO_DESK });
-      return rpc("kit_create_order", {
+      // 0051 (choice H): a desk screen from before the update may still send edited items.
+      if (body.items && Object.keys(body.items).length > 0) {
+        return NextResponse.json({ ok: false, message: "Item changes are made at the support desk" });
+      }
+      return rpc("kit_desk_order", {
         p_event_id: body.eventId,
         p_reg_ids: body.registrationIds,
         p_station: station,
         p_admin: email,
-        p_items: body.items && Object.keys(body.items).length > 0 ? body.items : null,
       });
     }
 
@@ -333,21 +411,123 @@ export async function POST(request: Request) {
       return rpc("kit_put_away", { p_task: body.taskId, p_crate: body.crate, p_email: email });
 
     case "task-scan":
-      // Answers {ok, result, message, hint}; the screen builds its alert from it (0035).
-      return rpc("kit_task_scan", { p_task: body.taskId, p_code: body.code, p_email: email });
+      // Answers {ok, result, message, hint}; the screen builds its alert from it (0035). kit_expo_scan (0051) takes a
+      // T-shirt task's shirt QRs and passes everything else to kit_task_scan.
+      return rpc("kit_expo_scan", { p_task: body.taskId, p_code: body.code, p_email: email });
 
     case "bin-empty":
       return rpc("kit_bin_empty", { p_task: body.taskId, p_bin: body.bin, p_email: email });
 
     case "restock-board":
-      return NextResponse.json({ ok: true, board: await loadRestockBoard(body.eventId), now: new Date().toISOString() });
+      return NextResponse.json({ ok: true, board: await loadRestockBoard(body.eventId, email), now: new Date().toISOString() });
 
     case "bin-refilled":
       return rpc("kit_bin_refilled", { p_event_id: body.eventId, p_bin: body.bin, p_email: email });
 
     case "refill":
-      // The two scans in either order: kit_refill tells the carton (CT-…) from the box.
-      return rpc("kit_refill", { p_event_id: body.eventId, p_carton: body.carton, p_box: body.box, p_email: email });
+      // 0051 (choice G): cartons are retired; kit_refill stays in the database for the frozen tests.
+      return NextResponse.json({ ok: false, message: CARTONS_RETIRED });
+
+    case "refill-box":
+      return rpc("kit_refill_box", {
+        p_event_id: body.eventId,
+        p_box: body.box,
+        p_to: body.to ?? null,
+        p_qty: body.qty,
+        p_email: email,
+      });
+
+    case "refill-sources": {
+      const { data, error } = await supabase.rpc("kit_refill_sources", { p_event_id: body.eventId, p_floor: body.floor });
+      if (error) {
+        console.error("kit_refill_sources failed", error);
+        return NextResponse.json({ ok: false, message: "Server error: try again" }, { status: 500 });
+      }
+      return NextResponse.json({ ok: true, sources: data ?? [] });
+    }
+
+    case "refill-box-info": {
+      // The restock screen's box card (0051): what the scanned SB- box holds. No runner data.
+      const box = await loadStockBox(body.eventId, body.box);
+      if (!box) return NextResponse.json({ ok: false, message: `Unknown stock box ${body.box.toUpperCase()}` });
+      return NextResponse.json({
+        ok: true,
+        box: { code: box.code, item: box.item, size: box.size, qtyLeft: box.qtyLeft, status: box.status, retail: box.retail, location: box.location },
+      });
+    }
+
+    case "refill-undo":
+      return rpc("kit_refill_undo", { p_event_id: body.eventId, p_email: email });
+
+    case "support-search":
+      return NextResponse.json({ ok: true, runners: await searchSupport(body.eventId, body.term, role === "admin") });
+
+    case "support-runner": {
+      const runner = await loadSupportRunner(body.eventId, body.registrationId, role === "admin");
+      if (!runner) return NextResponse.json({ ok: false, message: "Runner not found" });
+      return NextResponse.json({ ok: true, runner });
+    }
+
+    case "support-remarks":
+      return NextResponse.json({ ok: true, list: await loadSupportRemarks(body.eventId, body.state) });
+
+    case "support-stock": {
+      const stock = await loadSupportStock(body.eventId);
+      if (!stock) return NextResponse.json({ ok: false, message: "Could not load the stock: try again" });
+      return NextResponse.json({ ok: true, stock });
+    }
+
+    case "support-kit":
+      if (!(await inEvent(body.eventId, body.registrationId))) return NextResponse.json({ ok: false, message: "Runner not found" });
+      return rpc("kit_support_kit_save", {
+        p_reg: body.registrationId,
+        p_items: body.items,
+        p_reason: body.reason ?? null,
+        p_actor: email,
+      });
+
+    case "support-remark-close":
+      if (!(await inEvent(body.eventId, body.registrationId))) return NextResponse.json({ ok: false, message: "Runner not found" });
+      return rpc("kit_support_remark_close", { p_reg: body.registrationId, p_note: body.note ?? null, p_actor: email });
+
+    case "support-cancel-order": {
+      const { data: order } = await supabase
+        .from("kit_orders")
+        .select("id")
+        .eq("id", body.orderId)
+        .eq("event_id", body.eventId)
+        .eq("kind", "expo")
+        .maybeSingle();
+      if (!order) return NextResponse.json({ ok: false, message: "Order not found" });
+      return rpc("kit_cancel_order", { p_order: body.orderId, p_reason: body.reason, p_admin: email });
+    }
+
+    case "support-collect":
+      if (!(await inEvent(body.eventId, body.registrationId))) return NextResponse.json({ ok: false, message: "Runner not found" });
+      return rpc("kit_desk_collect", { p_reg_id: body.registrationId, p_reason: body.reason, p_admin: email });
+
+    case "corp-heroes": {
+      const { data: order } = await supabase
+        .from("kit_orders")
+        .select("id")
+        .eq("id", body.orderId)
+        .eq("event_id", body.eventId)
+        .eq("kind", "corporate")
+        .maybeSingle();
+      if (!order) return NextResponse.json({ ok: false, message: "Not a corporate order" });
+      return rpc("kit_corp_heroes", { p_order: body.orderId, p_qty: body.qty, p_actor: email });
+    }
+
+    case "corp-hero-orders": {
+      // The support desk's SUPERHERO BIB control (0051, choice L): open corporate orders by company or order code.
+      const t = body.term.toLowerCase();
+      const orders = (await loadCorpOrders(body.eventId))
+        .filter((o) => o.status === "picking" || o.status === "ready")
+        .filter((o) => o.company.toLowerCase().includes(t) || o.code.toLowerCase().includes(t))
+        .slice(0, 20)
+        .map((o) => ({ id: o.id, code: o.code, company: o.company, status: o.status, heroes: o.heroes }));
+      return NextResponse.json({ ok: true, orders });
+    }
 
     case "special-list":
       return NextResponse.json({ ok: true, tasks: await loadSpecialTasks(body.eventId), now: new Date().toISOString() });
@@ -374,14 +554,7 @@ export async function POST(request: Request) {
       });
 
     case "create-cartons":
-      return rpc("kit_create_cartons", {
-        p_event_id: body.eventId,
-        p_kind: body.kind,
-        p_size: body.kind === "tshirt" ? body.size : null,
-        p_qty: body.qty,
-        p_count: body.count,
-        p_admin: email,
-      });
+      return NextResponse.json({ ok: false, message: CARTONS_RETIRED });
 
     case "hero-stack":
       return rpc("kit_hero_stack_save", { p_event_id: body.eventId, p_cap: body.cap, p_admin: email });

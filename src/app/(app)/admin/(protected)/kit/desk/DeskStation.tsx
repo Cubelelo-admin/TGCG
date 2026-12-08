@@ -2,9 +2,9 @@
 
 import { useRef, useState, useSyncExternalStore } from "react";
 import { Banner, Button, Card, Checkbox, EmptyState, Icon, Modal, SegmentedControl, StatusPill, TextField } from "@/components/ds";
-import type { DeskBoard, DeskLookup, DeskOrder, DeskRunner, RunnerItems } from "@/lib/expo";
+import type { DeskBoard, DeskLookup, DeskOrder, DeskRunner } from "@/lib/expo";
+import { kitText } from "@/lib/support-shared";
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
-import ItemEditor, { cleanItems, itemCount } from "../ItemEditor";
 import { KIND_LABEL, buzz, chime, elapsed, postExpo, useLatestReply, usePoll } from "../expo-client";
 
 const MAX_RUNNERS = 10;
@@ -181,14 +181,21 @@ export default function DeskStation({
       return;
     }
     setLookup(res.lookup);
-    setSelected(res.lookup.scanned.blocker ? [] : [res.lookup.scanned.registrationId]);
+    setSelected(held(res.lookup.scanned) ? [] : [res.lookup.scanned.registrationId]);
     // A runner who can't be collected now (already collected, in another order, corporate): a warning.
-    const { name, blocker } = res.lookup.scanned;
-    setBanner(blocker ? { tone: "warn", title: name, text: blocker } : null);
+    // An open desk remark (0051, choice H): the runner goes to the support desk first.
+    const { name, blocker, deskRemarkOpen } = res.lookup.scanned;
+    setBanner(
+      blocker
+        ? { tone: "warn", title: name, text: blocker }
+        : deskRemarkOpen
+          ? { tone: "warn", title: name, text: "Has a desk remark: send them to the support desk." }
+          : null
+    );
   }
 
-  /** items: edited quantities for runners with a desk remark (0038), from "Review and create". */
-  async function createOrder(items?: Record<string, RunnerItems>) {
+  /** The desk takes no item changes since 0051 (choice H): the support desk sets a runner's kit. */
+  async function createOrder() {
     if (!station || selected.length === 0) return false;
     setBusy(true);
     const res = await postExpo<{ code?: string; crate?: string; special?: boolean }>({
@@ -196,7 +203,6 @@ export default function DeskStation({
       eventId,
       station,
       registrationIds: selected,
-      ...(items ? { items } : {}),
     });
     setBusy(false);
     if (!res.ok) {
@@ -480,10 +486,13 @@ function runnerSummary(o: DeskOrder) {
   return o.runners.length === 1 ? first : `${first} +${o.runners.length - 1}`;
 }
 
+/** Can't go in an order now: a blocker (kit_order_blocker) or an open desk remark (0051, choice H). */
+const held = (r: DeskRunner) => r.blocker !== null || r.deskRemarkOpen;
+
 function RunnerRow({ r, checked, onToggle, disabled }: { r: DeskRunner; checked: boolean; onToggle: (v: boolean) => void; disabled: boolean }) {
   return (
     <li className="flex flex-wrap items-center gap-3 py-2.5">
-      <Checkbox checked={checked} onChange={onToggle} disabled={disabled || r.blocker !== null} ariaLabel={`Collect for ${r.name}`} />
+      <Checkbox checked={checked} onChange={onToggle} disabled={disabled || held(r)} ariaLabel={`Collect for ${r.name}`} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-14 font-medium text-ink">{r.name}</span>
         <span className="block text-12 text-ink-tertiary">
@@ -493,13 +502,20 @@ function RunnerRow({ r, checked, onToggle, disabled }: { r: DeskRunner; checked:
       </span>
       <span className="font-mono text-16 font-semibold text-ink">{r.bib ?? "—"}</span>
       {r.blocker && <StatusPill tone="warning">{r.blocker}</StatusPill>}
-      {(r.deskRemark || r.hasSpecialRemark) && (
+      {!r.blocker && r.deskRemarkOpen && <StatusPill tone="warning">Send to support desk</StatusPill>}
+      {(r.deskRemark || r.hasSpecialRemark || r.savedKit) && (
         <span className="basis-full pl-9">
-          {r.deskRemark && (
-            <span className="block rounded-6 border border-[#FEDF89] bg-tint-orange px-3 py-2 text-14 text-on-tint-orange">
-              <span className="font-semibold">Desk remark: </span>
-              {r.deskRemark}
-            </span>
+          {r.deskRemark &&
+            (r.deskRemarkOpen ? (
+              <span className="block rounded-6 border border-[#FEDF89] bg-tint-orange px-3 py-2 text-14 text-on-tint-orange">
+                <span className="font-semibold">Desk remark: </span>
+                {r.deskRemark}
+              </span>
+            ) : (
+              <span className="block text-12 text-ink-tertiary">Desk remark (closed by the support desk): {r.deskRemark}</span>
+            ))}
+          {r.savedKit && (
+            <span className="mt-1 block text-12 text-ink-secondary">Kit set by the support desk: {kitText(r.defaultItems)}</span>
           )}
           {r.hasSpecialRemark && (
             <span className="mt-1 block text-12 text-ink-tertiary">Has a special remark: a super user does it before the order is ready.</span>
@@ -522,16 +538,11 @@ function NewOrderCard({
   selected: string[];
   onChange: (ids: string[]) => void;
   busy: boolean;
-  onCreate: (items?: Record<string, RunnerItems>) => Promise<boolean>;
+  onCreate: () => Promise<boolean>;
   onClear: () => void;
 }) {
   const all = [lookup.scanned, ...lookup.group];
-  const [review, setReview] = useState<Record<string, RunnerItems> | null>(null);
-  const chosen = all.filter((r) => selected.includes(r.registrationId));
-  // A desk remark on any ticked runner: read it and adjust the items before creating (0038).
-  const needsReview = chosen.some((r) => r.deskRemark);
-  const remarkIds = new Set(chosen.filter((r) => r.deskRemark).map((r) => r.registrationId));
-  const eligible = all.filter((r) => !r.blocker).map((r) => r.registrationId);
+  const eligible = all.filter((r) => !held(r)).map((r) => r.registrationId);
   const toggle = (id: string) => (on: boolean) => onChange(on ? [...selected, id] : selected.filter((x) => x !== id));
   const full = selected.length >= MAX_RUNNERS;
 
@@ -585,57 +596,11 @@ function NewOrderCard({
         variant="dark"
         className="mt-4 h-12! w-full text-16!"
         disabled={busy || selected.length === 0}
-        onClick={() =>
-          needsReview ? setReview(Object.fromEntries(chosen.map((r) => [r.registrationId, r.defaultItems]))) : void onCreate()
-        }
+        onClick={() => void onCreate()}
       >
-        {busy
-          ? "Creating…"
-          : `${needsReview ? "Review and create" : "Create order"} for ${selected.length} runner${selected.length === 1 ? "" : "s"}`}
+        {busy ? "Creating…" : `Create order for ${selected.length} runner${selected.length === 1 ? "" : "s"}`}
       </Button>
       {selected.length > 1 && <p className="mt-2 text-12 text-ink-tertiary">Groups go in a large pigeonhole.</p>}
-
-      {review && (
-        <Modal
-          open
-          title="Review the order"
-          subtitle="Read the desk remark, change the items if it asks for it, then create the order."
-          icon="kit"
-          width={560}
-          onClose={() => setReview(null)}
-          footer={
-            <div className="flex w-full items-center justify-end gap-2">
-              <span className="mr-auto text-12 text-ink-tertiary">
-                {(() => {
-                  const n = Object.values(review).reduce((sum, i) => sum + itemCount(i), 0);
-                  return `${n} item${n === 1 ? "" : "s"} in total`;
-                })()}
-              </span>
-              <Button onClick={() => setReview(null)} disabled={busy}>
-                Back
-              </Button>
-              <Button
-                variant="dark"
-                disabled={busy}
-                onClick={async () => {
-                  // Only the runners with a desk remark are sent: the others keep their usual items.
-                  const items = Object.fromEntries([...remarkIds].map((id) => [id, cleanItems(review[id])]));
-                  if (await onCreate(items)) setReview(null);
-                }}
-              >
-                {busy ? "Creating…" : "Create order"}
-              </Button>
-            </div>
-          }
-        >
-          <ItemEditor
-            runners={chosen.map((r) => ({ id: r.registrationId, name: r.name, bib: r.bib, note: r.deskRemark }))}
-            value={review}
-            editable={(id) => remarkIds.has(id)}
-            onChange={setReview}
-          />
-        </Modal>
-      )}
     </Card>
   );
 }

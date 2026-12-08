@@ -14,14 +14,14 @@ const STATIONS: { href: string; label: string; icon: IconName }[] = [
   { href: "/admin/kit/special", label: "Special tasks", icon: "sparkle" },
   { href: "/admin/kit/handover", label: "Corporate handover", icon: "handover" },
   { href: "/admin/kit/counter", label: "Expo counter", icon: "userCheck" },
-  { href: "/admin/kit/exceptions", label: "Exceptions desk", icon: "warning" },
+  { href: "/admin/kit/exceptions", label: "Support desk", icon: "warning" },
 ];
 
 // Order box labels and manifests print from the picker's screen (0047); the rest are on the Labels page.
 const LABEL_LINKS: { href: string; label: string }[] = [
   { href: "/admin/kit/labels", label: "Labels" },
   { href: "/admin/kit/labels?type=crates", label: "Print pigeonhole labels" },
-  { href: "/admin/kit/labels?type=cartons", label: "Print carton labels" },
+  { href: "/admin/kit/labels?type=stacks", label: "Print desk kit stack labels" },
 ];
 
 export default async function KitPage() {
