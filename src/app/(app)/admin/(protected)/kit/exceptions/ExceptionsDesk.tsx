@@ -131,8 +131,8 @@ function RunnerCard({
   const corporate = r.channel === "corporate";
   const corp = r.corporate;
   const part = corp?.state === "handed" ? corp.lastHandover : null;
-  // Expo bag collected, or (0048, choice H) kit_reg_collected: the runner's order was fulfilled.
-  const collected = r.bagStatus === "collected" || !!corp?.collected;
+  // Expo bag collected, or kit_reg_collected: the runner's order was fulfilled (corporate: 0048 choice H; expo: r.collected).
+  const collected = r.bagStatus === "collected" || !!corp?.collected || r.collected;
   const corporateText = corporate ? corpText(r.kitGroup, corp) : "Expo";
 
   async function run(body: Record<string, unknown>) {
@@ -151,7 +151,8 @@ function RunnerCard({
   }
 
   const bagTone: StatusTone = collected || r.bagStatus === "ready" ? "active" : "warning";
-  const canSwap = paid && !!r.tshirt && !collected;
+  // A child runner (0049) gets no T-shirt, even with a size set: nothing to swap.
+  const canSwap = paid && !r.child && !!r.tshirt && !collected;
   const canCollect = paid && !corporate && !collected;
   const fieldId = `desk-${r.registrationId}`;
 
@@ -164,7 +165,8 @@ function RunnerCard({
             <span className="font-mono text-14 font-normal text-ink-muted">{r.bib ?? ""}</span>
           </h2>
           <p className="mt-1 text-14 text-ink-tertiary">
-            {r.category} · T-shirt {r.tshirt ?? "-"} · {r.phone ?? "no phone"}
+            {r.category}
+            {r.child ? "" : ` · T-shirt ${r.tshirt ?? "-"}`} · {r.phone ?? "no phone"}
             {r.idLast4 ? ` · ID last 4: ${r.idLast4}` : ""}
           </p>
         </div>
@@ -174,6 +176,10 @@ function RunnerCard({
       <div className="mt-3 flex flex-wrap gap-2">
         <StatusPill tone={paid ? "active" : "expired"}>{paid ? "Paid" : r.paymentStatus}</StatusPill>
         <StatusPill tone={corporate ? "warning" : "pending"}>{corporateText}</StatusPill>
+        {/* 0049 (choice N): a child's kit is one SUPERHERO BIB, in place of the T-shirt line. */}
+        {r.child && (
+          <StatusPill tone={r.kitBib ? "info" : "expired"}>{r.kitBib ? "SUPERHERO BIB" : "SUPERHERO BIB: not ticked"}</StatusPill>
+        )}
         {part && (
           <StatusPill tone="active">
             Handed over to {part.receiverName}
@@ -187,7 +193,7 @@ function RunnerCard({
             Bag {r.bagCode}: {r.bagStatus?.replace("_", " ")}
             {r.bagStatus === "open" && r.boxTotal ? ` (${r.boxScanned}/${r.boxTotal})` : ""}
           </StatusPill>
-        ) : paid && !corporate ? (
+        ) : paid && !corporate && !r.child ? (
           <StatusPill tone="expired">No bag packed</StatusPill>
         ) : null}
         {r.shelfAddress && <StatusPill tone="pending">{r.shelfAddress}</StatusPill>}

@@ -41,6 +41,9 @@ type Result = { bookingCode: string | null; people: { name: string; bib: string 
  * "Other Registration" (0038): guests, crew, pacers registered straight from the backend. Every field
  * is optional; everyone on the form is one group (one booking code). They get BIBs from 70001 up,
  * use no race seat and count as no sale. The ticks decide what they collect at the expo.
+ * 0049 (choice M): the event's child category (fixed BIB label SUPERHERO, hidden from the online picker) can be
+ * chosen. A child's card asks only for the name, email, remarks and the BIB tick (a SUPERHERO BIB); phone, gender,
+ * T-shirt size and the T-shirt and bag ticks are hidden and sent as none.
  */
 export default function OtherRegistrationButton({ eventId, categories }: { eventId: string; categories: TicketCategory[] }) {
   const router = useRouter();
@@ -51,7 +54,9 @@ export default function OtherRegistrationButton({ eventId, categories }: { event
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
-  const races = categories.filter((c) => !c.hidden_from_picker);
+  const races = categories.filter((c) => !c.hidden_from_picker || c.bib_fixed_label === "SUPERHERO");
+  const childIds = new Set(categories.filter((c) => c.bib_fixed_label === "SUPERHERO").map((c) => c.id));
+  const isChild = (p: Person) => childIds.has(p.ticketCategoryId);
 
   function reset() {
     setPeople([emptyPerson()]);
@@ -74,7 +79,12 @@ export default function OtherRegistrationButton({ eventId, categories }: { event
       body: JSON.stringify({
         eventId,
         sendWhatsApp,
-        people: people.map((p) => ({ ...p, ticketCategoryId: p.ticketCategoryId || null })),
+        people: people.map((p) => ({
+          ...p,
+          ticketCategoryId: p.ticketCategoryId || null,
+          // A child gets a SUPERHERO BIB only: no phone, gender, size, T-shirt or bag (the route ignores them too).
+          ...(isChild(p) ? { phone: "", gender: "", tshirtSize: "", kitTshirt: false, kitBag: false } : {}),
+        })),
       }),
     }).catch(() => null);
     const body = res ? await res.json().catch(() => ({})) : {};
@@ -149,89 +159,107 @@ export default function OtherRegistrationButton({ eventId, categories }: { event
           <form id={formId} onSubmit={onSubmit} className="flex flex-col gap-4">
             <p className="text-14 text-ink-tertiary">
               For guests, crew and pacers. Every field is optional. Everyone on this form is one group with one booking code, gets a BIB from
-              70001 up (when BIB is ticked), uses no race seat and is not a sale.
+              70001 up (when BIB is ticked; a child runner gets SUPERHERO), uses no race seat and is not a sale.
             </p>
             {error && <Banner tone="danger">{error}</Banner>}
 
-            {people.map((p, i) => (
-              <fieldset key={i} className="grid grid-cols-1 gap-3 rounded-8 border border-line-secondary p-4">
-                <legend className="flex items-center gap-2 px-1 text-12 font-medium text-ink-secondary">
-                  Person {i + 1}
-                  {people.length > 1 && (
-                    <button
-                      type="button"
-                      className="text-12 font-medium text-[#D92D20]"
-                      onClick={() => setPeople((ps) => ps.filter((_, j) => j !== i))}
-                    >
-                      Remove
-                    </button>
+            {people.map((p, i) => {
+              const child = isChild(p);
+              return (
+                <fieldset key={i} className="grid grid-cols-1 gap-3 rounded-8 border border-line-secondary p-4">
+                  <legend className="flex items-center gap-2 px-1 text-12 font-medium text-ink-secondary">
+                    Person {i + 1}
+                    {people.length > 1 && (
+                      <button
+                        type="button"
+                        className="text-12 font-medium text-[#D92D20]"
+                        onClick={() => setPeople((ps) => ps.filter((_, j) => j !== i))}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </legend>
+                  <TextField label="Name" value={p.fullName} onChange={(e) => update(i, { fullName: e.target.value })} placeholder={`Guest ${i + 1}`} />
+                  {child ? (
+                    <TextField label="Email" type="email" value={p.email} onChange={(e) => update(i, { email: e.target.value })} />
+                  ) : (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <TextField
+                        label="Phone"
+                        inputMode="numeric"
+                        className="min-w-0"
+                        value={p.phone}
+                        onChange={(e) => update(i, { phone: e.target.value.replace(/\D/g, "").slice(0, 10) })}
+                        placeholder="10 digits"
+                      />
+                      <TextField label="Email" type="email" className="min-w-0" value={p.email} onChange={(e) => update(i, { email: e.target.value })} />
+                    </div>
                   )}
-                </legend>
-                <TextField label="Name" value={p.fullName} onChange={(e) => update(i, { fullName: e.target.value })} placeholder={`Guest ${i + 1}`} />
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <TextField
-                    label="Phone"
-                    inputMode="numeric"
-                    className="min-w-0"
-                    value={p.phone}
-                    onChange={(e) => update(i, { phone: e.target.value.replace(/\D/g, "").slice(0, 10) })}
-                    placeholder="10 digits"
-                  />
-                  <TextField label="Email" type="email" className="min-w-0" value={p.email} onChange={(e) => update(i, { email: e.target.value })} />
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <Native
-                    id={`${formId}-${i}-cat`}
-                    label="Race"
-                    value={p.ticketCategoryId}
-                    onChange={(v) => update(i, { ticketCategoryId: v })}
-                    options={[{ value: "", label: "None (Other)" }, ...races.map((c) => ({ value: c.id, label: c.name }))]}
-                  />
-                  <Native
-                    id={`${formId}-${i}-gender`}
-                    label="Gender"
-                    value={p.gender}
-                    onChange={(v) => update(i, { gender: v })}
-                    options={[{ value: "", label: "—" }, ...GENDERS.map((g) => ({ value: g, label: g }))]}
-                  />
-                  <Native
-                    id={`${formId}-${i}-size`}
-                    label="T-shirt size"
-                    value={p.tshirtSize}
-                    onChange={(v) => update(i, { tshirtSize: v })}
-                    options={[{ value: "", label: "No size" }, ...TSHIRT_SIZES.map((s) => ({ value: s, label: s }))]}
-                  />
-                </div>
-                <div>
-                  <FieldLabel label="Gets at the expo" />
-                  <div className="flex flex-wrap gap-x-5 gap-y-2">
-                    <Checkbox checked={p.kitBib} onChange={(v) => update(i, { kitBib: v })} label="BIB" />
-                    <Checkbox checked={p.kitTshirt} onChange={(v) => update(i, { kitTshirt: v })} label="T-shirt" />
-                    <Checkbox checked={p.kitBag} onChange={(v) => update(i, { kitBag: v })} label="Kit bag" />
+                  <div className={`grid grid-cols-1 gap-3 ${child ? "" : "sm:grid-cols-3"}`}>
+                    <Native
+                      id={`${formId}-${i}-cat`}
+                      label="Race"
+                      value={p.ticketCategoryId}
+                      onChange={(v) => update(i, { ticketCategoryId: v })}
+                      options={[{ value: "", label: "None (Other)" }, ...races.map((c) => ({ value: c.id, label: c.name }))]}
+                    />
+                    {!child && (
+                      <>
+                        <Native
+                          id={`${formId}-${i}-gender`}
+                          label="Gender"
+                          value={p.gender}
+                          onChange={(v) => update(i, { gender: v })}
+                          options={[{ value: "", label: "—" }, ...GENDERS.map((g) => ({ value: g, label: g }))]}
+                        />
+                        <Native
+                          id={`${formId}-${i}-size`}
+                          label="T-shirt size"
+                          value={p.tshirtSize}
+                          onChange={(v) => update(i, { tshirtSize: v })}
+                          options={[{ value: "", label: "No size" }, ...TSHIRT_SIZES.map((s) => ({ value: s, label: s }))]}
+                        />
+                      </>
+                    )}
                   </div>
-                  {p.kitTshirt && !p.tshirtSize && <p className="mt-1 text-12 text-on-tint-orange">No size: no T-shirt in the kit order.</p>}
-                  {!p.kitBib && !p.kitTshirt && !p.kitBag && (
-                    <p className="mt-1 text-12 text-ink-tertiary">Nothing to collect: the desk can&apos;t make an order for them.</p>
-                  )}
-                </div>
-                <TextArea
-                  label="Special remark (for a super user)"
-                  rows={2}
-                  maxLength={500}
-                  value={p.specialRemark}
-                  onChange={(e) => update(i, { specialRemark: e.target.value })}
-                  placeholder="Optional"
-                />
-                <TextArea
-                  label="Desk remark"
-                  rows={2}
-                  maxLength={500}
-                  value={p.deskRemark}
-                  onChange={(e) => update(i, { deskRemark: e.target.value })}
-                  placeholder="Optional"
-                />
-              </fieldset>
-            ))}
+                  <div>
+                    <FieldLabel label="Gets at the expo" />
+                    <div className="flex flex-wrap gap-x-5 gap-y-2">
+                      <Checkbox checked={p.kitBib} onChange={(v) => update(i, { kitBib: v })} label={child ? "SUPERHERO BIB" : "BIB"} />
+                      {!child && (
+                        <>
+                          <Checkbox checked={p.kitTshirt} onChange={(v) => update(i, { kitTshirt: v })} label="T-shirt" />
+                          <Checkbox checked={p.kitBag} onChange={(v) => update(i, { kitBag: v })} label="Kit bag" />
+                        </>
+                      )}
+                    </div>
+                    {child && <p className="mt-1 text-12 text-ink-tertiary">A child runner gets a SUPERHERO BIB only: no T-shirt, no kit bag.</p>}
+                    {!child && p.kitTshirt && !p.tshirtSize && (
+                      <p className="mt-1 text-12 text-on-tint-orange">No size: no T-shirt in the kit order.</p>
+                    )}
+                    {(child ? !p.kitBib : !p.kitBib && !p.kitTshirt && !p.kitBag) && (
+                      <p className="mt-1 text-12 text-ink-tertiary">Nothing to collect: the desk can&apos;t make an order for them.</p>
+                    )}
+                  </div>
+                  <TextArea
+                    label="Special remark (for a super user)"
+                    rows={2}
+                    maxLength={500}
+                    value={p.specialRemark}
+                    onChange={(e) => update(i, { specialRemark: e.target.value })}
+                    placeholder="Optional"
+                  />
+                  <TextArea
+                    label="Desk remark"
+                    rows={2}
+                    maxLength={500}
+                    value={p.deskRemark}
+                    onChange={(e) => update(i, { deskRemark: e.target.value })}
+                    placeholder="Optional"
+                  />
+                </fieldset>
+              );
+            })}
 
             {people.length < 20 && (
               <Button type="button" size="sm" onClick={() => setPeople((ps) => [...ps, emptyPerson()])} className="self-start">

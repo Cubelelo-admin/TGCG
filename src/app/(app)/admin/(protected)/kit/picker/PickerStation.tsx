@@ -5,7 +5,7 @@ import { Button, Card, Checkbox, Icon, StatusPill } from "@/components/ds";
 import type { ExpoKind, PickerState, PickerTask, TaskScanResult } from "@/lib/expo";
 import { ResultBanner, alertFrom, type Alert, type AlertTone } from "../ScanInput";
 import { KIND_LABEL, buzz, chime, postExpo, useLatestReply, usePoll } from "../expo-client";
-import { PICKER_ITEMS, isPickerItem, itemNoun } from "@/lib/corporate-shared";
+import { PICKER_ITEMS, isCorpItem, itemNoun } from "@/lib/corporate-shared";
 import TaskScreen from "./TaskScreen";
 import CorporateTask from "./CorporateTask";
 import { itemCount } from "./steps";
@@ -336,7 +336,8 @@ export default function PickerStation({ eventId }: { eventId: string }) {
       {task?.status === "offered" && (
         <OfferCard
           task={task}
-          notMine={!task.corp && !mySpecialties.includes(task.kind)}
+          // An expo task's kind is an expo item; only a corporate task can be a SUPERHERO BIB (0049).
+          notMine={!task.corp && !(mySpecialties as readonly string[]).includes(task.kind)}
           secondsLeft={secondsLeft(task.offerExpiresAt, now + offset)}
           busy={busy}
           onAccept={() => act({ action: "accept", taskId: task.id }, "done", "Accepted")}
@@ -386,7 +387,7 @@ function OfferCard({
               {KIND_LABEL[task.kind]} · <span className="font-mono">{task.orderCode}</span>
             </p>
             <p className="mt-1 text-18 font-semibold text-ink">
-              {isPickerItem(task.kind) ? itemNoun(task.kind, corp.due) : count}
+              {isCorpItem(task.kind) ? itemNoun(task.kind, corp.due) : count}
               {task.kind === "tshirt" && corp.sizes > 0 ? `, ${corp.sizes} ${corp.sizes === 1 ? "size" : "sizes"}` : ""}
             </p>
           </div>

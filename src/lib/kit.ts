@@ -89,6 +89,12 @@ export interface DeskRunner extends KitRunnerLookup {
   phone: string | null;
   boxScanned: number | null;
   boxTotal: number | null;
+  /** 0049 (choice N): a child runner (the SUPERHERO category, or BIB SUPERHERO). Their kit is one SUPERHERO BIB. */
+  child: boolean;
+  /** The BIB tick (0038): for a child, whether they get a SUPERHERO BIB. */
+  kitBib: boolean;
+  /** An expo runner whose kit order was handed over (kit_reg_collected). Corporate runners use `corporate.collected`. */
+  collected: boolean;
 }
 
 /**
@@ -103,7 +109,7 @@ export async function searchDeskRunners(eventId: string, term: string): Promise<
   const { data, error } = await supabase
     .from("registrations")
     .select(
-      "id, full_name, phone, payment_status, registration_code, bib_number, tshirt_size, aadhar_number, kit_channel, kit_group, ticket_categories(name), kit_boxes(code, status, shelf_address, kind, kit_items(scanned_at))"
+      "id, full_name, phone, payment_status, registration_code, bib_number, tshirt_size, aadhar_number, kit_channel, kit_group, kit_bib, ticket_categories(name, bib_fixed_label), kit_boxes(code, status, shelf_address, kind, kit_items(scanned_at))"
     )
     .eq("event_id", eventId)
     .or(filter)
@@ -114,9 +120,23 @@ export async function searchDeskRunners(eventId: string, term: string): Promise<
     return [];
   }
 
-  const corporate = await corporateStatusFor((data ?? []).map((r) => r.id as string));
+  const rows = data ?? [];
+  // Expo runners handed over at a desk (0037+ orders) have no collected bag box: ask kit_reg_collected,
+  // as corporateStatusFor does for corporate runners. At most 10 rows (the limit above).
+  const [corporate, expoCollected] = await Promise.all([
+    corporateStatusFor(rows.map((r) => r.id as string)),
+    Promise.all(
+      rows
+        .filter((r) => r.kit_channel !== "corporate" && r.payment_status === "paid")
+        .map(async (r) => {
+          const { data: done, error: rpcError } = await supabase.rpc("kit_reg_collected", { p_reg: r.id });
+          if (rpcError) console.error("desk search: kit_reg_collected failed", r.id, rpcError);
+          return [r.id as string, done === true] as const;
+        })
+    ).then((pairs) => new Map(pairs)),
+  ]);
 
-  return (data ?? []).map((row) => {
+  return rows.map((row) => {
     const boxes = (row.kit_boxes ?? []) as unknown as {
       code: string;
       status: KitBoxStatus;
@@ -125,8 +145,10 @@ export async function searchDeskRunners(eventId: string, term: string): Promise<
       kit_items: { scanned_at: string | null }[];
     }[];
     const bag = boxes.find((b) => b.kind === "expo_bag") ?? null;
-    const cat = row.ticket_categories as unknown as { name: string } | null;
+    const cat = row.ticket_categories as unknown as { name: string; bib_fixed_label: string | null } | null;
     const aadhar = (row.aadhar_number as string | null)?.replace(/\D/g, "") ?? "";
+    // An Other child with BIB unticked has no BIB number, so the category's label decides too.
+    const child = row.bib_number === "SUPERHERO" || cat?.bib_fixed_label === "SUPERHERO";
     return {
       registrationId: row.id,
       name: row.full_name,
@@ -145,6 +167,9 @@ export async function searchDeskRunners(eventId: string, term: string): Promise<
       phone: row.phone,
       boxScanned: bag ? bag.kit_items.filter((i) => i.scanned_at).length : null,
       boxTotal: bag ? bag.kit_items.length : null,
+      child,
+      kitBib: row.kit_bib !== false,
+      collected: expoCollected.get(row.id as string) ?? false,
     };
   });
 }

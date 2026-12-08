@@ -156,9 +156,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   const currentCategory = current.ticket_categories as unknown as CurrentCategory;
-  // An Other Registration (0038) in the hidden "Other" category is not a child runner.
+  // An Other Registration (0038) in the hidden "Other" category is not a child runner. 0049: a row in the child
+  // category (fixed BIB label SUPERHERO) is one whatever its payment method: an Other Registration made there gets the
+  // child's short form, and its category stays fixed.
   const isOther = current.payment_method === "other";
-  const isChildRunner = (currentCategory?.hidden_from_picker ?? false) && !isOther;
+  const isChildRunner =
+    currentCategory?.bib_fixed_label === "SUPERHERO" || ((currentCategory?.hidden_from_picker ?? false) && !isOther);
 
   const schema = isChildRunner
     ? baseUpdateSchema

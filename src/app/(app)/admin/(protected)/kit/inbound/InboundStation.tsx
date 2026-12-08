@@ -19,7 +19,14 @@ interface InboundBoard {
 }
 
 /** Short names for the item picker. */
-const PICK_NAME: Record<CreateItem, string> = { tshirt: "T-shirt", bag: "Bag", bottle: "Bottle", napkin: "Napkin", clip: "Bib clips" };
+const PICK_NAME: Record<CreateItem, string> = {
+  tshirt: "T-shirt",
+  superhero: "SUPERHERO BIB",
+  bag: "Bag",
+  bottle: "Bottle",
+  napkin: "Napkin",
+  clip: "Bib clips",
+};
 
 /** A whole number from a text field, or null when it isn't one. */
 const int = (v: string) => (/^\d+$/.test(v.trim()) ? Number(v.trim()) : null);

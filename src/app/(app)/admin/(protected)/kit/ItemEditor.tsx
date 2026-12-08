@@ -16,7 +16,7 @@ export interface EditorRunner {
   note?: string | null;
 }
 
-/** "BIB · T-shirt M ×2, L · 2 kit bags", or "Nothing". */
+/** "BIB · T-shirt M ×2, L · 2 kit bags", "SUPERHERO BIB" (a child, 0049), or "Nothing". */
 export function itemsSummary(items: RunnerItems): string {
   const shirts = Object.entries(items.tshirt)
     .filter(([, n]) => n > 0)
@@ -26,16 +26,23 @@ export function itemsSummary(items: RunnerItems): string {
     items.bib ? "BIB" : null,
     shirts.length ? `T-shirt ${shirts.join(", ")}` : null,
     items.bags ? `${items.bags} kit bag${items.bags === 1 ? "" : "s"}` : null,
+    items.superhero ? "SUPERHERO BIB" : null,
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : "Nothing";
 }
 
 /** Items left after an edit: zero rows dropped, so the request only carries what is given. */
 export function cleanItems(items: RunnerItems): RunnerItems {
-  return { bib: items.bib, tshirt: Object.fromEntries(Object.entries(items.tshirt).filter(([, n]) => n > 0)), bags: items.bags };
+  return {
+    bib: items.bib,
+    tshirt: Object.fromEntries(Object.entries(items.tshirt).filter(([, n]) => n > 0)),
+    bags: items.bags,
+    superhero: items.superhero ?? 0,
+  };
 }
 
-export const itemCount = (i: RunnerItems) => i.bib + Object.values(i.tshirt).reduce((s, n) => s + n, 0) + i.bags;
+export const itemCount = (i: RunnerItems) =>
+  i.bib + Object.values(i.tshirt).reduce((s, n) => s + n, 0) + i.bags + (i.superhero ?? 0);
 
 function Stepper({
   value,
@@ -69,6 +76,7 @@ function Stepper({
  * The items of an order, runner by runner, with + / − (0038). The desk uses it before creating an
  * order (runners with a desk remark), a super user on an open order. Runners that can't be edited
  * are listed read-only. The server checks every limit again (kit_check_items).
+ * A child runner (BIB SUPERHERO, 0049 choice N) has one row only: SUPERHERO BIB, 0 or 1.
  */
 export default function ItemEditor({
   runners,
@@ -88,8 +96,9 @@ export default function ItemEditor({
   return (
     <ul className="flex flex-col gap-4">
       {runners.map((r) => {
-        const items = value[r.id] ?? { bib: 0, tshirt: {}, bags: 0 };
+        const items: RunnerItems = value[r.id] ?? { bib: 0, tshirt: {}, bags: 0, superhero: 0 };
         const canEdit = editable(r.id);
+        const child = r.bib === "SUPERHERO";
         const hasBib = Boolean(r.bib && r.bib !== "SUPERHERO");
         const shirtTotal = Object.values(items.tshirt).reduce((s, n) => s + n, 0);
         const listed = SIZES.filter((s) => s in items.tshirt);
@@ -105,6 +114,16 @@ export default function ItemEditor({
             )}
             {!canEdit ? (
               <p className="mt-2 text-14 text-ink-tertiary">{itemsSummary(items)}</p>
+            ) : child ? (
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <span className="text-14 text-ink-secondary">SUPERHERO BIB</span>
+                <Stepper
+                  label="SUPERHERO BIB"
+                  value={items.superhero ?? 0}
+                  max={1}
+                  onChange={(n) => set(r.id, { ...items, superhero: n as 0 | 1 })}
+                />
+              </div>
             ) : (
               <div className="mt-3 flex flex-col gap-2.5">
                 <div className="flex items-center justify-between gap-3">

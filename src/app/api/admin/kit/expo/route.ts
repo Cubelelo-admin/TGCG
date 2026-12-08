@@ -27,9 +27,10 @@ export const runtime = "nodejs";
  * the station or specialties their screen sends are ignored. Admins are not restricted.
  * Every scan during a picker's task goes to task-scan (kit_task_scan, 0035), one call per scan. pick-bin, pick-item and
  * put-away stay so a phone still on the old screen keeps working; the new screen doesn't use them.
- * Kit flow v2 (0037): fulfil is the desk's 3-scan handover (kit_handover: pigeonhole, bag box × bags, runner's QR), and
- * each runner then gets the "kit collected" WhatsApp after the response. Restock refills a box from a carton (refill).
- * Stock settings, cartons, count corrections and desk setup are admin-only.
+ * Kit flow v2 (0037): fulfil is the desk's handover (pigeonhole, bag box × bags, runner's QR), and each runner then gets
+ * the "kit collected" WhatsApp after the response. Since 0049 it calls kit_expo_handover, which adds the SUPERHERO BIB
+ * code scanned once per child (heroCode, heroes); 0038's kit_handover stays in the database, unused here. Restock refills a box from a carton (refill).
+ * Stock settings, the SUPERHERO stack size (0049), cartons, count corrections and desk setup are admin-only.
  * Remarks (0038): create-order may carry edited items for runners with a desk remark (kit_create_order checks it).
  * Special tasks and editing an open order: admins, and volunteers the admin made Super user, whatever their role.
  */
@@ -41,12 +42,16 @@ const eventId = uuid;
 const code = z.string().trim().min(1).max(60);
 const station = z.string().trim().min(1).max(10);
 const kind = z.enum(["bib", "tshirt", "pack", "bag", "bottle", "napkin", "clip"]);
-/** One runner's items (0038): BIB 0/1, T-shirts per size, kit bags. kit_check_items checks it again. */
+/**
+ * One runner's items (0038): BIB 0/1, T-shirts per size, kit bags, and (0049) a child runner's SUPERHERO BIB 0/1
+ * (missing = 0, so a screen from before 0049 still works). kit_check_items checks it again.
+ */
 const runnerItems = z.object({
   bib: z.union([z.literal(0), z.literal(1)]),
   // partialRecord: in Zod 4 a record keyed by an enum needs every key; only the sizes given are sent.
   tshirt: z.partialRecord(z.enum(TSHIRT_SIZES_ORDER), z.number().int().min(0).max(5)),
   bags: z.number().int().min(0).max(5),
+  superhero: z.union([z.literal(0), z.literal(1)]).default(0),
 });
 const itemsByRunner = z.record(uuid, runnerItems);
 
@@ -62,13 +67,16 @@ const bodySchema = z.discriminatedUnion("action", [
     items: itemsByRunner.optional(),
   }),
   z.object({ action: z.literal("order-preview"), eventId, code }),
-  // bagCode / bags / runnerCode: the handover's 2nd and 3rd scans (0037). Missing = a screen from before the update.
+  // bagCode / bags / runnerCode: the handover's bag and runner scans (0037); heroCode / heroes: the SUPERHERO BIB code
+  // and how many times it was scanned (0049). Missing = a screen from before the update.
   z.object({
     action: z.literal("fulfil"),
     eventId,
     code,
     bagCode: z.string().trim().max(60).nullable().optional(),
     bags: z.number().int().min(0).max(20).optional(),
+    heroCode: z.string().trim().max(200).nullable().optional(),
+    heroes: z.number().int().min(0).max(20).optional(),
     runnerCode: z.string().trim().max(60).optional(),
   }),
   // support
@@ -112,6 +120,8 @@ const bodySchema = z.discriminatedUnion("action", [
     qty: z.number().int().min(1).max(1000),
     count: z.number().int().min(1).max(200),
   }),
+  // 0049 (choice E): SUPERHERO BIBs per desk stack (its own Save: 0037's stock-settings is unchanged).
+  z.object({ action: z.literal("hero-stack"), eventId, cap: z.number().int().min(1).max(10000) }),
   z.object({ action: z.literal("stock-set"), eventId, code, count: z.number().int().min(0).max(100000) }),
   z.object({
     action: z.literal("setup-desks"),
@@ -238,21 +248,24 @@ export async function POST(request: Request) {
         const refused = order ? otherDesk(order) : myDesk ? null : NO_DESK;
         if (refused) return NextResponse.json({ ok: false, message: refused });
       }
-      if (body.runnerCode === undefined || body.bags === undefined) {
+      // A desk screen from before 0049 sends no heroes: it can't scan the SUPERHERO BIBs.
+      if (body.runnerCode === undefined || body.bags === undefined || body.heroes === undefined) {
         return NextResponse.json({ ok: false, message: "This screen is out of date: reload the page" });
       }
-      const { data, error } = await supabase.rpc("kit_handover", {
+      const { data, error } = await supabase.rpc("kit_expo_handover", {
         p_event_id: body.eventId,
         p_code: body.code,
         p_bag_code: body.bagCode ?? null,
         p_bags: body.bags,
+        p_hero_code: body.heroCode ?? null,
+        p_heroes: body.heroes,
         p_runner_code: body.runnerCode,
         p_admin: email,
       });
       if (error) {
         const lock = lockMessage(error);
         if (lock) return NextResponse.json({ ok: false, message: lock }, { status: 409 });
-        console.error("kit_handover failed", error);
+        console.error("kit_expo_handover failed", error);
         return NextResponse.json({ ok: false, message: "Server error: try again" }, { status: 500 });
       }
       const result = data as RpcResult & { registrationIds?: string[] };
@@ -369,6 +382,9 @@ export async function POST(request: Request) {
         p_count: body.count,
         p_admin: email,
       });
+
+    case "hero-stack":
+      return rpc("kit_hero_stack_save", { p_event_id: body.eventId, p_cap: body.cap, p_admin: email });
 
     case "stock-set":
       return rpc("kit_stock_set", { p_event_id: body.eventId, p_code: body.code, p_count: body.count, p_admin: email });

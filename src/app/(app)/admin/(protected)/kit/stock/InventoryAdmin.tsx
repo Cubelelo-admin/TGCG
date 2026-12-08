@@ -15,6 +15,8 @@ export interface InventorySetup {
   ready: boolean;
   items: InvItemSetup[];
   codes: TshirtCode[];
+  /** 0049: the learned SUPERHERO BIB code, null = not learned yet. */
+  heroCode: string | null;
   locations: InvLocation[];
   zones: InvZone[];
   folders: BibFolder[];
@@ -73,7 +75,7 @@ export default function InventoryAdmin({ eventId, initial }: { eventId: string; 
       <PrintPicker eventId={eventId} jobs={print.jobs} now={print.now} className="max-w-xl" />
       <ItemsCard items={setup.items} run={run} />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <CodesCard codes={setup.codes} run={run} />
+        <CodesCard codes={setup.codes} heroCode={setup.heroCode} run={run} />
         <StockCard stock={setup.stock} />
       </div>
       <LocationsCard locations={setup.locations} run={run} send={send} />
@@ -143,7 +145,7 @@ function ItemsCard({ items, run }: { items: InvItemSetup[]; run: Run }) {
       <p className="-mt-2 mb-3 text-14 text-ink-tertiary">
         Lot sizes are the box sizes inbound is offered (any other number can still be typed). Weighing lets a picker count an item by
         weight (Part 2): unit weight is one item in grams; the tolerance is how far the weighed count may be off. T-shirts and BIBs are
-        scanned, not weighed.
+        scanned and SUPERHERO BIBs counted: none of them is weighed.
       </p>
       <ul className="divide-y divide-line-secondary">
         {items.map((it) => (
@@ -161,7 +163,8 @@ function ItemRow({ item, run }: { item: InvItemSetup; run: Run }) {
   const [tol, setTol] = useState(String(item.tolerancePct));
   const [busy, setBusy] = useState(false);
   const [alert, setAlert] = useState<Alert | null>(null);
-  const coded = item.item === "tshirt" || item.item === "bib";
+  // Never weighed: T-shirts and BIBs are scanned, SUPERHERO BIBs counted (0049; kit_inv_item_save refuses it too).
+  const coded = item.item === "tshirt" || item.item === "bib" || item.item === "superhero";
   const parts = lots.split(/[\s,]+/).filter(Boolean);
   const lotNums = parts.map(int);
   const lotsOk = lotNums.every((n) => n !== null);
@@ -186,7 +189,7 @@ function ItemRow({ item, run }: { item: InvItemSetup; run: Run }) {
   return (
     <li className="py-3">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-        <p className="w-28 shrink-0 text-16 font-semibold text-ink lg:pb-2">{item.name}</p>
+        <p className="w-32 shrink-0 text-16 font-semibold text-ink lg:pb-2">{item.name}</p>
         <TextField label="Lot sizes" placeholder="e.g. 50, 100" value={lots} onChange={(e) => setLots(e.target.value)} className="lg:w-48" />
         <div className="lg:pb-2">
           <Checkbox
@@ -217,10 +220,11 @@ function ItemRow({ item, run }: { item: InvItemSetup; run: Run }) {
 
 /* ---------------------------------------------------------- T-shirt codes */
 
-function CodesCard({ codes, run }: { codes: TshirtCode[]; run: Run }) {
+function CodesCard({ codes, heroCode, run }: { codes: TshirtCode[]; heroCode: string | null; run: Run }) {
   const [size, setSize] = useState<Size>("M");
   const [busy, setBusy] = useState(false);
   const [alert, setAlert] = useState<Alert | null>(null);
+  const [heroAlert, setHeroAlert] = useState<Alert | null>(null);
 
   async function learn(code: string) {
     setBusy(true);
@@ -229,8 +233,15 @@ function CodesCard({ codes, run }: { codes: TshirtCode[]; run: Run }) {
     setAlert(res.alert);
   }
 
+  async function learnHero(code: string) {
+    setBusy(true);
+    const res = await run({ action: "hero-learn", code });
+    setBusy(false);
+    setHeroAlert(res.alert);
+  }
+
   return (
-    <Card title="T-shirt codes">
+    <Card title="Item codes">
       <p className="-mt-2 mb-3 text-14 text-ink-tertiary">
         Every shirt of a size carries the same QR. Pick the size, then scan one sample shirt of it (a USB scanner, the camera, or type it).
       </p>
@@ -258,6 +269,24 @@ function CodesCard({ codes, run }: { codes: TshirtCode[]; run: Run }) {
           </li>
         ))}
       </ul>
+
+      <div className="mt-5 border-t border-line-secondary pt-4">
+        <p className="text-16 font-semibold text-ink">SUPERHERO BIB code</p>
+        <p className="mt-1 mb-3 text-14 text-ink-tertiary">
+          Every child runner&apos;s SUPERHERO BIB carries the same barcode. Scan one; the desk then scans it once for each child.
+        </p>
+        <p className="mb-3 text-14">
+          {heroCode ? (
+            <span className="font-mono text-ink" title={heroCode}>
+              {heroCode}
+            </span>
+          ) : (
+            <span className="text-ink-muted">Not learned yet</span>
+          )}
+        </p>
+        <ScanInput label={heroCode ? "Scan a SUPERHERO BIB to replace the code" : "Scan a SUPERHERO BIB"} onScan={learnHero} disabled={busy} />
+        <ResultBanner banner={heroAlert} className="mt-3" />
+      </div>
     </Card>
   );
 }

@@ -48,8 +48,12 @@ export default function EditRegistrationButton({
   // switch target either. Every other category is a valid target, across
   // competitive and non-competitive (0024).
   // An Other Registration may sit in the hidden "Other" category (0038): it is not a child runner.
+  // 0049: a row in the child category (fixed BIB label SUPERHERO) is a child runner whatever its payment method, so
+  // an Other Registration made there gets the same short form and the same fixed category.
   const isOther = registration.payment_method === "other";
-  const isChildRunner = (registration.ticket_categories?.hidden_from_picker ?? false) && !isOther;
+  const inChildCategory =
+    categories.find((c) => c.id === registration.ticket_category_id)?.bib_fixed_label === "SUPERHERO";
+  const isChildRunner = inChildCategory || ((registration.ticket_categories?.hidden_from_picker ?? false) && !isOther);
   const switchableCategories = categories.filter((c) => !c.hidden_from_picker);
   const categoryGroups = (["competitive", "non_competitive"] as const)
     .map((group) => ({ group, options: switchableCategories.filter((c) => c.group === group) }))
@@ -158,9 +162,12 @@ export default function EditRegistrationButton({
       specialRemark: form.specialRemark,
       deskRemark: form.deskRemark,
       kitBib: form.kitBib,
-      kitTshirt: form.kitTshirt,
-      kitBag: form.kitBag,
     };
+    // A child gets a SUPERHERO BIB only (0049): their T-shirt and bag ticks aren't shown, so they're left as they are.
+    if (!isChildRunner) {
+      body.kitTshirt = form.kitTshirt;
+      body.kitBag = form.kitBag;
+    }
     if (!isChildRunner) {
       body.phone = form.phone;
       body.gender = form.gender;
@@ -458,11 +465,23 @@ export default function EditRegistrationButton({
               <div>
                 <FieldLabel label="Collects at the expo" />
                 <div className="flex flex-wrap gap-x-5 gap-y-2">
-                  <Checkbox checked={form.kitBib} onChange={(v) => setForm((f) => ({ ...f, kitBib: v }))} label="BIB" />
-                  <Checkbox checked={form.kitTshirt} onChange={(v) => setForm((f) => ({ ...f, kitTshirt: v }))} label="T-shirt" />
-                  <Checkbox checked={form.kitBag} onChange={(v) => setForm((f) => ({ ...f, kitBag: v }))} label="Kit bag" />
+                  <Checkbox
+                    checked={form.kitBib}
+                    onChange={(v) => setForm((f) => ({ ...f, kitBib: v }))}
+                    label={isChildRunner ? "SUPERHERO BIB" : "BIB"}
+                  />
+                  {!isChildRunner && (
+                    <>
+                      <Checkbox checked={form.kitTshirt} onChange={(v) => setForm((f) => ({ ...f, kitTshirt: v }))} label="T-shirt" />
+                      <Checkbox checked={form.kitBag} onChange={(v) => setForm((f) => ({ ...f, kitBag: v }))} label="Kit bag" />
+                    </>
+                  )}
                 </div>
-                <p className="mt-1 text-12 text-ink-tertiary">Unticked items stay out of the kit order. Unticking BIB keeps an existing BIB number.</p>
+                <p className="mt-1 text-12 text-ink-tertiary">
+                  {isChildRunner
+                    ? "A child runner gets a SUPERHERO BIB only: no T-shirt, no kit bag. Unticking it leaves nothing to collect."
+                    : "Unticked items stay out of the kit order. Unticking BIB keeps an existing BIB number."}
+                </p>
               </div>
               <div>
                 <TextArea

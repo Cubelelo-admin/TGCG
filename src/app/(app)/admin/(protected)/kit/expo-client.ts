@@ -12,6 +12,7 @@ export const KIND_LABEL: Record<TaskKind, string> = {
   bottle: "Bottle",
   napkin: "Napkin",
   clip: "Bib clips",
+  superhero: "SUPERHERO BIB",
 };
 
 /** POST to the expo API. Never throws: network / auth problems come back as {ok:false, message}. */

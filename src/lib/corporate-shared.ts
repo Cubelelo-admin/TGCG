@@ -21,35 +21,61 @@ export const PICKER_ITEM_LABEL: Record<PickerItem, string> = {
 
 export const isPickerItem = (x: string): x is PickerItem => (PICKER_ITEMS as readonly string[]).includes(x);
 
-/** Same names as kit_inv_item_name (0046), so the screens read like the SQL messages. */
-export const CORP_ITEM_NAME: Record<PickerItem, string> = {
+/**
+ * A corporate order's items (0049): the picker items plus the child runners' SUPERHERO BIB. A corporate task's kind,
+ * need, box line and short are one of them. superhero is not a picker specialty (choice I): PICKER_FOR names the
+ * specialty that serves it.
+ */
+export const CORP_ITEMS = [...PICKER_ITEMS, "superhero"] as const;
+export type CorpItem = (typeof CORP_ITEMS)[number];
+
+export const isCorpItem = (x: string): x is CorpItem => (CORP_ITEMS as readonly string[]).includes(x);
+
+/** The words on the item pills: PICKER_ITEM_LABEL plus the SUPERHERO BIB. */
+export const CORP_ITEM_LABEL: Record<CorpItem, string> = { ...PICKER_ITEM_LABEL, superhero: "SUPERHERO BIB" };
+
+/** The picker specialty a corporate task is offered by (kit_dispatch, 0049): a SUPERHERO BIB task goes to BIB pickers. */
+export const PICKER_FOR: Record<CorpItem, PickerItem> = {
+  bib: "bib",
+  tshirt: "tshirt",
+  bag: "bag",
+  bottle: "bottle",
+  napkin: "napkin",
+  clip: "clip",
+  superhero: "bib",
+};
+
+/** Same names as kit_inv_item_name (0046, 0049), so the screens read like the SQL messages. */
+export const CORP_ITEM_NAME: Record<CorpItem, string> = {
   tshirt: "T-shirt",
   bib: "BIB",
   bag: "Bag",
   bottle: "Bottle",
   napkin: "Napkin",
   clip: "Bib clip set",
+  superhero: "SUPERHERO BIB",
 };
 
-const NOUN: Record<PickerItem, [string, string]> = {
+const NOUN: Record<CorpItem, [string, string]> = {
   bib: ["BIB", "BIBs"],
   tshirt: ["T-shirt", "T-shirts"],
   bag: ["bag", "bags"],
   bottle: ["bottle", "bottles"],
   napkin: ["napkin", "napkins"],
   clip: ["bib clip set", "bib clip sets"],
+  superhero: ["SUPERHERO BIB", "SUPERHERO BIBs"],
 };
 
 /** "1,000" (the SQL's kit_n). */
 export const fmt = (n: number) => n.toLocaleString("en-IN");
 
-/** "1,000 bottles", "1 BIB". */
-export function itemNoun(item: PickerItem, n: number): string {
+/** "1,000 bottles", "1 BIB", "3 SUPERHERO BIBs". */
+export function itemNoun(item: CorpItem, n: number): string {
   return `${fmt(n)} ${NOUN[item][n === 1 ? 0 : 1]}`;
 }
 
-/** Order the items are listed in (the order kit_corp_order_create makes the tasks). */
-export const CORP_ITEM_ORDER: PickerItem[] = ["tshirt", "bib", "bottle", "bag", "napkin", "clip"];
+/** Order the items are listed in (the order kit_corp_order_create makes the tasks; 0049 choice H). */
+export const CORP_ITEM_ORDER: CorpItem[] = ["tshirt", "bib", "superhero", "bottle", "bag", "napkin", "clip"];
 
 /* ------------------------------------------------------------------ the picker's task */
 
@@ -87,7 +113,7 @@ export type CorpLineHow = "whole" | "scan" | "typed" | "weighed" | "bib";
 
 export interface CorpLine {
   id: number;
-  item: PickerItem;
+  item: CorpItem;
   size: string | null;
   qty: number;
   how: CorpLineHow;
@@ -128,7 +154,7 @@ export interface CorpDue {
 export interface CorpTaskView {
   id: string;
   status: "queued" | "offered" | "accepted" | "done" | "cancelled";
-  item: PickerItem;
+  item: CorpItem;
   orderCode: string;
   company: string;
   /** A row per size for T-shirts, one row otherwise. */
@@ -162,7 +188,7 @@ export function corpStep(t: CorpTaskView): CorpStep {
 /* ------------------------------------------------------------------ the Kit page */
 
 export interface CorpOrderLine {
-  item: PickerItem;
+  item: CorpItem;
   size: string | null;
   due: number;
   packed: number;
@@ -172,7 +198,7 @@ export interface CorpOrderLine {
 
 export interface CorpOrderTask {
   id: string;
-  item: PickerItem;
+  item: CorpItem;
   /** 0048 (choice N): a short's top-up went into this task. An item can then have a done task and a top-up task. */
   topup: boolean;
   status: CorpTaskView["status"];
@@ -203,8 +229,8 @@ export interface CorpOrder {
 
 /* ------------------------------------------------------------------ the handover (0048) */
 
-/** The items a short can be for (choice I: no BIB). */
-export const SHORT_ITEMS = ["tshirt", "bag", "bottle", "napkin", "clip"] as const satisfies readonly PickerItem[];
+/** The items a short can be for (0048 choice I: no BIB; 0049 choice L: the SUPERHERO BIB). */
+export const SHORT_ITEMS = ["tshirt", "superhero", "bag", "bottle", "napkin", "clip"] as const satisfies readonly CorpItem[];
 export type ShortItem = (typeof SHORT_ITEMS)[number];
 
 /** A short the rep counted (kit_order_shorts). */
@@ -242,7 +268,7 @@ export interface HandoverOrderRow {
 
 /** A line of a box as the desk shows it: a quantity of an item and size, or a BIB run. */
 export interface HandoverLine {
-  item: PickerItem;
+  item: CorpItem;
   size: string | null;
   qty: number;
   bibFrom: number | null;
@@ -257,9 +283,9 @@ export interface HandoverOrderView {
   /** The boxes of this part: every box waiting in a zone. */
   part: { code: string; no: number; zone: string | null; lines: HandoverLine[] }[];
   /** A row per item, and per size for T-shirts. toCome = due − handed over before − in this part, never below 0. */
-  totals: { item: PickerItem; size: string | null; due: number; handedBefore: number; inPart: number; toCome: number }[];
+  totals: { item: CorpItem; size: string | null; due: number; handedBefore: number; inPart: number; toCome: number }[];
   /** Items of tasks not done yet, in item order. */
-  itemsToCome: PickerItem[];
+  itemsToCome: CorpItem[];
   shorts: CorpShort[];
   /** Parts handed over before, oldest first. at is IST. */
   parts: { receiverName: string; at: string; boxes: number; verifiedBy: "otp" | "override" | null }[];
@@ -304,6 +330,8 @@ export interface CorpPreview {
   bibs?: number;
   bibRuns?: { from: number; to: number; count: number }[];
   tshirts?: Record<string, number>;
+  /** 0049 (choice H): children with BIB ticked, one SUPERHERO BIB each. Missing before 0049. */
+  superhero?: number;
   pack?: number;
   tasks?: number;
   canCreate?: boolean;

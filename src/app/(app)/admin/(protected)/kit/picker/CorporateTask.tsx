@@ -3,8 +3,8 @@
 import { useRef, useState } from "react";
 import { Button, Card, Icon, StatusPill, TextField } from "@/components/ds";
 import {
+  CORP_ITEM_LABEL,
   CORP_ITEM_NAME,
-  PICKER_ITEM_LABEL,
   corpStep,
   fmt,
   itemNoun,
@@ -153,7 +153,7 @@ export default function CorporateTask({
   const lastLine = box?.lines[box.lines.length - 1] ?? null;
   const toDrop = task.boxes.filter((b) => b.status === "ready");
   const showDrop = dropping || (task.total.left === 0 && (step === "packed" || step === "done") && task.zone !== null);
-  const itemName = PICKER_ITEM_LABEL[task.item];
+  const itemName = CORP_ITEM_LABEL[task.item];
 
   async function startDrop() {
     const res = await act({ action: "zone" });

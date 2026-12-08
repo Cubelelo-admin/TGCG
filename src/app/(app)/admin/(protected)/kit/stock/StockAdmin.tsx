@@ -85,7 +85,7 @@ function DesksCard({ eventId, stations }: { eventId: string; stations: string[] 
     <Card title="Desks and pigeonholes">
       <p className="-mt-2 mb-4 text-14 text-ink-tertiary">
         Current desks: {stations.length ? stations.join(", ") : "none"}. Each desk gets small pigeonholes for one runner, one large one
-        for a group, and a bag box (BAG-A). Safe to run again.
+        for a group, a bag box (BAG-A), and a SUPERHERO stack (KID-A) when the event has child runners. Safe to run again.
       </p>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <TextField label="Desks" value={desks} onChange={(e) => setDesks(e.target.value)} className="sm:w-48" />
@@ -119,6 +119,11 @@ function DesksCard({ eventId, stations }: { eventId: string; stations: string[] 
 
 function SettingsCard({ eventId, settings }: { eventId: string; settings: StockSettings }) {
   const { busy, alert, run } = useAction();
+  // 0049: the SUPERHERO stack size has its own Save (kit_hero_stack_save); its alert uses the saved percentage.
+  const hero = useAction();
+  const [heroCap, setHeroCap] = useState(String(settings.heroCap));
+  const h = int(heroCap);
+  const heroValid = h !== null && h >= 1 && h <= 10000;
   const [tshirt, setTshirt] = useState(String(settings.tshirtCap));
   const [bag, setBag] = useState(String(settings.bagCap));
   const [pct, setPct] = useState(String(settings.thresholdPct));
@@ -147,6 +152,31 @@ function SettingsCard({ eventId, settings }: { eventId: string; settings: StockS
         {busy ? "Saving…" : "Save"}
       </Button>
       <ResultBanner banner={alert} className="mt-3" />
+
+      <div className="mt-5 border-t border-line-secondary pt-4">
+        <p className="mb-3 text-14 text-ink-tertiary">
+          Child runners collect a SUPERHERO BIB from the desk&apos;s KID- stack. With this number and the saved{" "}
+          {settings.thresholdPct}%:{" "}
+          {heroValid ? `below ${Math.ceil((h * settings.thresholdPct) / 100)} SUPERHERO BIB${Math.ceil((h * settings.thresholdPct) / 100) === 1 ? "" : "s"}.` : "—"}
+        </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <TextField
+            label="SUPERHERO BIBs per desk stack"
+            inputMode="numeric"
+            value={heroCap}
+            onChange={(e) => setHeroCap(e.target.value)}
+            className="sm:w-60"
+          />
+          <Button
+            variant="dark"
+            disabled={hero.busy || !heroValid || h === settings.heroCap}
+            onClick={() => hero.run({ action: "hero-stack", eventId, cap: h })}
+          >
+            {hero.busy ? "Saving…" : "Save"}
+          </Button>
+        </div>
+        <ResultBanner banner={hero.alert} className="mt-3" />
+      </div>
     </Card>
   );
 }

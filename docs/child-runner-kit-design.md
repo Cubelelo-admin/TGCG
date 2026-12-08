@@ -1,7 +1,8 @@
 # Child runners in the kit flow: design
 
-Status: written 7 Dec 2026, awaiting approval. Ships as migration 0049, before Part 4 (expo and kits), which becomes
-0050.
+Status: approved 7 Dec 2026. Ships as migration 0049, before Part 4 (expo and kits), which becomes 0050. Plan:
+[child-runner-kit-plan.md](child-runner-kit-plan.md). 0049 applied to production 7 Dec (test 0 failed); browser
+checks passed 8 Dec.
 
 A child runner is a registration in the category **Child Runner (Below 12)**. Its BIB label is the text `SUPERHERO`,
 set by the category's fixed label. Today every kit function treats `SUPERHERO` as "no BIB", so a child's kit is

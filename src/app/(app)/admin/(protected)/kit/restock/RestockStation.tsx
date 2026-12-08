@@ -218,7 +218,12 @@ function AlertRow({
             {alert.reports > 1 && <span className="text-ink-tertiary">· flagged {alert.reports}×</span>}
           </p>
         </div>
-        {box ? (
+        {box?.kind === "superhero" ? (
+          // A desk's SUPERHERO stack (0049): no carton refills it yet (Part 4 refills it from stock boxes).
+          <span className="max-w-40 shrink-0 text-right text-12 text-ink-secondary">
+            Add SUPERHERO BIBs, then an admin sets its count in Stock &amp; desks
+          </span>
+        ) : box ? (
           <span className="shrink-0 text-right text-12 text-ink-secondary">
             Scan a carton
             <br />+ this box
@@ -263,6 +268,11 @@ export function StockCard({ stock, title = "Stock" }: { stock: StockBox[]; title
 function levels(stock: StockBox[]) {
   const t = stock.find((b) => b.kind === "tshirt")?.threshold;
   const g = stock.find((b) => b.kind === "bag")?.threshold;
-  const parts = [t !== undefined ? `${t} T-shirts` : null, g !== undefined ? `${g} bags` : null].filter(Boolean);
+  const h = stock.find((b) => b.kind === "superhero")?.threshold;
+  const parts = [
+    t !== undefined ? `${t} T-shirts` : null,
+    g !== undefined ? `${g} bags` : null,
+    h !== undefined ? `${h} SUPERHERO BIB${h === 1 ? "" : "s"}` : null,
+  ].filter(Boolean);
   return parts.length ? ` (${parts.join(", ")})` : "";
 }

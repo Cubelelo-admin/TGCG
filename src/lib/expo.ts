@@ -1,6 +1,7 @@
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/server";
 import { SIZES as TSHIRT_SIZES_ORDER } from "@/lib/inventory-shared";
+import { loadHeroCode } from "@/lib/inventory";
 import type { PickerItem } from "@/lib/corporate-shared";
 
 /*
@@ -17,7 +18,12 @@ import type { PickerItem } from "@/lib/corporate-shared";
  * corporate tasks (0047, choice D) are any picker item: bib, tshirt, bag, bottle, napkin, clip.
  */
 export type ExpoKind = PickerItem | "pack";
-export const KIND_LABEL: Record<ExpoKind, string> = {
+/**
+ * The kind of a task a picker is offered: a picker item, pack, or (0049) a corporate SUPERHERO BIB task. superhero is
+ * not a picker's item (kit_dispatch offers it to BIB pickers, choice I), so it isn't in ExpoKind.
+ */
+export type PickerTaskKind = ExpoKind | "superhero";
+export const KIND_LABEL: Record<PickerTaskKind, string> = {
   bib: "BIB",
   tshirt: "T-shirt",
   pack: "Accessory pack",
@@ -25,6 +31,7 @@ export const KIND_LABEL: Record<ExpoKind, string> = {
   bottle: "Bottle",
   napkin: "Napkin",
   clip: "Bib clips",
+  superhero: "SUPERHERO BIB",
 };
 /**
  * What pickers fetch since kit flow v2 (0037): the BIB and the T-shirt. The kit bag comes from the
@@ -35,20 +42,25 @@ export const PICK_KINDS: ExpoKind[] = ["bib", "tshirt"];
 /** The desk's bag box, scanned at handover once per runner who gets a bag (0037). */
 export const bagBoxCode = (station: string) => `BAG-${station.toUpperCase()}`;
 
-/** A task's kind: a picker item, or a super user's special task (0038). */
-export type TaskKind = ExpoKind | "special";
+/** The desk's SUPERHERO stack (0049, choice E): KID-A. Its count drops by the order's SUPERHERO BIBs at handover. */
+export const heroStackCode = (station: string) => `KID-${station.toUpperCase()}`;
+
+/** A task's kind: a picker task's kind, or a super user's special task (0038). */
+export type TaskKind = PickerTaskKind | "special";
 
 /** T-shirt sizes in size order: one list, in lib/inventory-shared (client-safe). */
 export { TSHIRT_SIZES_ORDER };
 
 /**
- * One runner's items in an order (0038, kit_check_items): BIB 0/1, T-shirts per size, kit bags.
- * The desk edits it before creating an order (runners with a desk remark), a super user on an open order.
+ * One runner's items in an order (0038, kit_check_items): BIB 0/1, T-shirts per size, kit bags, and (0049) a child
+ * runner's SUPERHERO BIB 0/1. The desk edits it before creating an order (runners with a desk remark), a super user
+ * on an open order.
  */
 export interface RunnerItems {
   bib: 0 | 1;
   tshirt: Record<string, number>;
   bags: number;
+  superhero: 0 | 1;
 }
 
 /** Calls the dispatcher (expired offers → queue, queued tasks → free pickers). Every poll does this. */
@@ -104,7 +116,10 @@ type RunnerRow = {
 const RUNNER_COLS =
   "id, full_name, registration_code, bib_number, tshirt_size, kit_channel, group_id, kit_bib, kit_tshirt, kit_bag, desk_remark, special_remark, special_remark_done_at, ticket_categories(name), registration_groups(booking_code)";
 
-/** Same rule as kit_default_items (0038). */
+/**
+ * Same rule as kit_default_items (0049, choice C): a child runner (BIB SUPERHERO) gets a SUPERHERO BIB when BIB is
+ * ticked, and nothing else (no T-shirt even with a size set, no bag).
+ */
 export function defaultItems(r: {
   bib_number: string | null;
   tshirt_size: string | null;
@@ -115,8 +130,9 @@ export function defaultItems(r: {
   const child = r.bib_number === "SUPERHERO";
   return {
     bib: r.kit_bib && r.bib_number && !child ? 1 : 0,
-    tshirt: r.kit_tshirt && r.tshirt_size ? { [r.tshirt_size.toUpperCase()]: 1 } : {},
+    tshirt: r.kit_tshirt && r.tshirt_size && !child ? { [r.tshirt_size.toUpperCase()]: 1 } : {},
     bags: r.kit_bag && !child ? 1 : 0,
+    superhero: r.kit_bib && child ? 1 : 0,
   };
 }
 
@@ -147,8 +163,8 @@ export async function deskLookup(eventId: string, scan: string): Promise<DeskLoo
     registrationCode: r.registration_code,
     bib: r.bib_number,
     category: r.ticket_categories?.name ?? null,
-    // T-shirt unticked (0038): they get none, whatever size is on file.
-    tshirt: r.kit_tshirt ? r.tshirt_size : null,
+    // T-shirt unticked (0038), or a child runner (0049): they get none, whatever size is on file.
+    tshirt: r.kit_tshirt && r.bib_number !== "SUPERHERO" ? r.tshirt_size : null,
     blocker: blockers.get(r.id) ?? null,
     deskRemark: hasText(r.desk_remark) ? r.desk_remark!.trim() : null,
     hasSpecialRemark: hasText(r.special_remark) && !r.special_remark_done_at,
@@ -172,8 +188,8 @@ async function orderBlockers(rows: RunnerRow[]): Promise<Map<string, string>> {
   if (ids.length === 0) return out;
 
   const supabase = createServiceClient();
-  // A runner who gets only a kit bag (0038) has no order line, so the line query below can't see
-  // their order. They are rare (Other registrations): ask kit_order_blocker itself for each.
+  // A runner who gets only a kit bag (0038) or a SUPERHERO BIB (0049) has no order line until handover, so the line
+  // query below can't see their order. Ask kit_order_blocker itself for each.
   const bagOnly = rows.filter((r) => {
     if (out.has(r.id)) return false;
     const d = defaultItems(r);
@@ -237,14 +253,18 @@ export interface DeskOrder {
   tasks: { kind: TaskKind; status: TaskStatus }[];
   /** Kit bags handed over from the desk's bag box: the order's bag count (kit_orders.bags_by_runner, 0038). */
   bagsNeeded: number;
+  /** SUPERHERO BIBs handed over from the desk's KID- stack: the sum of kit_orders.heroes_by_runner (0049). */
+  heroesNeeded: number;
+  /** The event's SUPERHERO BIB code (kit_hero_code, 0049): the desk scans it once per child. null = not learned. */
+  heroCode: string | null;
   /** The order's open special task (0038): the order isn't ready until a super user marks it done. */
   special: { status: "queued" | "accepted"; takenBy: string | null } | null;
 }
 
-/** One stock box (0037): a T-shirt size box (TS-M) or a desk's bag box (BAG-A). */
+/** One stock box (0037): a T-shirt size box (TS-M), a desk's bag box (BAG-A) or (0049) a desk's SUPERHERO stack (KID-A). */
 export interface StockBox {
   code: string;
-  kind: "tshirt" | "bag";
+  kind: StockKind;
   size: string | null;
   station: string | null;
   count: number;
@@ -263,6 +283,8 @@ export interface DeskBoard {
   crates: { free: { small: number; large: number }; total: { small: number; large: number } };
   /** This desk's bag box, null before the desks are set up (0037). */
   bagBox: StockBox | null;
+  /** This desk's SUPERHERO stack (0049), null when the event has no child runners or the desks aren't set up. */
+  heroStack: StockBox | null;
 }
 
 type OrderRow = {
@@ -276,11 +298,13 @@ type OrderRow = {
   kit_pigeonholes: { label: string } | null;
   /** {registration id: kit bags} (0038). Every runner of the order is a key. */
   bags_by_runner: Record<string, number> | null;
+  /** {registration id: SUPERHERO BIBs 0|1} (0049). */
+  heroes_by_runner: Record<string, number> | null;
   kit_tasks: { kind: TaskKind; status: TaskStatus; taken_by: string | null }[];
   kit_order_lines: {
     registration_id: string;
     status: string;
-    kind: ExpoKind;
+    kind: PickerTaskKind;
     size: string | null;
     registrations: OrderRunnerRow | null;
   }[];
@@ -295,14 +319,14 @@ type OrderRunnerRow = {
 };
 const ORDER_RUNNER_COLS =
   "full_name, bib_number, tshirt_size, registration_code, ticket_categories(name), registration_groups(booking_code)";
-const ORDER_COLS = `id, code, station, status, created_at, ready_at, fulfilled_at, bags_by_runner, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label), kit_tasks!kit_tasks_order_id_fkey(kind, status, taken_by), kit_order_lines!kit_order_lines_order_id_fkey(registration_id, status, kind, size, registrations(${ORDER_RUNNER_COLS}))`;
+const ORDER_COLS = `id, code, station, status, created_at, ready_at, fulfilled_at, bags_by_runner, heroes_by_runner, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label), kit_tasks!kit_tasks_order_id_fkey(kind, status, taken_by), kit_order_lines!kit_order_lines_order_id_fkey(registration_id, status, kind, size, registrations(${ORDER_RUNNER_COLS}))`;
 
 /** A volunteer's sign-in name from their stored email (PIN accounts: <user id>@volunteer.tgcg.invalid). */
 export const whoFrom = (email: string | null) => (email ? email.split("@")[0] : null);
 
 /**
- * Runners of these orders who have no line (a runner who gets only a kit bag, 0038): they are only
- * keys of bags_by_runner. One query for all of them.
+ * Runners of these orders who have no line (a runner who gets only a kit bag, 0038, or a child runner before handover,
+ * 0049): they are only keys of bags_by_runner. One query for all of them.
  */
 async function bagOnlyRunners(orders: OrderRow[]): Promise<Map<string, OrderRunnerRow>> {
   const missing = new Set<string>();
@@ -334,7 +358,7 @@ function shirtSummary(sizes: string[]): string | null {
     .join(", ");
 }
 
-function toDeskOrder(o: OrderRow, extra: Map<string, OrderRunnerRow> = new Map()): DeskOrder {
+function toDeskOrder(o: OrderRow, extra: Map<string, OrderRunnerRow>, heroCode: string | null): DeskOrder {
   const seen = new Set<string>();
   const runners: DeskOrder["runners"] = [];
   const live = o.kit_order_lines.filter((l) => l.status !== "cancelled");
@@ -357,9 +381,13 @@ function toDeskOrder(o: OrderRow, extra: Map<string, OrderRunnerRow> = new Map()
   };
   for (const l of live) add(l.registration_id, l.registrations);
   const bags = o.bags_by_runner ?? {};
-  // A bag-only runner is a runner of the order too (their QR completes the handover).
+  const heroes = o.heroes_by_runner ?? {};
+  // A bag-only runner, or a child runner with a SUPERHERO BIB (0049), is a runner of the order too (their QR
+  // completes the handover).
   for (const [id, n] of Object.entries(bags)) if (Number(n) > 0) add(id, extra.get(id));
+  for (const [id, n] of Object.entries(heroes)) if (Number(n) > 0) add(id, extra.get(id));
   const bagsNeeded = Object.values(bags).reduce((s, n) => s + Number(n || 0), 0);
+  const heroesNeeded = Object.values(heroes).reduce((s, n) => s + Number(n || 0), 0);
   const live_special = o.kit_tasks.find((t) => t.kind === "special" && (t.status === "queued" || t.status === "accepted"));
   const kindOrder: TaskKind[] = ["bib", "tshirt", "pack", "special"];
   return {
@@ -377,16 +405,18 @@ function toDeskOrder(o: OrderRow, extra: Map<string, OrderRunnerRow> = new Map()
       .sort((a, b) => kindOrder.indexOf(a.kind) - kindOrder.indexOf(b.kind))
       .map((t) => ({ kind: t.kind, status: t.status })),
     bagsNeeded,
+    heroesNeeded,
+    heroCode,
     special: live_special
       ? { status: live_special.status as "queued" | "accepted", takenBy: whoFrom(live_special.taken_by) }
       : null,
   };
 }
 
-/** Orders → DeskOrders, with the names of bag-only runners filled in. */
-async function toDeskOrders(rows: OrderRow[]): Promise<DeskOrder[]> {
+/** Orders → DeskOrders, with the names of bag-only and child runners filled in, and the event's SUPERHERO BIB code. */
+async function toDeskOrders(rows: OrderRow[], heroCode: string | null): Promise<DeskOrder[]> {
   const extra = await bagOnlyRunners(rows);
-  return rows.map((o) => toDeskOrder(o, extra));
+  return rows.map((o) => toDeskOrder(o, extra, heroCode));
 }
 
 /**
@@ -426,42 +456,59 @@ export async function listStations(eventId: string): Promise<string[]> {
 
 /* ------------------------------------------------------------------ stock */
 
-/** Stock settings (0037), or the defaults when the event has none yet. */
+/** kit_stock.kind: T-shirt size boxes, desk bag boxes (0037) and desk SUPERHERO stacks (0049). Cartons stay T-shirt and bag. */
+export type StockKind = "tshirt" | "bag" | "superhero";
+
+/** Stock settings (0037), or the defaults when the event has none yet. heroCap (0049): SUPERHERO BIBs per desk stack. */
 export interface StockSettings {
   tshirtCap: number;
   bagCap: number;
+  heroCap: number;
   thresholdPct: number;
 }
-export const DEFAULT_STOCK_SETTINGS: StockSettings = { tshirtCap: 40, bagCap: 30, thresholdPct: 30 };
+export const DEFAULT_STOCK_SETTINGS: StockSettings = { tshirtCap: 40, bagCap: 30, heroCap: 20, thresholdPct: 30 };
 
-/** Same rule as kit_stock_threshold (0037): below ceil(box size × % / 100) the box has an alert. */
-export function stockThreshold(s: StockSettings, kind: "tshirt" | "bag") {
-  return Math.ceil(((kind === "tshirt" ? s.tshirtCap : s.bagCap) * s.thresholdPct) / 100);
+/** The box size of a kind of stock box (settings). */
+export function stockCap(s: StockSettings, kind: StockKind) {
+  return kind === "tshirt" ? s.tshirtCap : kind === "bag" ? s.bagCap : s.heroCap;
+}
+
+/** Same rule as kit_stock_threshold (0037, 0049): below ceil(box size × % / 100) the box has an alert. */
+export function stockThreshold(s: StockSettings, kind: StockKind) {
+  return Math.ceil((stockCap(s, kind) * s.thresholdPct) / 100);
 }
 
 export async function loadStockSettings(eventId: string): Promise<StockSettings> {
-  const { data } = await createServiceClient()
-    .from("kit_stock_settings")
-    .select("tshirt_cap, bag_cap, threshold_pct")
-    .eq("event_id", eventId)
-    .maybeSingle();
-  return data ? { tshirtCap: data.tshirt_cap, bagCap: data.bag_cap, thresholdPct: data.threshold_pct } : { ...DEFAULT_STOCK_SETTINGS };
+  // Every column, so the T-shirt and bag settings still load before 0049 adds hero_cap.
+  const { data } = await createServiceClient().from("kit_stock_settings").select("*").eq("event_id", eventId).maybeSingle();
+  const row = data as { tshirt_cap: number; bag_cap: number; threshold_pct: number; hero_cap?: number | null } | null;
+  return row
+    ? {
+        tshirtCap: row.tshirt_cap,
+        bagCap: row.bag_cap,
+        heroCap: row.hero_cap ?? DEFAULT_STOCK_SETTINGS.heroCap,
+        thresholdPct: row.threshold_pct,
+      }
+    : { ...DEFAULT_STOCK_SETTINGS };
 }
 
 const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
 
-/** Every stock box: T-shirt sizes in size order, then the bag boxes by desk. Empty until the desks are set up. */
+/**
+ * Every stock box: T-shirt sizes in size order, then the bag boxes by desk, then the SUPERHERO stacks by desk (0049).
+ * Empty until the desks are set up.
+ */
 export async function loadStock(eventId: string, settings?: StockSettings): Promise<StockBox[]> {
   const [rows, s] = await Promise.all([
     createServiceClient().from("kit_stock").select("code, kind, size, station, count").eq("event_id", eventId),
     settings ?? loadStockSettings(eventId),
   ]);
   if (rows.error) return []; // before 0037
-  type Row = { code: string; kind: "tshirt" | "bag"; size: string | null; station: string | null; count: number };
-  const rank = (b: Row) => (b.kind === "tshirt" ? SIZE_ORDER.indexOf(b.size ?? "") : 100);
+  type Row = { code: string; kind: StockKind; size: string | null; station: string | null; count: number };
+  const rank = (b: Row) => (b.kind === "tshirt" ? SIZE_ORDER.indexOf(b.size ?? "") : b.kind === "bag" ? 100 : 200);
   return ((rows.data ?? []) as Row[])
     .sort((a, b) => rank(a) - rank(b) || a.code.localeCompare(b.code))
-    .map((b) => ({ ...b, threshold: stockThreshold(s, b.kind), cap: b.kind === "tshirt" ? s.tshirtCap : s.bagCap }));
+    .map((b) => ({ ...b, threshold: stockThreshold(s, b.kind), cap: stockCap(s, b.kind) }));
 }
 
 export interface CartonBatch {
@@ -525,10 +572,10 @@ export async function loadDeskBoard(eventId: string, station: string | null): Pr
   const stations = await listStations(eventId);
   const empty = { small: 0, large: 0 };
   if (!station || !stations.includes(station)) {
-    return { stations, open: [], recent: [], crates: { free: { ...empty }, total: { ...empty } }, bagBox: null };
+    return { stations, open: [], recent: [], crates: { free: { ...empty }, total: { ...empty } }, bagBox: null, heroStack: null };
   }
 
-  const [open, recent, holes, stock] = await Promise.all([
+  const [open, recent, holes, stock, heroCode] = await Promise.all([
     supabase
       .from("kit_orders")
       .select(ORDER_COLS)
@@ -549,6 +596,7 @@ export async function loadDeskBoard(eventId: string, station: string | null): Pr
       .limit(5),
     currentHoles<{ size: "small" | "large"; status: string }>(eventId, "size, status", station),
     loadStock(eventId),
+    loadHeroCode(eventId),
   ]);
   for (const r of [open, recent]) if (r.error) console.error("loadDeskBoard failed", r.error);
 
@@ -558,8 +606,8 @@ export async function loadDeskBoard(eventId: string, station: string | null): Pr
     if (h.status === "free") crates.free[h.size] += 1;
   }
   const [openOrders, recentOrders] = await Promise.all([
-    toDeskOrders((open.data ?? []) as unknown as OrderRow[]),
-    toDeskOrders((recent.data ?? []) as unknown as OrderRow[]),
+    toDeskOrders((open.data ?? []) as unknown as OrderRow[], heroCode),
+    toDeskOrders((recent.data ?? []) as unknown as OrderRow[], heroCode),
   ]);
   return {
     stations,
@@ -567,6 +615,7 @@ export async function loadDeskBoard(eventId: string, station: string | null): Pr
     recent: recentOrders,
     crates,
     bagBox: stock.find((b) => b.code === bagBoxCode(station)) ?? null,
+    heroStack: stock.find((b) => b.code === heroStackCode(station)) ?? null,
   };
 }
 
@@ -587,7 +636,7 @@ export async function findOpenOrder(eventId: string, code: string): Promise<Desk
   query = hole?.order_id ? query.eq("id", hole.order_id) : query.eq("code", term);
   const { data, error } = await query.limit(1).maybeSingle();
   if (error) console.error("findOpenOrder failed", error);
-  return data ? (await toDeskOrders([data as unknown as OrderRow]))[0] : null;
+  return data ? (await toDeskOrders([data as unknown as OrderRow], await loadHeroCode(eventId)))[0] : null;
 }
 
 /* --------------------------------------------------------------- special */
@@ -609,7 +658,7 @@ export interface SpecialTask {
     category: string | null;
     tshirt: string | null;
     specialRemark: string | null;
-    /** What the order holds for this runner now (live lines + bag count). */
+    /** What the order holds for this runner now (live lines, bag count and SUPERHERO BIB). */
     items: RunnerItems;
   }[];
 }
@@ -623,7 +672,7 @@ export async function loadSpecialTasks(eventId: string): Promise<SpecialTask[]> 
   const { data, error } = await supabase
     .from("kit_tasks")
     .select(
-      "id, status, taken_by, taken_at, queued_at, kit_orders!kit_tasks_order_id_fkey!inner(id, code, station, status, event_id, bags_by_runner, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label), kit_order_lines!kit_order_lines_order_id_fkey(registration_id, kind, size, status))"
+      "id, status, taken_by, taken_at, queued_at, kit_orders!kit_tasks_order_id_fkey!inner(id, code, station, status, event_id, bags_by_runner, heroes_by_runner, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label), kit_order_lines!kit_order_lines_order_id_fkey(registration_id, kind, size, status))"
     )
     .eq("kind", "special")
     .in("status", ["queued", "accepted"])
@@ -647,14 +696,16 @@ export async function loadSpecialTasks(eventId: string): Promise<SpecialTask[]> 
       code: string;
       station: string;
       bags_by_runner: Record<string, number> | null;
+      heroes_by_runner: Record<string, number> | null;
       kit_pigeonholes: { label: string } | null;
-      kit_order_lines: { registration_id: string; kind: ExpoKind; size: string | null; status: string }[];
+      kit_order_lines: { registration_id: string; kind: PickerTaskKind; size: string | null; status: string }[];
     };
   };
   const rows = (data ?? []) as unknown as Row[];
   const ids = new Set<string>();
   for (const r of rows) {
     for (const id of Object.keys(r.kit_orders.bags_by_runner ?? {})) ids.add(id);
+    for (const id of Object.keys(r.kit_orders.heroes_by_runner ?? {})) ids.add(id);
     for (const l of r.kit_orders.kit_order_lines) if (l.status !== "cancelled") ids.add(l.registration_id);
   }
   const { data: regs } = ids.size
@@ -677,7 +728,9 @@ export async function loadSpecialTasks(eventId: string): Promise<SpecialTask[]> 
   return rows.map((r) => {
     const o = r.kit_orders;
     const live = o.kit_order_lines.filter((l) => l.status !== "cancelled");
-    const runnerIds = [...new Set([...Object.keys(o.bags_by_runner ?? {}), ...live.map((l) => l.registration_id)])];
+    const runnerIds = [
+      ...new Set([...Object.keys(o.bags_by_runner ?? {}), ...Object.keys(o.heroes_by_runner ?? {}), ...live.map((l) => l.registration_id)]),
+    ];
     return {
       id: r.id,
       status: r.status,
@@ -703,6 +756,7 @@ export async function loadSpecialTasks(eventId: string): Promise<SpecialTask[]> 
               bib: mine.some((l) => l.kind === "bib") ? 1 : 0,
               tshirt,
               bags: Number(o.bags_by_runner?.[id] ?? 0),
+              superhero: Number(o.heroes_by_runner?.[id] ?? 0) > 0 ? 1 : 0,
             } as RunnerItems,
           };
         })
@@ -736,7 +790,8 @@ export interface PickerBin {
 
 export interface PickerTask {
   id: string;
-  kind: ExpoKind;
+  /** superhero (0049): a corporate SUPERHERO BIB task, offered to BIB pickers. */
+  kind: PickerTaskKind;
   status: "offered" | "accepted";
   offerExpiresAt: string | null;
   orderCode: string;
@@ -847,7 +902,7 @@ export async function loadPickerState(eventId: string, email: string): Promise<P
     const rows = [...left].map(([size, qty]) => ({ size: size || null, qty: Math.max(qty, 0) })).filter((r) => r.qty > 0);
     state.task = {
       id: task.id,
-      kind: task.kind as ExpoKind,
+      kind: task.kind as PickerTaskKind,
       status: task.status,
       offerExpiresAt: task.offer_expires_at,
       orderCode: order.code,
@@ -905,7 +960,7 @@ export async function loadPickerState(eventId: string, email: string): Promise<P
 
   state.task = {
     id: task.id,
-    kind: task.kind as ExpoKind,
+    kind: task.kind as PickerTaskKind,
     status: task.status,
     offerExpiresAt: task.offer_expires_at,
     orderCode: order.code,

@@ -4,8 +4,8 @@ import { Fragment, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Banner, Button, Card, EmptyState, Icon, StatusPill, TextField } from "@/components/ds";
 import {
+  CORP_ITEM_LABEL,
   CORP_ITEM_NAME,
-  PICKER_ITEM_LABEL,
   fmt,
   type CorpOrder,
   type CorpOrderLine,
@@ -127,12 +127,21 @@ export function CreateOrderButton({ eventId, company }: { eventId: string; compa
                         .join(" · ")
                     : "None"}
                 </dd>
+                {preview.superhero ? (
+                  <>
+                    <dt className="text-ink-tertiary">SUPERHERO BIBs</dt>
+                    <dd className="text-ink">{fmt(preview.superhero)} (children)</dd>
+                  </>
+                ) : null}
                 <dt className="text-ink-tertiary">PACK</dt>
                 <dd className="text-ink">
                   {preview.pack ? `${fmt(preview.pack)} each of bag, bottle, napkin and bib clip set` : "None"}
                 </dd>
                 <dt className="text-ink-tertiary">Tasks</dt>
-                <dd className="text-ink">{fmt(preview.tasks ?? 0)}: one per item, each to a picker with that item</dd>
+                <dd className="text-ink">
+                  {fmt(preview.tasks ?? 0)}: one per item, each to a picker with that item
+                  {preview.superhero ? " (SUPERHERO BIB: a BIB picker)" : ""}
+                </dd>
               </dl>
               {(preview.noBib || preview.noSize) && reason ? (
                 <div className="mt-3">
@@ -184,8 +193,8 @@ const IST = new Intl.DateTimeFormat("en-IN", {
   minute: "2-digit",
 });
 
-/** "5 × T-shirt M", "2 × Bib clips". */
-const shortWhat = (s: CorpShort) => `${fmt(s.qty)} × ${PICKER_ITEM_LABEL[s.item]}${s.size ? ` ${s.size}` : ""}`;
+/** "5 × T-shirt M", "2 × Bib clips", "1 × SUPERHERO BIB". */
+const shortWhat = (s: CorpShort) => `${fmt(s.qty)} × ${CORP_ITEM_LABEL[s.item]}${s.size ? ` ${s.size}` : ""}`;
 
 type Answer = { ok: boolean; message?: string };
 
@@ -447,7 +456,7 @@ export default function CorporateOrders({ eventId }: { eventId: string }) {
                   return (
                     <Fragment key={item}>
                       <p className="col-span-3 mt-1 flex flex-wrap items-center gap-2 border-t border-line-secondary pt-2 font-medium text-ink first:mt-0 first:border-0 first:pt-0">
-                        {PICKER_ITEM_LABEL[item]}
+                        {CORP_ITEM_LABEL[item]}
                         {o.tasks
                           .filter((t) => t.item === item)
                           .map((t) => (

@@ -5,6 +5,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import {
   inventoryReady,
   labelFor,
+  loadHeroCode,
   loadBibFolderSize,
   loadBibFolders,
   loadInvItems,
@@ -27,6 +28,7 @@ export const runtime = "nodejs";
  * move, look up, correct): inbound volunteers and admins. The print station (take, done): print volunteers and
  * admins. Stations and job status: also pickers (they print order boxes in Part 2).
  * Part 2 (0047): stock-create takes For expo (T-shirts); stock-expo sets or clears it on a box (inbound, admins).
+ * Child runners (0049): hero-learn stores the event's SUPERHERO BIB code (admins); inv-setup returns it as heroCode.
  * The actor is always the signed-in email, never the body. The 0046 functions decide every business rule: the
  * schemas below only check shapes, so a refusal comes back in the function's own words (200 {ok:false, message}).
  * No runner data leaves here: codes, items, sizes, BIB ranges and location names only.
@@ -51,6 +53,8 @@ const bodySchema = z.discriminatedUnion("action", [
     tolerancePct: z.number(),
   }),
   z.object({ action: z.literal("tshirt-learn"), eventId, size: z.string().trim().max(10), code: z.string().max(400) }),
+  // 0049 (choice G): kit_hero_code_learn refuses an empty or over-long code in its own words.
+  z.object({ action: z.literal("hero-learn"), eventId, code: z.string().max(400) }),
   z.object({ action: z.literal("locations-add"), eventId, names: z.array(z.string().max(200)).max(500) }),
   z.object({ action: z.literal("zones-add"), eventId, count: int, sizeTag: z.string().trim().max(20) }),
   z.object({ action: z.literal("folder-size"), eventId, size: int }),
@@ -88,7 +92,7 @@ const bodySchema = z.discriminatedUnion("action", [
 type Body = z.infer<typeof bodySchema>;
 type Action = Body["action"];
 
-const SETUP = new Set<Action>(["inv-setup", "item-save", "tshirt-learn", "locations-add", "zones-add", "folder-size"]);
+const SETUP = new Set<Action>(["inv-setup", "item-save", "tshirt-learn", "hero-learn", "locations-add", "zones-add", "folder-size"]);
 const INBOUND = new Set<Action>([
   "inbound-board",
   "stock-create",
@@ -170,17 +174,21 @@ export async function POST(request: Request) {
   try {
     switch (body.action) {
       case "inv-setup": {
-        const [ready, items, codes, locations, zones, folders, folderSize, stock] = await Promise.all([
+        const [ready, items, codes, heroCode, locations, zones, folders, folderSize, stock] = await Promise.all([
           inventoryReady(),
           loadInvItems(body.eventId),
           loadTshirtCodes(body.eventId),
+          loadHeroCode(body.eventId),
           loadLocations(body.eventId),
           loadZones(body.eventId),
           loadBibFolders(body.eventId),
           loadBibFolderSize(body.eventId),
           loadStockSummary(body.eventId),
         ]);
-        return NextResponse.json({ ok: true, setup: { ready, items, codes, locations, zones, folders, folderSize, stock } });
+        return NextResponse.json({
+          ok: true,
+          setup: { ready, items, codes, heroCode, locations, zones, folders, folderSize, stock },
+        });
       }
 
       case "item-save":
@@ -196,6 +204,9 @@ export async function POST(request: Request) {
 
       case "tshirt-learn":
         return rpc("kit_tshirt_code_learn", { p_event_id: body.eventId, p_size: body.size, p_code: body.code, p_admin: email });
+
+      case "hero-learn":
+        return rpc("kit_hero_code_learn", { p_event_id: body.eventId, p_code: body.code, p_admin: email });
 
       case "locations-add":
         return rpc("kit_location_create", { p_event_id: body.eventId, p_names: body.names, p_admin: email });

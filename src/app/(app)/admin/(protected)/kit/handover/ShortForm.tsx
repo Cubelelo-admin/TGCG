@@ -2,11 +2,11 @@
 
 import { useId, useState } from "react";
 import { Button, FieldLabel, Icon, TextField, inputClass } from "@/components/ds";
-import { PICKER_ITEM_LABEL, SHORT_ITEMS, type ShortItem } from "@/lib/corporate-shared";
+import { CORP_ITEM_LABEL, SHORT_ITEMS, type ShortItem } from "@/lib/corporate-shared";
 import { TSHIRT_SIZES } from "@/lib/registration-schema";
 
 /**
- * A short the rep counted (0048, choices I and J): item (no BIB), size for T-shirts, how many, an optional note.
+ * A short the rep counted (0048, choices I and J): item (no BIB; the SUPERHERO BIB since 0049), size for T-shirts, how many, an optional note.
  * The server checks the quantity against what has reached the desk and answers in its own words (`error`).
  * The handover desk and the Kit page (choice L) both use it.
  */
@@ -71,7 +71,7 @@ export default function ShortForm({
             <option value="">Choose an item</option>
             {SHORT_ITEMS.map((i) => (
               <option key={i} value={i}>
-                {PICKER_ITEM_LABEL[i]}
+                {CORP_ITEM_LABEL[i]}
               </option>
             ))}
           </select>

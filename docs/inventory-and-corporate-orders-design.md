@@ -380,7 +380,10 @@ Each part works on its own and ships separately. The race is on 20 Dec.
 | 1. Inventory | 0046 | Items and lot sizes, T-shirt codes, locations, stock boxes, BIB folder size and locations, zones, roles `inbound` and `print`, print station, inbound screen (create, put away, move, correct), new Labels page |
 | 2. Corporate packing | 0047 | Create order with locks, tasks and dispatch, picker packing with every label check, manifests, drop into zones, order ready, progress view; old corporate flow removed and test data deleted |
 | 3. Corporate handover | 0048 | Handover from zones with item totals, report short, top-ups, collected at the last box, exceptions desk card |
-| 4. Expo and kits | 0049 | T-shirt QR picking, refills from stock boxes, cartons retired, make kits |
+| Child runners | 0049 | A child gets a SUPERHERO BIB only: corporate SUPERHERO task packed like bottles, a counted `KID-` stack per expo desk scanned once per child, the child category in Other registrations. Its own spec: [child-runner-kit-design.md](child-runner-kit-design.md) |
+| 4. Expo and kits | 0050 | T-shirt QR picking, refills from stock boxes (`KID-` stacks too), cartons retired, make kits |
+
+Child runners (0049) were added on 7 Dec, between Parts 3 and 4, so Part 4 moved from 0049 to 0050.
 
 Stock arrives on the evening of 16 Dec and corporate distribution is on 17 Dec, so **all four parts must be live by
 16 Dec**. Corporate packing runs from the evening of 16 Dec into 17 Dec, straight after inbound. Kits are made on the

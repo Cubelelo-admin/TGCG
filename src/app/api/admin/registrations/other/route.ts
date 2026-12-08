@@ -14,7 +14,11 @@ export const runtime = "nodejs";
  *  - inserting as paid fires the registration-code and BIB triggers but not the sold-count trigger
  *    (UPDATE only), so no race seat is used and nothing counts as a sale;
  *  - set_bib_number gives them the 7 series (70001+) whatever the category, and no BIB when BIB is unticked;
+ *    a category with a fixed label comes first: the child category's SUPERHERO;
  *  - the three ticks (kit_bib / kit_tshirt / kit_bag) decide what goes into their kit order;
+ *  - 0049 (choice M): the event's child category (bib_fixed_label SUPERHERO, hidden from the picker) can be chosen.
+ *    A child gets no T-shirt and no bag: size null, kit_tshirt and kit_bag false, and a phone or gender sent is
+ *    ignored. BIB ticked = a SUPERHERO BIB in their kit; unticked = nothing to collect;
  *  - remarks go through admin_set_remarks, like the edit dialog.
  * The WhatsApp confirmation (the same as bulk import's) is optional and goes after the response.
  */
@@ -58,19 +62,27 @@ export async function POST(request: Request) {
   const { data: event } = await supabase.from("events").select("id").eq("id", eventId).maybeSingle();
   if (!event) return NextResponse.json({ error: "Event not found" }, { status: 400 });
 
-  // A chosen category must be one of this event's race categories (not the child runner's).
+  // A chosen category must be one of this event's race categories, or its child category (0049: the one whose fixed
+  // BIB label is SUPERHERO; other hidden categories stay out).
   const chosen = [...new Set(people.map((p) => p.ticketCategoryId).filter((id): id is string => Boolean(id)))];
+  const childCategories = new Set<string>();
   if (chosen.length) {
-    const { data: cats } = await supabase
+    const { data: cats, error: catError } = await supabase
       .from("ticket_categories")
-      .select("id")
+      .select("id, hidden_from_picker, bib_fixed_label")
       .eq("event_id", event.id)
-      .eq("hidden_from_picker", false)
       .in("id", chosen);
-    if ((cats ?? []).length !== chosen.length) {
+    if (catError) console.error("other registration: categories read failed", catError);
+    const usable = ((cats ?? []) as { id: string; hidden_from_picker: boolean; bib_fixed_label: string | null }[]).filter(
+      (c) => !c.hidden_from_picker || c.bib_fixed_label === "SUPERHERO"
+    );
+    if (usable.length !== chosen.length) {
       return NextResponse.json({ error: "A chosen category isn't one of this event's races" }, { status: 400 });
     }
+    for (const c of usable) if (c.bib_fixed_label === "SUPERHERO") childCategories.add(c.id);
   }
+  /** A child runner (0049, choice M): only the name, email, remarks and the BIB tick count. */
+  const isChild = (p: (typeof people)[number]) => Boolean(p.ticketCategoryId && childCategories.has(p.ticketCategoryId));
   let otherCategory: string | null = null;
   if (people.some((p) => !p.ticketCategoryId)) {
     const { data, error } = await supabase.rpc("admin_other_category", { p_event_id: event.id });
@@ -107,12 +119,12 @@ export async function POST(request: Request) {
     payment_method: "other",
     full_name: p.fullName || `Guest ${i + 1}`,
     email: p.email || null,
-    phone: p.phone || null,
-    gender: p.gender || null,
-    tshirt_size: p.tshirtSize || null,
+    phone: isChild(p) ? null : p.phone || null,
+    gender: isChild(p) ? null : p.gender || null,
+    tshirt_size: isChild(p) ? null : p.tshirtSize || null,
     kit_bib: p.kitBib,
-    kit_tshirt: p.kitTshirt,
-    kit_bag: p.kitBag,
+    kit_tshirt: isChild(p) ? false : p.kitTshirt,
+    kit_bag: isChild(p) ? false : p.kitBag,
     kit_channel: "expo",
     poc_name: session.name ?? null,
     accepted_waiver: true,
@@ -152,7 +164,7 @@ export async function POST(request: Request) {
 
   const { data: groupRow } = await supabase.from("registration_groups").select("booking_code").eq("id", group.id).maybeSingle();
 
-  if (sendWhatsApp && people.some((p) => p.phone)) {
+  if (sendWhatsApp && rows.some((r) => r.phone)) {
     after(() => notifyGroupPaid(group.id));
   }
 

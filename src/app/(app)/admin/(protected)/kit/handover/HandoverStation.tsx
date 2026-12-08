@@ -5,13 +5,13 @@ import { Button, Card, DataTable, EmptyState, Icon, StatusPill, type ColumnDef }
 import ScanInput, { ResultBanner, postKit, type Banner } from "../ScanInput";
 import { chime, useLatestReply, usePoll } from "../expo-client";
 import {
-  PICKER_ITEM_LABEL,
+  CORP_ITEM_LABEL,
   fmt,
   type CorpShort,
   type HandoverLine,
   type HandoverOrderRow,
+  type CorpItem,
   type HandoverOrderView,
-  type PickerItem,
 } from "@/lib/corporate-shared";
 import ReceiverCheck, { type ReceiverCheckState } from "./ReceiverCheck";
 import ShortForm, { type ShortInput } from "./ShortForm";
@@ -27,7 +27,8 @@ const FLASH_MS = 10_000;
 
 const boxes = (n: number) => `${fmt(n)} ${n === 1 ? "box" : "boxes"}`;
 const shortsText = (n: number) => `${n} open ${n === 1 ? "short" : "shorts"}`;
-const itemText = (item: PickerItem, size: string | null) => `${PICKER_ITEM_LABEL[item]}${size ? ` ${size}` : ""}`;
+/** "T-shirt M", "Bottle", "SUPERHERO BIB". */
+const itemText = (item: CorpItem, size: string | null) => `${CORP_ITEM_LABEL[item]}${size ? ` ${size}` : ""}`;
 
 function lineText(l: HandoverLine) {
   if (l.item === "bib" && l.bibFrom !== null) {
@@ -366,7 +367,7 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
             />
             {order.itemsToCome.length > 0 && (
               <p className="mt-3 text-14 font-medium text-on-tint-orange">
-                Still being packed: {order.itemsToCome.map((i) => PICKER_ITEM_LABEL[i]).join(", ")}
+                Still being packed: {order.itemsToCome.map((i) => CORP_ITEM_LABEL[i]).join(", ")}
               </p>
             )}
             {order.parts.length > 0 && (

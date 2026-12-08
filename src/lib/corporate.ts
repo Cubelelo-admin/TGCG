@@ -5,8 +5,9 @@ import { allRows, labelQr, quiet } from "@/lib/inventory";
 import {
   CORP_ITEM_NAME,
   CORP_ITEM_ORDER,
+  PICKER_FOR,
   PICKER_ITEM_LABEL,
-  isPickerItem,
+  isCorpItem,
   type CorpBibRun,
   type CorpBox,
   type CorpBoxStatus,
@@ -20,7 +21,7 @@ import {
   type CorpShort,
   type CorpSizeSources,
   type CorpTaskView,
-  type PickerItem,
+  type CorpItem,
 } from "@/lib/corporate-shared";
 
 /*
@@ -31,7 +32,7 @@ import {
  */
 
 const sizeRank = (s: string | null) => (s ? SIZES.indexOf(s as (typeof SIZES)[number]) : -1);
-const itemRank = (i: string) => CORP_ITEM_ORDER.indexOf(i as PickerItem);
+const itemRank = (i: string) => CORP_ITEM_ORDER.indexOf(i as CorpItem);
 
 const IST = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
@@ -125,7 +126,7 @@ type LineRow = {
   id: number;
   box_id: string;
   stock_box_id: string | null;
-  item: PickerItem;
+  item: CorpItem;
   size: string | null;
   qty: number;
   how: CorpLineHow;
@@ -143,14 +144,14 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
   const supabase = createServiceClient();
   const { data: task, error } = await supabase.from("kit_tasks").select("id, kind, status, order_id").eq("id", taskId).maybeSingle();
   quiet(error, "loadCorpTask");
-  if (!task || !isPickerItem(task.kind)) return null;
+  if (!task || !isCorpItem(task.kind)) return null;
   const { data: order } = await supabase
     .from("kit_orders")
     .select("id, code, kind, kit_group, event_id")
     .eq("id", task.order_id)
     .maybeSingle();
   if (!order || order.kind !== "corporate") return null;
-  const item = task.kind as PickerItem;
+  const item = task.kind as CorpItem;
 
   const [needs, boxes, orderBoxes, zone, inv, sources, topup] = await Promise.all([
     supabase.from("kit_order_needs").select("size, qty").eq("order_id", order.id).eq("item", item),
@@ -308,7 +309,7 @@ export async function loadCorpOrders(eventId: string): Promise<CorpOrder[]> {
   type OBoxRow = { id: string; order_id: string; status: CorpBoxStatus; zone_id: string | null };
   type PickerRow = { id: string; email: string; name: string | null; active: boolean; specialties: string[] };
   const [needs, tasks, boxes, zones, pickers, runners, regs] = await Promise.all([
-    allRows<{ order_id: string; item: PickerItem; size: string | null; qty: number }>("loadCorpOrders needs", (from, to) =>
+    allRows<{ order_id: string; item: CorpItem; size: string | null; qty: number }>("loadCorpOrders needs", (from, to) =>
       supabase.from("kit_order_needs").select("order_id, item, size, qty").in("order_id", ids).order("id").range(from, to)
     ),
     allRows<TaskRow>("loadCorpOrders tasks", (from, to) =>
@@ -342,7 +343,7 @@ export async function loadCorpOrders(eventId: string): Promise<CorpOrder[]> {
   const [lines, shorts] = await Promise.all([
     boxIds.length === 0
       ? Promise.resolve([])
-      : allRows<{ box_id: string; item: PickerItem; size: string | null; qty: number }>("loadCorpOrders lines", (from, to) =>
+      : allRows<{ box_id: string; item: CorpItem; size: string | null; qty: number }>("loadCorpOrders lines", (from, to) =>
           supabase.from("kit_box_lines").select("box_id, item, size, qty").in("box_id", boxIds).order("id").range(from, to)
         ),
     loadCorpShorts(ids),
@@ -384,19 +385,19 @@ export async function loadCorpOrders(eventId: string): Promise<CorpOrder[]> {
 
     const orderShorts = shorts.get(o.id) ?? [];
     const orderTasks: CorpOrderTask[] = tasks
-      .filter((t) => t.order_id === o.id && t.status !== "cancelled" && isPickerItem(t.kind))
+      .filter((t) => t.order_id === o.id && t.status !== "cancelled" && isCorpItem(t.kind))
       .sort((a, b) => itemRank(a.kind) - itemRank(b.kind))
       .map((t) => {
-        const item = t.kind as PickerItem;
+        const item = t.kind as CorpItem;
         const base = { id: t.id, item, status: t.status, topup: orderShorts.some((s) => s.taskId === t.id) };
         const p = t.picker_id ? pickerById.get(t.picker_id) : undefined;
         if (t.status === "done") return { ...base, state: "Done", stuck: false };
         if (t.status === "offered") return { ...base, state: `Offered to ${nameOf(p)}`, stuck: false };
         if (t.status === "accepted") return { ...base, state: `Packing: ${nameOf(p)}`, stuck: false };
-        const able = pickers.some((x) => x.active && (x.specialties ?? []).includes(item));
+        const able = pickers.some((x) => x.active && (x.specialties ?? []).includes(PICKER_FOR[item]));
         return able
           ? { ...base, state: "Waiting for a free picker", stuck: false }
-          : { ...base, state: `Waiting: no active picker has ${PICKER_ITEM_LABEL[item]}`, stuck: true };
+          : { ...base, state: `Waiting: no active picker has ${PICKER_ITEM_LABEL[PICKER_FOR[item]]}`, stuck: true };
       });
 
     return {
@@ -441,7 +442,7 @@ export async function orderBoxLabel(eventId: string, code: string, qr: Qr = labe
     b.task_id ? supabase.from("kit_tasks").select("kind").eq("id", b.task_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const kind = (task as { kind: string } | null)?.kind;
-  const item = kind && isPickerItem(kind) ? CORP_ITEM_NAME[kind] : "Order box";
+  const item = kind && isCorpItem(kind) ? CORP_ITEM_NAME[kind] : "Order box";
   return {
     code: b.code,
     kind: "order_box",
@@ -477,7 +478,7 @@ export async function manifestLabel(eventId: string, code: string, qr: Qr = labe
     supabase.from("kit_box_lines").select("item, size, qty, how, bib_from, bib_to").eq("box_id", box.id).order("id"),
     pickerName(eventId, man.created_by),
   ]);
-  type L = { item: PickerItem; size: string | null; qty: number; how: CorpLineHow; bib_from: number | null; bib_to: number | null };
+  type L = { item: CorpItem; size: string | null; qty: number; how: CorpLineHow; bib_from: number | null; bib_to: number | null };
   const rows: [string, string, number, number][] = []; // item, size or run, qty, sort key
   const sum = new Map<string, number>();
   let total = 0;
@@ -491,7 +492,7 @@ export async function manifestLabel(eventId: string, code: string, qr: Qr = labe
     }
   }
   for (const [k, qty] of sum) {
-    const [item, size] = k.split("|") as [PickerItem, string];
+    const [item, size] = k.split("|") as [CorpItem, string];
     rows.push([CORP_ITEM_NAME[item] ?? item, size, qty, itemRank(item) * 100 + sizeRank(size || null)]);
   }
   rows.sort((a, b) => a[3] - b[3]);

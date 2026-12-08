@@ -1,4 +1,4 @@
-import type { ExpoKind, PickerBin, PickerLine, PickerTask } from "@/lib/expo";
+import type { PickerBin, PickerLine, PickerTask, PickerTaskKind } from "@/lib/expo";
 
 /*
  * A picker's task as single steps (docs/volunteer-assignments-design.md §4.1). The task screen
@@ -32,7 +32,7 @@ export function currentStep(steps: Step[]): Step {
   return steps.find((s) => !s.done) ?? steps[steps.length - 1];
 }
 
-const NOUN: Record<ExpoKind, [string, string]> = {
+const NOUN: Record<PickerTaskKind, [string, string]> = {
   bib: ["BIB", "BIBs"],
   tshirt: ["T-shirt", "T-shirts"],
   pack: ["pack", "packs"],
@@ -40,15 +40,16 @@ const NOUN: Record<ExpoKind, [string, string]> = {
   bottle: ["bottle", "bottles"],
   napkin: ["napkin", "napkins"],
   clip: ["bib clip set", "bib clip sets"],
+  superhero: ["SUPERHERO BIB", "SUPERHERO BIBs"],
 };
 
 /** "1 T-shirt", "3 BIBs", "2 packs". */
-export function itemCount(kind: ExpoKind, n: number): string {
+export function itemCount(kind: PickerTaskKind, n: number): string {
   return `${n} ${NOUN[kind][n === 1 ? 0 : 1]}`;
 }
 
 /** What to take from a T-shirt or pack bin: "1 × size M", "2 packs". */
-export function takeWhat(kind: ExpoKind, bin: PickerBin): string {
+export function takeWhat(kind: PickerTaskKind, bin: PickerBin): string {
   const left = bin.count - bin.picked;
   return kind === "tshirt" ? `${left} × size ${bin.size ?? "?"}` : itemCount(kind, left);
 }

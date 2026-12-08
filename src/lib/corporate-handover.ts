@@ -5,14 +5,14 @@ import { allRows, quiet } from "@/lib/inventory";
 import { loadCorpShorts } from "@/lib/corporate";
 import {
   CORP_ITEM_ORDER,
-  isPickerItem,
+  isCorpItem,
   type CorpBoxStatus,
   type CorpHandoverInfo,
   type CorpRunnerStatus,
   type HandoverLine,
   type HandoverOrderRow,
   type HandoverOrderView,
-  type PickerItem,
+  type CorpItem,
 } from "@/lib/corporate-shared";
 
 /*
@@ -25,7 +25,7 @@ import {
  */
 
 const sizeRank = (s: string | null) => (s ? SIZES.indexOf(s as (typeof SIZES)[number]) : -1);
-const itemRank = (i: string) => CORP_ITEM_ORDER.indexOf(i as PickerItem);
+const itemRank = (i: string) => CORP_ITEM_ORDER.indexOf(i as CorpItem);
 const zoneSort = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
 
 const IST = new Intl.DateTimeFormat("en-IN", {
@@ -147,7 +147,7 @@ function boxLines(lines: LineRow[]): HandoverLine[] {
   return bibAt < 0 ? [...rest, ...joined] : [...rest.slice(0, bibAt), ...joined, ...rest.slice(bibAt)];
 }
 
-type LineRow = { box_id: string; item: PickerItem; size: string | null; qty: number; bib_from: number | null; bib_to: number | null };
+type LineRow = { box_id: string; item: CorpItem; size: string | null; qty: number; bib_from: number | null; bib_to: number | null };
 
 /** One order at the desk (choice E): the part's boxes with their lines, the totals, shorts and parts before. */
 export async function loadHandoverOrder(eventId: string, orderId: string): Promise<HandoverOrderView | null> {
@@ -164,7 +164,7 @@ export async function loadHandoverOrder(eventId: string, orderId: string): Promi
       : allRows<LineRow>("handover lines", (from, to) =>
           supabase.from("kit_box_lines").select("box_id, item, size, qty, bib_from, bib_to").in("box_id", boxIds).order("id").range(from, to)
         ),
-    allRows<{ item: PickerItem; size: string | null; qty: number }>("handover needs", (from, to) =>
+    allRows<{ item: CorpItem; size: string | null; qty: number }>("handover needs", (from, to) =>
       supabase.from("kit_order_needs").select("item, size, qty").eq("order_id", order.id).order("id").range(from, to)
     ),
     supabase.from("kit_group_receivers").select("id, name, mobile").eq("event_id", eventId).eq("kit_group", order.kit_group).order("created_at"),
@@ -194,7 +194,7 @@ export async function loadHandoverOrder(eventId: string, orderId: string): Promi
   // Totals per item, and per size for T-shirts; BIB as one row.
   type Total = HandoverOrderView["totals"][number];
   const totals = new Map<string, Total>();
-  const row = (item: PickerItem, size: string | null) => {
+  const row = (item: CorpItem, size: string | null) => {
     const k = `${item}|${item === "bib" ? "" : (size ?? "")}`;
     const t = totals.get(k) ?? { item, size: item === "bib" ? null : size, due: 0, handedBefore: 0, inPart: 0, toCome: 0 };
     totals.set(k, t);
@@ -210,8 +210,8 @@ export async function loadHandoverOrder(eventId: string, orderId: string): Promi
   const toCome = [
     ...new Set(
       data.tasks
-        .filter((t) => t.status !== "done" && t.status !== "cancelled" && isPickerItem(t.kind))
-        .map((t) => t.kind as PickerItem)
+        .filter((t) => t.status !== "done" && t.status !== "cancelled" && isCorpItem(t.kind))
+        .map((t) => t.kind as CorpItem)
     ),
   ].sort((a, b) => itemRank(a) - itemRank(b));
 

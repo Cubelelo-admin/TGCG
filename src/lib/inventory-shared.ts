@@ -7,21 +7,22 @@
 export const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"] as const;
 export type Size = (typeof SIZES)[number];
 
-/** Every item of an event (kit_inv_items.item), in the order screens list them. */
-export const INV_ITEMS = ["tshirt", "bib", "bag", "bottle", "napkin", "clip", "kit"] as const;
+/** Every item of an event (kit_inv_items.item), in the order screens list them. superhero: the child runners' BIB (0049). */
+export const INV_ITEMS = ["tshirt", "bib", "superhero", "bag", "bottle", "napkin", "clip", "kit"] as const;
 export type InvItem = (typeof INV_ITEMS)[number];
 
 /** Items a stock box can hold: BIBs stay in their folders. */
 export type StockItem = Exclude<InvItem, "bib">;
 
 /** Items inbound makes stock boxes of. Kit boxes come from Make kits (Part 4, choice K). */
-export const CREATE_ITEMS = ["tshirt", "bag", "bottle", "napkin", "clip"] as const satisfies readonly StockItem[];
+export const CREATE_ITEMS = ["tshirt", "superhero", "bag", "bottle", "napkin", "clip"] as const satisfies readonly StockItem[];
 export type CreateItem = (typeof CREATE_ITEMS)[number];
 
-/** Same names as kit_inv_item_name (0046). */
+/** Same names as kit_inv_item_name (0046, 0049). */
 export const ITEM_NAME: Record<InvItem, string> = {
   tshirt: "T-shirt",
   bib: "BIB",
+  superhero: "SUPERHERO BIB",
   bag: "Bag",
   bottle: "Bottle",
   napkin: "Napkin",

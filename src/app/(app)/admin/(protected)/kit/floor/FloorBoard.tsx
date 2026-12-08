@@ -317,12 +317,16 @@ function findIssues(board: Board, now: number): Issue[] {
   for (const a of board.alerts) {
     const box = stockByCode.get(a.bin);
     if (box) {
-      // A counted box (0037): restock refills it from a carton, so no Refilled button here.
+      // A counted box (0037): restock refills it from a carton, so no Refilled button here. A desk's SUPERHERO stack
+      // (0049) has no carton yet: an admin sets its count after adding SUPERHERO BIBs (Part 4 refills it).
       out.push({
         key: `bin:${a.id}`,
         red: box.count === 0 || secondsSince(a.raisedAt, now) >= BIN_URGENT_S,
         title: a.system ? `${a.bin} low: ${box.count} left` : `${a.bin} flagged empty by ${a.raisedBy} (count says ${box.count})`,
-        detail: `Below ${box.threshold}: restock refills it from a carton. Waiting`,
+        detail:
+          box.kind === "superhero"
+            ? `Below ${box.threshold}: add SUPERHERO BIBs, then set its count in Stock & desks. Waiting`
+            : `Below ${box.threshold}: restock refills it from a carton. Waiting`,
         since: a.raisedAt,
       });
       continue;

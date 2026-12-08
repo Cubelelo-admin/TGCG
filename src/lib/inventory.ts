@@ -66,16 +66,25 @@ export interface InvItemSetup {
   weigh: boolean;
   unitG: number | null;
   tolerancePct: number;
+  /** 0049 (choice G): the learned SUPERHERO BIB code, on the superhero row only; null otherwise. */
+  code: string | null;
 }
 
 /** Every item, with the defaults (no lots, no weighing, 2%) for one with no row yet. */
 export async function loadInvItems(eventId: string): Promise<InvItemSetup[]> {
   const { data, error } = await createServiceClient()
     .from("kit_inv_items")
-    .select("item, lot_sizes, weigh, unit_g, tolerance_pct")
+    .select("item, lot_sizes, weigh, unit_g, tolerance_pct, code")
     .eq("event_id", eventId);
   quiet(error, "loadInvItems");
-  type Row = { item: InvItem; lot_sizes: number[] | null; weigh: boolean; unit_g: number | string | null; tolerance_pct: number | string };
+  type Row = {
+    item: InvItem;
+    lot_sizes: number[] | null;
+    weigh: boolean;
+    unit_g: number | string | null;
+    tolerance_pct: number | string;
+    code: string | null;
+  };
   const byItem = new Map(((data ?? []) as Row[]).map((r) => [r.item, r]));
   return INV_ITEMS.map((item) => {
     const r = byItem.get(item);
@@ -86,8 +95,21 @@ export async function loadInvItems(eventId: string): Promise<InvItemSetup[]> {
       weigh: r?.weigh ?? false,
       unitG: r?.unit_g == null ? null : Number(r.unit_g),
       tolerancePct: r ? Number(r.tolerance_pct) : 2,
+      code: r?.code ?? null,
     };
   });
+}
+
+/** 0049 (choice G): the event's learned SUPERHERO BIB code (kit_hero_code), or null. null before 0049 too. */
+export async function loadHeroCode(eventId: string): Promise<string | null> {
+  const { data, error } = await createServiceClient()
+    .from("kit_inv_items")
+    .select("code")
+    .eq("event_id", eventId)
+    .eq("item", "superhero")
+    .maybeSingle();
+  quiet(error, "loadHeroCode");
+  return (data as { code: string | null } | null)?.code ?? null;
 }
 
 /* ---------------------------------------------------------- T-shirt codes */
