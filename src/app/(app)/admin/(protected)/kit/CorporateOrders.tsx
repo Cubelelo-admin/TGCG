@@ -343,6 +343,45 @@ function OrderShorts({
   );
 }
 
+/**
+ * Pack first (0050, choice I) for an order not handed over: Pack first (outline), or, once marked, the pill
+ * "Pack first · 1" (its place among the marked orders) and Unmark. A refusal shows under the order's header.
+ */
+function PackFirst({ order, run }: { order: CorpOrder; run: (body: Record<string, unknown>) => Promise<Answer> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function set(on: boolean) {
+    setBusy(true);
+    setError(null);
+    const res = await run({ action: "pack-first", orderId: order.id, on });
+    setBusy(false);
+    if (!res.ok) setError(res.message ?? "Try again");
+  }
+
+  return (
+    <>
+      {order.packFirst !== null ? (
+        <>
+          <StatusPill tone="info">Pack first · {order.packFirst}</StatusPill>
+          <Button size="sm" disabled={busy} onClick={() => void set(false)}>
+            Unmark
+          </Button>
+        </>
+      ) : (
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => void set(true)}>
+          Pack first
+        </Button>
+      )}
+      {error && (
+        <p role="alert" className="basis-full text-right">
+          <StatusPill tone="warning">{error}</StatusPill>
+        </p>
+      )}
+    </>
+  );
+}
+
 /** Packed (dark) with dropped (green) inside it, out of due. */
 function Bar({ due, packed, dropped }: { due: number; packed: number; dropped: number }) {
   const pct = (n: number) => `${due > 0 ? Math.min(100, Math.round((n / due) * 100)) : 0}%`;
@@ -364,7 +403,8 @@ function Bar({ due, packed, dropped }: { due: number; packed: number; dropped: n
  * The Kit page's Corporate orders card (polls every 5 s): one block per order with its status and zones, and per item
  * and size how many are due, packed and dropped, with the task's state ("Packing: Ravi", "Waiting: no active picker
  * has Bottle"). 0048: an orange banner lists the open shorts (a chime when a new one appears after load), and each
- * order lists its shorts with Make top-up / Close, and Report short. No runner names.
+ * order lists its shorts with Make top-up / Close, and Report short. 0050: Pack first / Unmark on each order not
+ * handed over. No runner names.
  */
 export default function CorporateOrders({ eventId }: { eventId: string }) {
   const [orders, setOrders] = useState<CorpOrder[] | null>(null);
@@ -392,7 +432,7 @@ export default function CorporateOrders({ eventId }: { eventId: string }) {
     show(res.orders);
   }, 5000);
 
-  /** A short, top-up or close: the answer carries the fresh orders. */
+  /** A short, top-up, close or Pack first: the answer carries the fresh orders. */
   async function run(body: Record<string, unknown>): Promise<Answer> {
     const ticket = reply.begin();
     const res = await postCorp<{ orders?: CorpOrder[] }>({ ...body, eventId });
@@ -408,7 +448,8 @@ export default function CorporateOrders({ eventId }: { eventId: string }) {
     <Card title="Corporate orders" className="mb-6">
       <p className="-mt-2 mb-4 text-14 text-ink-tertiary">
         One order per company, made with Create order in the groups table below. Each item is a task for a picker with that
-        item; the boxes go to the company&apos;s zone. Grey = packed, green = dropped in the zone.
+        item; the boxes go to the company&apos;s zone. Grey = packed, green = dropped in the zone. Pack first orders are offered to
+        pickers before the rest, in the order marked.
       </p>
       {openShorts.length > 0 && (
         <div
@@ -447,6 +488,7 @@ export default function CorporateOrders({ eventId }: { eventId: string }) {
                     {boxesText(o)}
                     {o.status === "picking" && o.zones.length > 0 ? ` · ${o.zones.join(", ")}` : ""}
                   </span>
+                  {(o.status === "picking" || o.status === "ready") && <PackFirst order={o} run={run} />}
                 </div>
               </div>
               <div className="mt-3 grid grid-cols-[minmax(110px,max-content)_1fr_auto] items-center gap-x-4 gap-y-2 text-14">

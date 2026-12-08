@@ -198,7 +198,7 @@ export default function VolunteerApp({
               <RestockStation key="restock" eventId={eventId} />
             )}
             {view === "inbound" && (
-              <InboundStation key="inbound" eventId={eventId} />
+              <InboundStation key="inbound" eventId={eventId} isAdmin={isAdmin} />
             )}
             {view === "print" && (
               <PrintStation key="print" eventId={eventId} />

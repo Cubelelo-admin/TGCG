@@ -291,11 +291,19 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
  */
 export async function loadCorpOrders(eventId: string): Promise<CorpOrder[]> {
   const supabase = createServiceClient();
-  type OrderRow = { id: string; code: string; kit_group: string; status: CorpOrder["status"]; created_at: string; ready_at: string | null };
+  type OrderRow = {
+    id: string;
+    code: string;
+    kit_group: string;
+    status: CorpOrder["status"];
+    created_at: string;
+    ready_at: string | null;
+    pack_first_at: string | null;
+  };
   const orders = await allRows<OrderRow>("loadCorpOrders", (from, to) =>
     supabase
       .from("kit_orders")
-      .select("id, code, kit_group, status, created_at, ready_at")
+      .select("id, code, kit_group, status, created_at, ready_at, pack_first_at")
       .eq("event_id", eventId)
       .eq("kind", "corporate")
       .order("created_at")
@@ -354,6 +362,11 @@ export async function loadCorpOrders(eventId: string): Promise<CorpOrder[]> {
   const pickerById = new Map(pickers.map((p) => [p.id, p]));
   const nameOf = (p: PickerRow | undefined) => (p ? p.name?.trim() || p.email.split("@")[0] : "a picker");
   const inOrder = new Set(runners.map((r) => r.registration_id));
+  // Pack first (0050, choice I): open orders marked, in the order marked, as kit_dispatch offers them.
+  const marked = orders
+    .filter((o) => o.pack_first_at && o.status !== "fulfilled" && o.status !== "cancelled")
+    .sort((a, b) => (a.pack_first_at ?? "").localeCompare(b.pack_first_at ?? "") || a.id.localeCompare(b.id))
+    .map((o) => o.id);
 
   return orders.map((o): CorpOrder => {
     // Progress per item and size.
@@ -417,6 +430,7 @@ export async function loadCorpOrders(eventId: string): Promise<CorpOrder[]> {
       tasks: orderTasks,
       late: regs.filter((r) => r.poc_name === o.kit_group && !inOrder.has(r.id) && !r.checked_in).length,
       shorts: shorts.get(o.id) ?? [],
+      packFirst: marked.includes(o.id) ? marked.indexOf(o.id) + 1 : null,
     };
   });
 }

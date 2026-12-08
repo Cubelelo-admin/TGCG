@@ -87,6 +87,8 @@ export interface CorpSource {
   code: string;
   qtyLeft: number;
   location: string;
+  /** 0050 (choice H), on the part only: true = a box already opened, false = an unopened one. */
+  open?: boolean;
 }
 
 /** Where to take one size from (one group for an item with no sizes). */
@@ -94,9 +96,9 @@ export interface CorpSizeSources {
   size: string | null;
   due: number;
   left: number;
-  /** Whole stock boxes that fit into what is left, largest first. */
+  /** Whole stock boxes that fit into what is left, newest put away first (0050, choice H: last in, first out). */
   whole: CorpSource[];
-  /** The one box that covers the rest best. */
+  /** The box to count the rest from: one already open first, else the newest unopened one. */
   part: CorpSource | null;
 }
 
@@ -225,6 +227,8 @@ export interface CorpOrder {
   late: number;
   /** 0048: every short of the order, oldest first. */
   shorts: CorpShort[];
+  /** 0050 (choice I): its place among the open orders marked Pack first (1 = offered first); null = not marked. */
+  packFirst: number | null;
 }
 
 /* ------------------------------------------------------------------ the handover (0048) */

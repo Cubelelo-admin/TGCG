@@ -14,7 +14,7 @@ export type InvItem = (typeof INV_ITEMS)[number];
 /** Items a stock box can hold: BIBs stay in their folders. */
 export type StockItem = Exclude<InvItem, "bib">;
 
-/** Items inbound makes stock boxes of. Kit boxes come from Make kits (Part 4, choice K). */
+/** Items inbound makes stock boxes of. Kit boxes come from Make kits (0050, choice J). */
 export const CREATE_ITEMS = ["tshirt", "superhero", "bag", "bottle", "napkin", "clip"] as const satisfies readonly StockItem[];
 export type CreateItem = (typeof CREATE_ITEMS)[number];
 
@@ -64,6 +64,100 @@ export interface LabelData {
   table?: [string, string, string][];
   /** The QR as a data URL (the code). */
   qr: string;
+}
+
+/* ------------------------------------------------------------------ Retail (0050) */
+
+/** Numbers as the screens print them (1,200). */
+export const fmt = (n: number) => n.toLocaleString("en-IN");
+
+/** One item (and T-shirt size) of the Retail board (kit_retail_board, choices B and C). */
+export interface RetailRow {
+  item: StockItem;
+  size: string | null;
+  /** Paid expo runners who get it. */
+  runners: number;
+  /** runners plus the spare, rounded up. */
+  need: number;
+  /** What Retail holds (for kit: the kits made). */
+  have: number;
+  retailBoxes: number;
+  retailLeft: number;
+  corporateBoxes: number;
+  corporateLeft: number;
+  /** Boxes made but not put away yet. */
+  waitingBoxes: number;
+}
+
+export interface RetailBoard {
+  sparePct: number;
+  /** Expo runners with a T-shirt but no size yet: in no size's need. */
+  noSize: number;
+  rows: RetailRow[];
+  /** Kit builds still open: the build code, N and the volunteer's email. */
+  openBuilds: { id: string; code: string; qty: number; by: string }[];
+}
+
+export type RetailStateKind = "none" | "short" | "met" | "over";
+
+/** "Short by 40" (orange), "Met" (green), "40 over" (grey); "No need" when no expo runner gets it. */
+export function retailState(r: Pick<RetailRow, "need" | "have">): { kind: RetailStateKind; text: string } {
+  if (r.need === 0) return { kind: "none", text: "No need" };
+  if (r.have < r.need) return { kind: "short", text: `Short by ${fmt(r.need - r.have)}` };
+  if (r.have === r.need) return { kind: "met", text: "Met" };
+  return { kind: "over", text: `${fmt(r.have - r.need)} over` };
+}
+
+/** The Retail row of an item and size, or undefined. */
+export function retailRow(board: RetailBoard | null, item: string, size: string | null): RetailRow | undefined {
+  return board?.rows.find((r) => r.item === item && (r.size ?? null) === (size ?? null));
+}
+
+/** What a kit is made of (choice J), in the order the Make kits tab lists them. */
+export const KIT_PARTS = ["bag", "bottle", "napkin", "clip"] as const;
+export type KitPart = (typeof KIT_PARTS)[number];
+
+/** The volunteer's open kit build (kit_kit_build_state). */
+export interface KitBuild {
+  id: string;
+  code: string;
+  qty: number;
+  counts: Record<KitPart, number>;
+  /** The Retail box being counted from. */
+  source: { code: string; item: KitPart; qtyLeft: number } | null;
+  /** The last 10 lots, newest first. */
+  lines: { stock: string; item: KitPart; qty: number }[];
+}
+
+/** One row sent to kit_inbound_list: typed (one row) or from a packing list. Strings as read from the file. */
+export interface InboundRowIn {
+  row?: string;
+  item: string;
+  size?: string | null;
+  qty: string | number;
+  boxes?: string | number | null;
+  ref?: string | null;
+}
+
+/** One row of kit_inbound_list's answer: retail = how many of its boxes are Retail. */
+export interface InboundRow {
+  row: string;
+  item: CreateItem;
+  size: string | null;
+  qty: number;
+  boxes: number;
+  retail: number;
+  ref: string | null;
+}
+
+export interface InboundAnswer {
+  ok: boolean;
+  message: string;
+  rows?: InboundRow[];
+  retail?: number;
+  corporate?: number;
+  /** A real run: every box made, in order. */
+  codes?: { code: string; retail: boolean }[];
 }
 
 /** "BIB 21001–21100" for BF-21001-21100; "BIB misc" for BF-MISC. */

@@ -8,9 +8,11 @@ import {
   boxWhat,
   folderRange,
   type InvItem,
+  type KitBuild,
   type LabelData,
   type PrintJobState,
   type PrintKind,
+  type RetailBoard,
   type StockItem,
 } from "@/lib/inventory-shared";
 
@@ -333,12 +335,12 @@ export interface StockLine {
   waitingQty: number;
   wholeBoxes: number;
   emptyBoxes: number;
-  /** T-shirts (0047, choice M): of the boxes in store and waiting, those set aside for the expo, and their count. */
-  expoBoxes: number;
-  expoQty: number;
+  /** 0050 (choice A): of the boxes in store and waiting, the Retail ones (for the expo), and their count. */
+  retailBoxes: number;
+  retailQty: number;
 }
 
-/** Per item and size (sizes in order): in store, waiting to be put away, gone out whole, empty; For expo apart. */
+/** Per item and size (sizes in order): in store, waiting to be put away, gone out whole, empty; Retail apart. */
 export async function loadStockSummary(eventId: string): Promise<StockLine[]> {
   const supabase = createServiceClient();
   type Row = { item: StockItem; size: string | null; qty_left: number; status: StockBoxStatus; location_id: string | null; for_expo: boolean };
@@ -363,12 +365,12 @@ export async function loadStockSummary(eventId: string): Promise<StockLine[]> {
       waitingQty: 0,
       wholeBoxes: 0,
       emptyBoxes: 0,
-      expoBoxes: 0,
-      expoQty: 0,
+      retailBoxes: 0,
+      retailQty: 0,
     };
     if (r.status === "stock" && r.for_expo) {
-      l.expoBoxes += 1;
-      l.expoQty += r.qty_left;
+      l.retailBoxes += 1;
+      l.retailQty += r.qty_left;
     }
     if (r.status === "whole") l.wholeBoxes += 1;
     else if (r.status === "empty") l.emptyBoxes += 1;
@@ -391,8 +393,17 @@ export interface StockBoxDetail {
   qtyIn: number;
   qtyLeft: number;
   status: StockBoxStatus;
-  /** T-shirts set aside for the expo (0047, choice M). */
-  forExpo: boolean;
+  /** 0050 (choice A): Retail (for the expo) or Corporate. A kit box is always Retail. */
+  retail: boolean;
+  /** 0050 (choice G): the supplier's box number from the packing list, or null. */
+  supplierRef: string | null;
+  /** 0050 (choice J): the kit build (MK-) a kit box came from, or null. */
+  buildCode: string | null;
+  /**
+   * 0050 (choice E): something was taken from it, or a picker or kit build counts from it now. Only an unopened box
+   * moves between Retail and Corporate (kit_stock_box_retail's rule).
+   */
+  opened: boolean;
   /** null = not put away yet. */
   location: string | null;
   locationCode: string | null;
@@ -403,13 +414,14 @@ export async function loadStockBox(eventId: string, code: string): Promise<Stock
   const supabase = createServiceClient();
   const { data, error } = await supabase
     .from("kit_stock_boxes")
-    .select("code, item, size, qty_in, qty_left, status, location_id, for_expo")
+    .select("id, code, item, size, qty_in, qty_left, status, location_id, for_expo, supplier_ref, build_id")
     .eq("event_id", eventId)
     .eq("code", code.trim().toUpperCase())
     .maybeSingle();
   quiet(error, "loadStockBox");
   if (!data) return null;
   const b = data as {
+    id: string;
     code: string;
     item: StockItem;
     size: string | null;
@@ -418,12 +430,19 @@ export async function loadStockBox(eventId: string, code: string): Promise<Stock
     status: StockBoxStatus;
     location_id: string | null;
     for_expo: boolean | null;
+    supplier_ref: string | null;
+    build_id: string | null;
   };
-  let loc: { code: string; name: string } | null = null;
-  if (b.location_id) {
-    const { data: l } = await supabase.from("kit_locations").select("code, name").eq("id", b.location_id).maybeSingle();
-    loc = (l as { code: string; name: string } | null) ?? null;
-  }
+  const head = { head: true, count: "exact" } as const;
+  const [l, build, lines, buildLines, packing, building] = await Promise.all([
+    b.location_id ? supabase.from("kit_locations").select("code, name").eq("id", b.location_id).maybeSingle() : null,
+    b.build_id ? supabase.from("kit_kit_builds").select("code").eq("id", b.build_id).maybeSingle() : null,
+    supabase.from("kit_box_lines").select("id", head).eq("stock_box_id", b.id),
+    supabase.from("kit_kit_build_lines").select("id", head).eq("stock_box_id", b.id),
+    supabase.from("kit_boxes").select("id", head).eq("source_id", b.id).eq("status", "open"),
+    supabase.from("kit_kit_builds").select("id", head).eq("source_id", b.id).eq("status", "open"),
+  ]);
+  const loc = (l?.data as { code: string; name: string } | null) ?? null;
   return {
     code: b.code,
     item: b.item,
@@ -431,26 +450,79 @@ export async function loadStockBox(eventId: string, code: string): Promise<Stock
     qtyIn: b.qty_in,
     qtyLeft: b.qty_left,
     status: b.status,
-    forExpo: b.for_expo === true,
+    retail: b.for_expo === true,
+    supplierRef: b.supplier_ref ?? null,
+    buildCode: (build?.data as { code: string } | null)?.code ?? null,
+    opened: [lines, buildLines, packing, building].some((r) => (r.count ?? 0) > 0),
     location: loc?.name ?? null,
     locationCode: loc?.code ?? null,
   };
 }
 
+/** What a stock box's label needs (choice F). */
+export interface StockBoxLabelInfo {
+  code: string;
+  item: string;
+  size: string | null;
+  qtyLeft: number;
+  retail: boolean;
+  supplierRef: string | null;
+  buildCode: string | null;
+}
+
 /** Stock boxes not put away yet, in code order (the Labels page's A4 sheet / A6 labels). */
-export async function loadWaitingStockBoxes(eventId: string): Promise<{ code: string; item: StockItem; size: string | null; qtyLeft: number }[]> {
+export async function loadWaitingStockBoxes(eventId: string): Promise<StockBoxLabelInfo[]> {
   const supabase = createServiceClient();
-  const rows = await allRows<{ code: string; item: StockItem; size: string | null; qty_left: number }>("loadWaitingStockBoxes", (from, to) =>
-    supabase
-      .from("kit_stock_boxes")
-      .select("code, item, size, qty_left")
-      .eq("event_id", eventId)
-      .eq("status", "stock")
-      .is("location_id", null)
-      .order("code")
-      .range(from, to)
-  );
-  return rows.map((r) => ({ code: r.code, item: r.item, size: r.size, qtyLeft: r.qty_left }));
+  type Row = {
+    code: string;
+    item: StockItem;
+    size: string | null;
+    qty_left: number;
+    for_expo: boolean;
+    supplier_ref: string | null;
+    build_id: string | null;
+  };
+  const [rows, builds] = await Promise.all([
+    allRows<Row>("loadWaitingStockBoxes", (from, to) =>
+      supabase
+        .from("kit_stock_boxes")
+        .select("code, item, size, qty_left, for_expo, supplier_ref, build_id")
+        .eq("event_id", eventId)
+        .eq("status", "stock")
+        .is("location_id", null)
+        .order("code")
+        .range(from, to)
+    ),
+    allRows<{ id: string; code: string }>("loadWaitingStockBoxes builds", (from, to) =>
+      supabase.from("kit_kit_builds").select("id, code").eq("event_id", eventId).order("code").range(from, to)
+    ),
+  ]);
+  const buildCode = new Map(builds.map((x) => [x.id, x.code]));
+  return rows.map((r) => ({
+    code: r.code,
+    item: r.item,
+    size: r.size,
+    qtyLeft: r.qty_left,
+    retail: r.for_expo === true,
+    supplierRef: r.supplier_ref ?? null,
+    buildCode: r.build_id ? (buildCode.get(r.build_id) ?? null) : null,
+  }));
+}
+
+/* ------------------------------------------------------------- Retail (0050) */
+
+/** The Retail board (kit_retail_board). null = before 0050, or a server error (logged): the screens say so. */
+export async function loadRetailBoard(eventId: string): Promise<RetailBoard | null> {
+  const { data, error } = await createServiceClient().rpc("kit_retail_board", { p_event_id: eventId });
+  quiet(error, "kit_retail_board");
+  return error ? null : ((data as RetailBoard | null) ?? null);
+}
+
+/** The volunteer's open kit build (kit_kit_build_state), or null: none open, or before 0050. */
+export async function loadKitBuild(eventId: string, email: string): Promise<KitBuild | null> {
+  const { data, error } = await createServiceClient().rpc("kit_kit_build_state", { p_event_id: eventId, p_actor: email });
+  quiet(error, "kit_kit_build_state");
+  return error ? null : ((data as KitBuild | null) ?? null);
 }
 
 /* ---------------------------------------------------------- print station */
@@ -545,11 +617,23 @@ export async function folderLabel(f: { code: string; category: string | null }, 
   };
 }
 
-export async function stockBoxLabel(
-  b: { code: string; item: string; size: string | null; qtyLeft: number },
-  qr: Qr = labelQr
-): Promise<LabelData> {
-  return { code: b.code, kind: "stock_box", title: boxWhat(b.item, b.size, b.qtyLeft), lines: ["Stock box"], qr: await qr(b.code) };
+/**
+ * A stock box (choice F): `50 × T-shirt M`, then RETAIL or CORPORATE (the volunteers shelve by it), then `Stock box`
+ * and `Supplier box 17` when the packing list gave one. A kit box: `50 × Kit`, RETAIL, `Kit box · MK-0004`.
+ */
+export async function stockBoxLabel(b: StockBoxLabelInfo, qr: Qr = labelQr): Promise<LabelData> {
+  const lines =
+    b.item === "kit"
+      ? [b.buildCode ? `Kit box · ${b.buildCode}` : "Kit box"]
+      : ["Stock box", ...(b.supplierRef ? [`Supplier box ${b.supplierRef}`] : [])];
+  return {
+    code: b.code,
+    kind: "stock_box",
+    title: boxWhat(b.item, b.size, b.qtyLeft),
+    subtitle: b.retail || b.item === "kit" ? "RETAIL" : "CORPORATE",
+    lines,
+    qr: await qr(b.code),
+  };
 }
 
 /** The label a print job draws, from its code alone. null = no such code in this event (or a kind not printed yet). */

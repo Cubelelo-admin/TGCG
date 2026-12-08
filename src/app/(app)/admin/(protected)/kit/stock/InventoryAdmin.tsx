@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Button, Card, Checkbox, EmptyState, Icon, SegmentedControl, StatusPill, TextArea, TextField, buttonClass } from "@/components/ds";
+import { Button, Card, Checkbox, EmptyState, Icon, SegmentedControl, StatusPill, TextArea, TextField, buttonClass, type StatusTone } from "@/components/ds";
 import type { BibFolder, InvItemSetup, InvLocation, InvZone, StockLine, TshirtCode, ZoneSize } from "@/lib/inventory";
-import { SIZES, type PrintKind, type Size } from "@/lib/inventory-shared";
+import { ITEM_NAME, SIZES, fmt, retailState, type PrintKind, type RetailBoard, type RetailStateKind, type Size } from "@/lib/inventory-shared";
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
 import PrintPicker from "../print/PrintPicker";
 import { StockSummaryList } from "../inbound/InboundStation";
@@ -35,9 +35,10 @@ type Send = (kind: PrintKind, refs: string[]) => Promise<Alert>;
 /**
  * Stock & desks, inventory part (0046): items and lot sizes, T-shirt codes, locations, zones, BIB folders and the
  * stock box summary. Labels go to the admin's own print station (remembered in this browser) or print on A4 / A6
- * from the Labels page. Every card refreshes the whole setup after a change (inv-setup).
+ * from the Labels page. Every card refreshes the whole setup after a change (inv-setup). The Retail card (0050) keeps
+ * its own board (retail-board); null = migration 0050 not applied.
  */
-export default function InventoryAdmin({ eventId, initial }: { eventId: string; initial: InventorySetup }) {
+export default function InventoryAdmin({ eventId, initial, retail }: { eventId: string; initial: InventorySetup; retail: RetailBoard | null }) {
   const [setup, setSetup] = useState(initial);
   const print = usePrintJobs(eventId);
   const [station] = usePrintStation();
@@ -74,6 +75,7 @@ export default function InventoryAdmin({ eventId, initial }: { eventId: string; 
     <div className="mb-6 flex flex-col gap-4">
       <PrintPicker eventId={eventId} jobs={print.jobs} now={print.now} className="max-w-xl" />
       <ItemsCard items={setup.items} run={run} />
+      <RetailCard eventId={eventId} initial={retail} />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <CodesCard codes={setup.codes} heroCode={setup.heroCode} run={run} />
         <StockCard stock={setup.stock} />
@@ -215,6 +217,103 @@ function ItemRow({ item, run }: { item: InvItemSetup; run: Run }) {
       </div>
       <ResultBanner banner={alert} className="mt-2" />
     </li>
+  );
+}
+
+/* ----------------------------------------------------------------- Retail */
+
+/** Short orange, Met green, over grey; no need is plain text. */
+const STATE_TONE: Record<Exclude<RetailStateKind, "none">, StatusTone> = { short: "warning", met: "active", over: "pending" };
+
+/**
+ * The expo's need against Retail stock (0050, choices B and C): one row per item and T-shirt size. The kit row's
+ * Retail is the kits made. Spare % (0 to 50) saves on its own (retail-spare); moving a box is on the inbound screen.
+ */
+function RetailCard({ eventId, initial }: { eventId: string; initial: RetailBoard | null }) {
+  const [board, setBoard] = useState(initial);
+  const [spare, setSpare] = useState(initial ? String(initial.sparePct) : "5");
+  const [busy, setBusy] = useState(false);
+  const [alert, setAlert] = useState<Alert | null>(null);
+  const pct = int(spare);
+
+  if (!board) {
+    return (
+      <Card title="Retail">
+        <EmptyState title="Run migration 0050 first: the Retail need isn't in the database yet." />
+      </Card>
+    );
+  }
+
+  async function save() {
+    setBusy(true);
+    const res = await postInventory({ action: "retail-spare", eventId, pct });
+    if (res.ok) {
+      const fresh = await postInventory<{ retail?: RetailBoard | null }>({ action: "retail-board", eventId });
+      if (fresh.ok && fresh.retail) setBoard(fresh.retail);
+    }
+    setBusy(false);
+    setAlert(alertFrom(res.ok, res.message ?? (res.ok ? "Saved" : "Try again")));
+  }
+
+  return (
+    <Card title="Retail">
+      <p className="-mt-2 mb-3 text-14 text-ink-tertiary">
+        Retail for the expo: the expo runners&apos; kits plus {board.sparePct}% spare. Inbound marks new boxes Retail until the need is
+        met.
+      </p>
+      {board.rows.length === 0 ? (
+        <p className="text-14 text-ink-muted">No expo runners and no stock boxes yet.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[560px] text-left text-14">
+            <thead>
+              <tr className="border-b border-line text-12 font-medium text-ink-tertiary">
+                <th className="py-2 pr-3 font-medium">Item</th>
+                <th className="py-2 pr-3 text-right font-medium">Expo runners</th>
+                <th className="py-2 pr-3 text-right font-medium">Need</th>
+                <th className="py-2 pr-3 text-right font-medium">Retail</th>
+                <th className="py-2 pr-3 text-right font-medium">Corporate</th>
+                <th className="py-2 font-medium">State</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line-secondary">
+              {board.rows.map((r) => {
+                const st = retailState(r);
+                const kit = r.item === "kit";
+                return (
+                  <tr key={`${r.item}-${r.size ?? ""}`}>
+                    <td className="py-2 pr-3 font-medium text-ink">
+                      {ITEM_NAME[r.item] ?? r.item}
+                      {r.size ? ` ${r.size}` : ""}
+                    </td>
+                    <td className="py-2 pr-3 text-right tabular-nums text-ink-secondary">{fmt(r.runners)}</td>
+                    <td className="py-2 pr-3 text-right tabular-nums text-ink">{fmt(r.need)}</td>
+                    <td className="py-2 pr-3 text-right tabular-nums text-ink">{kit ? `${fmt(r.have)} made` : fmt(r.have)}</td>
+                    <td className="py-2 pr-3 text-right tabular-nums text-ink-secondary">{kit ? "" : fmt(r.corporateLeft)}</td>
+                    <td className="py-2">
+                      {st.kind === "none" ? <span className="text-ink-muted">{st.text}</span> : <StatusPill tone={STATE_TONE[st.kind]}>{st.text}</StatusPill>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {board.noSize > 0 && (
+        <p className="mt-3 text-14 font-semibold text-[#B54708]">
+          {board.noSize === 1 ? "1 expo runner has" : `${fmt(board.noSize)} expo runners have`} no T-shirt size yet
+        </p>
+      )}
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+        <TextField label="Spare %" inputMode="numeric" value={spare} onChange={(e) => setSpare(e.target.value)} className="sm:w-28" />
+        <Button variant="dark" onClick={save} disabled={busy || pct === null || pct === board.sparePct}>
+          {busy ? "Saving…" : "Save"}
+        </Button>
+      </div>
+      <ResultBanner banner={alert} className="mt-3" />
+      <p className="mt-3 text-14 text-ink-tertiary">Move a box between Retail and Corporate on the inbound screen, Correct tab.</p>
+    </Card>
   );
 }
 

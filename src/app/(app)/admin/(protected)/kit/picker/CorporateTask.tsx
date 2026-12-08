@@ -727,7 +727,10 @@ function DropPanel({
   );
 }
 
-/** Where to take from: per size, the whole stock boxes, then the box that covers the rest best. BIBs: each run. */
+/**
+ * Where to take from: per size, the whole stock boxes, newest put away first (0050, choice H: last in, first out),
+ * then the box to count the rest from: a box already open first, else the next newest unopened one. BIBs: each run.
+ */
 function Sources({ task }: { task: CorpTaskView }) {
   if (task.item === "bib") {
     const runs: CorpBibRun[] = task.sources.bib;
@@ -775,7 +778,9 @@ function Sources({ task }: { task: CorpTaskView }) {
                   <li className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5">
                     <span>
                       <span className="font-mono font-semibold text-ink">{g.part.code}</span>{" "}
-                      <span className="text-ink-tertiary">count from · {fmt(g.part.qtyLeft)} in it</span>
+                      <span className="text-ink-tertiary">
+                        count from · {g.part.open === false ? "open this box" : "open box"} · {fmt(g.part.qtyLeft)} in it
+                      </span>
                     </span>
                     <span className="text-ink-secondary">{g.part.location}</span>
                   </li>

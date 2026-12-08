@@ -9,9 +9,11 @@ import {
   loadBibFolderSize,
   loadBibFolders,
   loadInvItems,
+  loadKitBuild,
   loadLocations,
   loadPrintJobs,
   loadPrintStations,
+  loadRetailBoard,
   loadStationJobs,
   loadStockBox,
   loadStockSummary,
@@ -29,6 +31,10 @@ export const runtime = "nodejs";
  * admins. Stations and job status: also pickers (they print order boxes in Part 2).
  * Part 2 (0047): stock-create takes For expo (T-shirts); stock-expo sets or clears it on a box (inbound, admins).
  * Child runners (0049): hero-learn stores the event's SUPERHERO BIB code (admins); inv-setup returns it as heroCode.
+ * Stock for 17 Dec (0050; docs/stock-for-17-dec-plan.md, Task 4): retail-board, inbound-list (typed or a packing
+ * list, with a dry run) and the kit-build-* steps: inbound volunteers and admins. stock-retail (move a box between
+ * Retail and Corporate) and retail-spare: admins. stock-create now goes through kit_inbound_list (Retail is marked by
+ * the need, so its forExpo is ignored); stock-expo (0047's T-shirt flag) is for admins only and no screen calls it.
  * The actor is always the signed-in email, never the body. The 0046 functions decide every business rule: the
  * schemas below only check shapes, so a refusal comes back in the function's own words (200 {ok:false, message}).
  * No runner data leaves here: codes, items, sizes, BIB ranges and location names only.
@@ -39,6 +45,17 @@ const eventId = uuid;
 const code = z.string().trim().min(1).max(60);
 const station = z.string().trim().min(1).max(20);
 const int = z.number().int();
+/** A packing list cell: the file's text (or a number); kit_inbound_list checks it in its own words. */
+const cellText = z.string().max(60, "A packing list cell is over 60 characters");
+const cellValue = z.union([cellText, z.number()]);
+const inboundRow = z.object({
+  row: cellValue.optional(),
+  item: cellText,
+  size: cellText.nullable().optional(),
+  qty: cellValue,
+  boxes: cellValue.nullable().optional(),
+  ref: cellText.nullable().optional(),
+});
 
 const bodySchema = z.discriminatedUnion("action", [
   // admin setup
@@ -58,8 +75,19 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("locations-add"), eventId, names: z.array(z.string().max(200)).max(500) }),
   z.object({ action: z.literal("zones-add"), eventId, count: int, sizeTag: z.string().trim().max(20) }),
   z.object({ action: z.literal("folder-size"), eventId, size: int }),
+  // admin, 0050
+  z.object({ action: z.literal("stock-retail"), eventId, box: code, retail: z.boolean() }),
+  z.object({ action: z.literal("retail-spare"), eventId, pct: int }),
   // inbound
   z.object({ action: z.literal("inbound-board"), eventId }),
+  z.object({ action: z.literal("retail-board"), eventId }),
+  z.object({
+    action: z.literal("inbound-list"),
+    eventId,
+    rows: z.array(inboundRow).min(1, "The list is empty").max(300, "At most 300 rows at a time"),
+    dry: z.boolean(),
+    station: station.nullable().optional(),
+  }),
   z.object({
     action: z.literal("stock-create"),
     eventId,
@@ -68,13 +96,27 @@ const bodySchema = z.discriminatedUnion("action", [
     lot: int,
     count: int,
     station: station.nullable().optional(),
-    // 0047, choice M: T-shirt boxes only (kit_stock_box_create refuses the rest in its own words).
+    // 0047's For expo: ignored since 0050 (kit_inbound_list marks Retail by the need). Kept so open screens still parse.
     forExpo: z.boolean().optional(),
   }),
   z.object({ action: z.literal("stock-place"), eventId, box: code, location: code }),
   z.object({ action: z.literal("stock-lookup"), eventId, code }),
   z.object({ action: z.literal("stock-correct"), eventId, box: code, count: int, reason: z.string().max(400) }),
   z.object({ action: z.literal("stock-expo"), eventId, box: code, forExpo: z.boolean() }),
+  // make kits (0050, choice J)
+  z.object({ action: z.literal("kit-build"), eventId }),
+  z.object({ action: z.literal("kit-build-start"), eventId, qty: int }),
+  z.object({ action: z.literal("kit-build-source"), eventId, buildId: uuid, box: code }),
+  z.object({
+    action: z.literal("kit-build-add"),
+    eventId,
+    buildId: uuid,
+    qty: int,
+    grams: z.number().min(0).max(1000000).nullable().optional(),
+  }),
+  z.object({ action: z.literal("kit-build-undo"), eventId, buildId: uuid }),
+  z.object({ action: z.literal("kit-build-finish"), eventId, buildId: uuid, lot: int, station: station.nullable().optional() }),
+  z.object({ action: z.literal("kit-build-cancel"), eventId, buildId: uuid }),
   // print queue
   z.object({ action: z.literal("print-stations"), eventId }),
   z.object({
@@ -92,14 +134,34 @@ const bodySchema = z.discriminatedUnion("action", [
 type Body = z.infer<typeof bodySchema>;
 type Action = Body["action"];
 
-const SETUP = new Set<Action>(["inv-setup", "item-save", "tshirt-learn", "hero-learn", "locations-add", "zones-add", "folder-size"]);
+/** Admins only: setup, and from 0050 moving a box between Retail and Corporate, the spare, 0047's For expo flag. */
+const ADMIN_ONLY = new Set<Action>([
+  "inv-setup",
+  "item-save",
+  "tshirt-learn",
+  "hero-learn",
+  "locations-add",
+  "zones-add",
+  "folder-size",
+  "stock-retail",
+  "retail-spare",
+  "stock-expo",
+]);
 const INBOUND = new Set<Action>([
   "inbound-board",
+  "retail-board",
+  "inbound-list",
   "stock-create",
   "stock-place",
   "stock-lookup",
   "stock-correct",
-  "stock-expo",
+  "kit-build",
+  "kit-build-start",
+  "kit-build-source",
+  "kit-build-add",
+  "kit-build-undo",
+  "kit-build-finish",
+  "kit-build-cancel",
   "print-stations",
   "print-send",
   "print-status",
@@ -109,7 +171,7 @@ const PRINT = new Set<Action>(["print-take", "print-done"]);
 
 function allowed(role: AdminRole | null, action: Action): boolean {
   if (role === "admin") return true;
-  if (SETUP.has(action)) return false;
+  if (ADMIN_ONLY.has(action)) return false;
   if (role === "inbound") return INBOUND.has(action);
   if (role === "picker") return PICKER.has(action);
   if (role === "print") return PRINT.has(action);
@@ -154,6 +216,25 @@ export async function POST(request: Request) {
   async function rpc(fn: string, args: Record<string, unknown>) {
     const result = await call(fn, args);
     return result ? NextResponse.json(result) : SERVER_ERROR();
+  }
+
+  /** Stock box labels to the phone's print station. The boxes are made either way: a refused send says why. */
+  async function printBoxes(event: string, name: string, codes: string[]) {
+    const sent = await call("kit_print_send", { p_event_id: event, p_station: name, p_kind: "stock_box", p_refs: codes, p_actor: email });
+    return sent ? { ok: sent.ok, message: sent.message, jobs: sent.jobs ?? [] } : { ok: false, message: "Server error: the labels weren't sent", jobs: [] };
+  }
+
+  /** A kit build step: the function's answer plus the volunteer's open build as it is now. */
+  async function buildStep(event: string, fn: string, args: Record<string, unknown>) {
+    const result = await call(fn, args);
+    if (!result) return SERVER_ERROR();
+    return NextResponse.json({ ...result, build: await loadKitBuild(event, email) });
+  }
+
+  /** The build must be the event's (an admin's cancel reaches any build; the functions check the rest). */
+  async function buildInEvent(event: string, id: string) {
+    const { data } = await supabase.from("kit_kit_builds").select("id").eq("id", id).eq("event_id", event).maybeSingle();
+    return Boolean(data);
   }
 
   /** The station screen's history: today's count and the last 10 printed. */
@@ -218,41 +299,41 @@ export async function POST(request: Request) {
         return rpc("kit_bib_folder_size_save", { p_event_id: body.eventId, p_size: body.size, p_admin: email });
 
       case "inbound-board": {
-        const [ready, items, locations, stock] = await Promise.all([
+        const [ready, items, locations, stock, retail] = await Promise.all([
           inventoryReady(),
           loadInvItems(body.eventId),
           loadLocations(body.eventId),
           loadStockSummary(body.eventId),
+          loadRetailBoard(body.eventId),
         ]);
-        return NextResponse.json({ ok: true, board: { ready, items, locations, stock } });
+        return NextResponse.json({ ok: true, board: { ready, items, locations, stock, retail } });
       }
 
+      case "retail-board":
+        return NextResponse.json({ ok: true, retail: await loadRetailBoard(body.eventId) });
+
+      case "retail-spare":
+        return rpc("kit_retail_spare_save", { p_event_id: body.eventId, p_pct: body.pct, p_admin: email });
+
+      case "stock-retail":
+        return rpc("kit_stock_box_retail", { p_event_id: body.eventId, p_box: body.box, p_retail: body.retail, p_admin: email });
+
+      // Typed (one row) or a packing list (many). The dry run makes nothing; a real run sends the labels.
+      case "inbound-list":
       case "stock-create": {
-        const made = await call("kit_stock_box_create", {
-          p_event_id: body.eventId,
-          p_item: body.item,
-          p_size: body.size,
-          p_lot: body.lot,
-          p_count: body.count,
-          p_for_expo: body.forExpo ?? false,
-          p_admin: email,
-        });
+        const rows =
+          body.action === "inbound-list"
+            ? body.rows
+            : [{ item: body.item, size: body.size, qty: body.lot, boxes: body.count }];
+        const dry = body.action === "inbound-list" && body.dry;
+        const made = await call("kit_inbound_list", { p_event_id: body.eventId, p_rows: rows, p_dry: dry, p_admin: email });
         if (!made) return SERVER_ERROR();
-        const codes = (made.codes as string[] | undefined) ?? [];
-        if (!made.ok || !body.station || codes.length === 0) return NextResponse.json(made);
-        // The labels go to the phone's print station. The boxes are made either way: a refused send says why, and
-        // the screen offers a reprint.
-        const sent = await call("kit_print_send", {
-          p_event_id: body.eventId,
-          p_station: body.station,
-          p_kind: "stock_box",
-          p_refs: codes,
-          p_actor: email,
-        });
-        return NextResponse.json({
-          ...made,
-          print: sent ? { ok: sent.ok, message: sent.message, jobs: sent.jobs ?? [] } : { ok: false, message: "Server error: the labels weren't sent", jobs: [] },
-        });
+        const boxes = (made.codes as { code: string; retail: boolean }[] | undefined) ?? [];
+        const codes = boxes.map((b) => b.code);
+        // stock-create answers codes as 0046 did (a list of codes), for screens opened before 0050.
+        const answer = body.action === "stock-create" ? { ...made, codes } : made;
+        if (!made.ok || dry || !body.station || codes.length === 0) return NextResponse.json(answer);
+        return NextResponse.json({ ...answer, print: await printBoxes(body.eventId, body.station, codes) });
       }
 
       case "stock-place":
@@ -284,6 +365,50 @@ export async function POST(request: Request) {
 
       case "stock-expo":
         return rpc("kit_stock_box_set_expo", { p_event_id: body.eventId, p_box: body.box, p_for_expo: body.forExpo, p_actor: email });
+
+      case "kit-build":
+        return NextResponse.json({ ok: true, build: await loadKitBuild(body.eventId, email) });
+
+      case "kit-build-start":
+        return buildStep(body.eventId, "kit_kit_build_start", { p_event_id: body.eventId, p_qty: body.qty, p_actor: email });
+
+      case "kit-build-source":
+      case "kit-build-add":
+      case "kit-build-undo":
+      case "kit-build-cancel": {
+        if (!(await buildInEvent(body.eventId, body.buildId))) return NextResponse.json({ ok: false, message: "This isn't your kit build" });
+        switch (body.action) {
+          case "kit-build-source":
+            return buildStep(body.eventId, "kit_kit_build_source", { p_build: body.buildId, p_box: body.box, p_actor: email });
+          case "kit-build-add":
+            return buildStep(body.eventId, "kit_kit_build_add", {
+              p_build: body.buildId,
+              p_qty: body.qty,
+              p_grams: body.grams ?? null,
+              p_actor: email,
+            });
+          case "kit-build-undo":
+            return buildStep(body.eventId, "kit_kit_build_undo", { p_build: body.buildId, p_actor: email });
+          case "kit-build-cancel":
+            return buildStep(body.eventId, "kit_kit_build_cancel", {
+              p_build: body.buildId,
+              p_actor: email,
+              p_is_admin: session.role === "admin",
+            });
+        }
+        break;
+      }
+
+      // The kit boxes' labels print at the phone's station, as stock-create's do.
+      case "kit-build-finish": {
+        if (!(await buildInEvent(body.eventId, body.buildId))) return NextResponse.json({ ok: false, message: "This isn't your kit build" });
+        const done = await call("kit_kit_build_finish", { p_build: body.buildId, p_lot: body.lot, p_actor: email });
+        if (!done) return SERVER_ERROR();
+        const codes = (done.codes as string[] | undefined) ?? [];
+        const build = await loadKitBuild(body.eventId, email);
+        if (!done.ok || !body.station || codes.length === 0) return NextResponse.json({ ...done, build });
+        return NextResponse.json({ ...done, build, print: await printBoxes(body.eventId, body.station, codes) });
+      }
 
       case "print-stations":
         return NextResponse.json({ ok: true, stations: await loadPrintStations(body.eventId) });

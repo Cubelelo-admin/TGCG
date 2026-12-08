@@ -10,6 +10,7 @@ import {
   loadHeroCode,
   loadInvItems,
   loadLocations,
+  loadRetailBoard,
   loadStockSummary,
   loadTshirtCodes,
   loadZones,
@@ -19,7 +20,8 @@ import InventoryAdmin from "./InventoryAdmin";
 
 /**
  * Inventory (0046): items, T-shirt codes and (0049) the SUPERHERO BIB code, locations, zones, BIB folders and stock boxes for inbound. Kit flow v2 (0037):
- * desks A/B/C, size box sizes and alert level, carton batches, count corrections.
+ * desks A/B/C, size box sizes and alert level, carton batches, count corrections. 0050: the Retail card (the expo's
+ * need against Retail stock, and the spare %).
  */
 export default async function KitStockPage() {
   await requireAdmin();
@@ -33,20 +35,22 @@ export default async function KitStockPage() {
   }
 
   const settings = await loadStockSettings(event.id);
-  const [stock, batches, stations, ready, items, codes, heroCode, locations, zones, folders, folderSize, stockBoxes] = await Promise.all([
-    loadStock(event.id, settings),
-    loadCartonBatches(event.id),
-    listStations(event.id),
-    inventoryReady(),
-    loadInvItems(event.id),
-    loadTshirtCodes(event.id),
-    loadHeroCode(event.id),
-    loadLocations(event.id),
-    loadZones(event.id),
-    loadBibFolders(event.id),
-    loadBibFolderSize(event.id),
-    loadStockSummary(event.id),
-  ]);
+  const [stock, batches, stations, ready, items, codes, heroCode, locations, zones, folders, folderSize, stockBoxes, retail] =
+    await Promise.all([
+      loadStock(event.id, settings),
+      loadCartonBatches(event.id),
+      listStations(event.id),
+      inventoryReady(),
+      loadInvItems(event.id),
+      loadTshirtCodes(event.id),
+      loadHeroCode(event.id),
+      loadLocations(event.id),
+      loadZones(event.id),
+      loadBibFolders(event.id),
+      loadBibFolderSize(event.id),
+      loadStockSummary(event.id),
+      loadRetailBoard(event.id),
+    ]);
 
   return (
     <div>
@@ -64,6 +68,7 @@ export default async function KitStockPage() {
       <InventoryAdmin
         eventId={event.id}
         initial={{ ready, items, codes, heroCode, locations, zones, folders, folderSize, stock: stockBoxes }}
+        retail={retail}
       />
       <StockAdmin eventId={event.id} settings={settings} stock={stock} batches={batches} stations={stations} />
     </div>

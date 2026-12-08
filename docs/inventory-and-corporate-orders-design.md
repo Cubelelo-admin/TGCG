@@ -1,6 +1,9 @@
 # Inventory, corporate orders and zones
 
-Status: questions and open points answered by the user on 5 Dec 2026. Not built yet. Migrations 0046 onwards.
+Status: questions and open points answered by the user on 5 Dec 2026. Parts 1–3 and child runners are live
+(0046–0049). The user's flow update of 8 Dec added decisions 34–47 and split Part 4 into 0050–0052 (section 16).
+Part 4a, Stock for 17 Dec (0050), is applied to the database and checked in the browser on production data (8 Dec);
+its screens go live with the push.
 Replaces the corporate packing in 0025, 0040 and 0043–0044 (group boxes of 20 runners, packed one runner at a time).
 The "box overflow" design from 4 Dec is withdrawn. The handover desk from 0042 and 0045 stays.
 
@@ -21,7 +24,7 @@ So:
   handover in parts).
 - **The expo also changes.** Pickers scan the T-shirt's own QR, not a size bin, and refills come from stock boxes
   instead of cartons.
-- **Kits are made the night before expo day 1,** after the corporate handover, from the loose stock that is left.
+- **Kits are made on the morning of 17 Dec,** from Retail stock, while the corporate orders are packed (decision 41).
 
 ## Decisions (5 Dec 2026)
 
@@ -52,14 +55,33 @@ So:
 | 23 | Expo T-shirt bins and cartons | Expo pickers scan the shirt's own QR. Refills come from stock boxes. Cartons go. |
 | 24 | Locations | Racks and shelves get QR labels, scanned at put-away. |
 | 25 | T-shirt QR | The same code on every shirt of one size. |
-| 26 | Dates | Stock arrives on the evening of 16 Dec. Corporate distribution is on 17 Dec. Kits are made on the night of 17 Dec. The expo runs on 18 and 19 Dec. The race is on 20 Dec. |
+| 26 | Dates | Updated 8 Dec: stock reaches Raipur on the night of 16 Dec and the distribution venue on the morning of 17 Dec. Inbound, corporate packing and kit making run in parallel on 17 Dec, and the corporate handover is on 17 Dec. The expo runs on 18 and 19 Dec. The race is on 20 Dec. |
 | 27 | Pigeonholes | Kept, for the expo only. Corporate never uses them. |
 | 28 | Large T-shirt tasks | One task covering every size, as written. Mostly whole stock boxes, so it is quick, and mixed-size boxes stay. |
 | 29 | Print station login | A volunteer with the new `print` role. An admin can open it too. |
-| 30 | Expo T-shirt stock | Expo T-shirt boxes are marked For expo at inbound; corporate packing refuses them. |
+| 30 | Expo T-shirt stock | Expo T-shirt boxes are marked For expo at inbound; corporate packing refuses them. Widened to every item by decision 37. |
 | 31 | BIB shorts | Not at the desk. A missing BIB is sorted at the exceptions desk at the expo. |
 | 32 | Closing a short | An admin can close a short without a top-up, with a reason. |
 | 33 | Short from the Kit page | An admin can record a short from the Kit page too. |
+
+## Decisions (8 Dec 2026, the user's flow update)
+
+| | Question | Answer |
+|---|---|---|
+| 34 | Days | Stock reaches the venue on the morning of 17 Dec. Inbound, corporate packing and kit making run in parallel that day from the same stock. The corporate handover is on 17 Dec. The expo desks open on 18 Dec. |
+| 35 | Inbound places | Inbound and kit storage are named locations, such as `Inbound 1 · Rack A` and `Kits`. Finished corporate boxes go to the zones, as before. No new zone type. |
+| 36 | Packing list | Each received box comes with a packing list (items and quantities). Inbound types the boxes in, or uploads the packing list as a CSV. A mixed-size T-shirt box is split into one stock box per size: never two sizes in one box. |
+| 37 | Retail stock | Any item can be Retail (for the expo), not only T-shirts. The app shows the retail need for each item and size: the expo runners' kits plus 5% spare. Inbound marks new boxes Retail until the need is met. Corporate packing never takes from a Retail box. |
+| 38 | Moving stock | An admin can move an unopened box from Retail to Corporate, or back. |
+| 39 | Pick order | Inbound is first in, first out. Pick suggestions are last in, first out: the newest box put away, as long as what is left to pack is at least its lot size; the rest comes from boxes already open. |
+| 40 | Pack first | An admin can mark a corporate order **Pack first**. Several orders can be marked; they go in the order they were marked. |
+| 41 | Making kits | A kit is a bag, a bottle, a napkin and a bib clip set. Kits are made on the morning of 17 Dec from Retail stock only, and are ready before 18 Dec. Made kits are put away as kit stock boxes at the Kits location, and their items leave stock. |
+| 42 | Support desk | The exceptions desk grows into the support desk. The expo desk refuses a runner with an open desk remark: "Send to support desk". The support desk changes the kit, only if there is stock for it (the desk's floor count plus the Retail boxes of that item, less what open expo orders need), and closes the remark. The special remark flow stays as it is. |
+| 43 | SUPERHERO BIBs | An admin or a super user can add or remove SUPERHERO BIBs on any order. |
+| 44 | Task alerts | A picker's phone rings and vibrates on an offer until it is accepted or declined; after 60 seconds the offer moves on to the next picker. The desk and admins are alerted when a task is declined, or not done 60 seconds (configurable) after it was accepted. Corporate tasks: only the decline alert. Android and iPhone; a popup asks to install the app until it is installed. |
+| 45 | TV screen | One TV for the floor shows BIB numbers only: being picked, ready, done. |
+| 46 | Floor board | Redesigned with figures per desk and for the floor, who is doing what, and alerts. A mockup in the Dock design system comes first, for approval. |
+| 47 | Group collection | Stays as built: one order for the ticked runners of one booking (up to 10). No adding runners from another booking, no merging into an existing order. |
 
 ## 1. Items, lot sizes and weighing
 
@@ -158,9 +180,9 @@ The task screen shows:
 
 - the company name, the order code and the item;
 - due, packed and left, per size for T-shirts;
-- **where to take from:** stock boxes of that item and size, each with its location;
-  - whole boxes first, as long as a whole box isn't more than what is left;
-  - then the one part-used box that covers the rest best;
+- **where to take from:** Corporate stock boxes of that item and size, each with its location;
+  - whole boxes first, newest put away first, as long as a whole box isn't more than what is left (decision 39);
+  - then a box already open for the rest (an unopened one if none is open);
 - for BIBs, each run with its folder and location.
 
 The picker sees no runner names or mobiles.
@@ -273,17 +295,19 @@ Nothing can be packed beyond what is due for its size and item.
 - Cartons (`CT-…`) are retired: no new ones can be made, and the refill screen no longer takes them.
 - The desk handover is unchanged: pigeonhole → kit QR (`BAG-A`, once per kit) → runner's QR.
 
-### Making kits (the night before expo day 1)
+### Making kits (17 Dec morning)
 
-On the inbound screen, **Make kits**:
+The kit prep team makes kits on the morning of 17 Dec, in parallel with corporate packing, so that they are ready
+before the desks open on 18 Dec (decision 41). On the inbound screen, **Make kits**:
 
 1. Type how many kits were made (N).
-2. Take N bags, bottles, napkins and bib clip sets out of stock, the same way packing does: scan each stock box
-   used, then type the quantity or tap **Whole box** (weighing is allowed). The screen counts each item up to N.
-3. Create kit stock boxes: pick a lot size and how many boxes. They print, and are put away like any stock box.
+2. Take N bags, bottles, napkins and bib clip sets out of **Retail** stock, the same way packing does: scan each
+   stock box used, then type the quantity or tap **Whole box** (weighing is allowed). The screen counts each item up
+   to N. A Corporate box is refused.
+3. Create kit stock boxes: pick a lot size. They print, and are put away at the Kits location like any stock box.
 4. N is accepted only when all four items add up to N.
 
-The kit boxes then refill the desks (above).
+The kit boxes then refill the desks (above). The 0050 plan gives the rules and wording.
 
 ## 11. Labels
 
@@ -356,7 +380,8 @@ All labels are set up and printed from the admin side.
 | `kit_manifests` | Box × manifest number, with whether it is current |
 | `kit_print_jobs` | Station, kind, reference, status, who sent it, when |
 | `kit_order_shorts` | Order × item × size → quantity missing, note, who recorded it, the top-up task |
-| `kit_kit_builds` | Made kits: N, who, when, and the stock taken (lines like `kit_box_lines`) |
+| `kit_kit_builds` | Made kits (0050): code `MK-…`, N, who, open / done / cancelled, the box being counted from |
+| `kit_kit_build_lines` | Kit build × Retail stock box × item → quantity, with how it was counted and the grams (like `kit_box_lines`) |
 
 | Changed | How |
 |---|---|
@@ -365,7 +390,9 @@ All labels are set up and printed from the admin side.
 | `admin_allowlist` | roles `inbound` and `print`; `picker_items` takes the new items |
 | `kit_boxes` | adds `order_id`, `task_id` and `zone_id` for corporate order boxes |
 | `kit_stock` | gains `kit` stock boxes as a refill source; `kind` stays `tshirt` / `bag` |
-| `kit_stock_settings` | adds the BIB folder size |
+| `kit_stock_settings` | adds the BIB folder size; 0050 adds `retail_spare_pct` (default 5) |
+| `kit_stock_boxes` (0050) | `for_expo` now means Retail on any item (a kit box is always Retail); adds `supplier_ref` and `build_id` (the kit build a kit box came from) |
+| `kit_orders` (0050) | adds `pack_first_at`: marked orders are offered first, in the order marked |
 | `kit_cartons` | kept for history; no new rows |
 
 Every expo screen, list and count that reads `kit_orders` (desk, floor board, counter, status counts) is limited
@@ -381,24 +408,30 @@ Each part works on its own and ships separately. The race is on 20 Dec.
 | 2. Corporate packing | 0047 | Create order with locks, tasks and dispatch, picker packing with every label check, manifests, drop into zones, order ready, progress view; old corporate flow removed and test data deleted |
 | 3. Corporate handover | 0048 | Handover from zones with item totals, report short, top-ups, collected at the last box, exceptions desk card |
 | Child runners | 0049 | A child gets a SUPERHERO BIB only: corporate SUPERHERO task packed like bottles, a counted `KID-` stack per expo desk scanned once per child, the child category in Other registrations. Its own spec: [child-runner-kit-design.md](child-runner-kit-design.md) |
-| 4. Expo and kits | 0050 | T-shirt QR picking, refills from stock boxes (`KID-` stacks too), cartons retired, make kits |
+| 4a. Stock for 17 Dec | 0050 | Retail for every item, with the retail need per item and size; inbound marks boxes Retail until the need is met; an admin moves an unopened box between Retail and Corporate; last in, first out pick suggestions; Pack first; Make kits from Retail into the Kits location; packing list CSV upload. Plan: [stock-for-17-dec-plan.md](stock-for-17-dec-plan.md) |
+| 4b. Expo for 18 Dec | 0051 | T-shirt QR picking, refills from stock boxes (kit boxes and `KID-` stacks too), cartons retired, the support desk (the exceptions desk extended), SUPERHERO BIBs on any order |
+| 4c. Alerts and screens | 0052 | Push notifications with ringing and vibration, the install popup, decline and 60-second alerts, the TV screen (BIB numbers only), the floor board (mockup first) |
 
-Child runners (0049) were added on 7 Dec, between Parts 3 and 4, so Part 4 moved from 0049 to 0050.
+Child runners (0049) were added on 7 Dec, between Parts 3 and 4, so Part 4 moved from 0049 to 0050. On 8 Dec the
+user's flow update (decisions 34–47) split Part 4 into 0050, 0051 and 0052, in the order the days need them.
 
-Stock arrives on the evening of 16 Dec and corporate distribution is on 17 Dec, so **all four parts must be live by
-16 Dec**. Corporate packing runs from the evening of 16 Dec into 17 Dec, straight after inbound. Kits are made on the
-night of 17 Dec, so Part 4 is needed by then too, but it ships with the rest to leave room for a rehearsal.
+Stock reaches the venue on the morning of 17 Dec, and inbound, corporate packing, kit making and the corporate
+handover all happen that day. So 0050 goes live first, with time to rehearse. The desks open on 18 Dec, so 0051
+follows. Alerts and screens help on both days but nothing waits on them, so 0052 is last.
 
 | Part | Target live | Why |
 |---|---|---|
-| 1. Inventory | 8 Dec | Locations, zones and folder labels can be printed and stuck before stock arrives |
-| 2. Corporate packing | 11 Dec | |
-| 3. Corporate handover | 13 Dec | |
-| 4. Expo and kits | 15 Dec | |
-| Rehearsal | 15 Dec | The whole flow end to end with test stock: inbound, packing, handover, make kits, expo pick and refill |
+| 1. Inventory | 8 Dec (live 5 Dec) | Locations, zones and folder labels can be printed and stuck before stock arrives |
+| 2. Corporate packing | 11 Dec (live 5 Dec) | |
+| 3. Corporate handover | 13 Dec (live 7 Dec) | |
+| Child runners | live 8 Dec | |
+| 4a. Stock for 17 Dec | 11 Dec | Inbound, Retail, kit making and packing order are all used on 17 Dec |
+| 4b. Expo for 18 Dec | 13 Dec | The desks, refills and the support desk open on 18 Dec |
+| 4c. Alerts and screens | 15 Dec | |
+| Rehearsal | 15–16 Dec | The whole flow end to end with test stock: inbound with a packing list, Retail marking, Pack first, packing, handover, make kits, expo pick, refill and the support desk, then alerts and the TV |
 
-Before 16 Dec, an admin sets up items, lot sizes, locations, zones and BIB folder labels. T-shirt codes are learned
-from the first shirt of each size on 16 Dec, unless sample shirts arrive earlier.
+Before 16 Dec, an admin sets up items, lot sizes, locations (Inbound and Kits among them), zones and BIB folder
+labels. T-shirt codes are learned from the first shirt of each size on 17 Dec, unless sample shirts arrive earlier.
 
 ## 17. Testing
 

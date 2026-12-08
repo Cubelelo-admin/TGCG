@@ -11,6 +11,7 @@ export const runtime = "nodejs";
  * Orders (list, preview, create) and, from 0048, shorts, top-ups and closing a short: admins. Packing (a task's state and every step of it): pickers and admins. The 0047
  * functions check that the task is accepted by the signed-in email (kit_corp_check), so a picker can only work on
  * their own task. The actor is always the session's email, never the body.
+ * 0050 (choice I): pack-first marks or clears an order's Pack first (admins); kit_dispatch offers those orders first.
  * Refusals come back as 200 {ok:false, message} in the function's own words; server errors as 500 "Server error: try
  * again". Every answer that changes a task carries the fresh task (loadCorpTask), so the screen redraws from one source.
  * No runner data leaves here: companies, codes, items, sizes, quantities, BIB numbers and locations only.
@@ -39,6 +40,8 @@ const bodySchema = z.discriminatedUnion("action", [
     note: z.string().trim().max(200, "Keep the note to 200 characters").nullable().optional(),
   }),
   z.object({ action: z.literal("topup"), eventId, shortId: uuid }),
+  // admin, 0050 (choice I)
+  z.object({ action: z.literal("pack-first"), eventId, orderId: uuid, on: z.boolean() }),
   z.object({
     action: z.literal("short-close"),
     eventId,
@@ -79,7 +82,7 @@ const bodySchema = z.discriminatedUnion("action", [
 type Body = z.infer<typeof bodySchema>;
 type Action = Body["action"];
 
-const ADMIN_ONLY = new Set<Action>(["orders", "preview", "create", "short", "topup", "short-close"]);
+const ADMIN_ONLY = new Set<Action>(["orders", "preview", "create", "short", "topup", "short-close", "pack-first"]);
 
 function allowed(role: AdminRole | null, action: Action): boolean {
   if (role === "admin") return true;
@@ -152,6 +155,13 @@ export async function POST(request: Request) {
           p_source: "admin",
           p_actor: email,
         });
+        return res ? NextResponse.json({ ...res, orders: await loadCorpOrders(body.eventId) }) : SERVER_ERROR();
+      }
+
+      case "pack-first": {
+        const { data: o } = await supabase.from("kit_orders").select("id").eq("id", body.orderId).eq("event_id", body.eventId).maybeSingle();
+        if (!o) return NextResponse.json({ ok: false, message: "Order not found" });
+        const res = await call("kit_corp_pack_first", { p_order: body.orderId, p_on: body.on, p_admin: email });
         return res ? NextResponse.json({ ...res, orders: await loadCorpOrders(body.eventId) }) : SERVER_ERROR();
       }
 
