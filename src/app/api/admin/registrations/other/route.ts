@@ -13,7 +13,7 @@ export const runtime = "nodejs";
  * group with a booking code, saved already paid at ₹0 with payment_method 'other':
  *  - inserting as paid fires the registration-code and BIB triggers but not the sold-count trigger
  *    (UPDATE only), so no race seat is used and nothing counts as a sale;
- *  - set_bib_number gives them the 7 series (70001+) whatever the category, and no BIB when BIB is unticked;
+ *  - set_bib_number gives them the 30000 series (30001+; 0054, was 70001+) whatever the category, and no BIB when BIB is unticked;
  *    a category with a fixed label comes first: the child category's SUPERHERO;
  *  - the three ticks (kit_bib / kit_tshirt / kit_bag) decide what goes into their kit order;
  *  - 0049 (choice M): the event's child category (bib_fixed_label SUPERHERO, hidden from the picker) can be chosen.

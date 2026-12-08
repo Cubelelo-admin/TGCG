@@ -19,7 +19,7 @@ export type EditableRegistration = {
   checked_in: boolean;
   poc_name?: string | null;
   payment_status?: string;
-  /** 'other' = an Other Registration (0038): every field optional, 7xxxx BIB. */
+  /** 'other' = an Other Registration (0038): every field optional, 3xxxx BIB (0054; 7xxxx before). */
   payment_method?: string | null;
   ticket_category_id: string;
   ticket_categories: { name: string; group: string; hidden_from_picker: boolean } | null;

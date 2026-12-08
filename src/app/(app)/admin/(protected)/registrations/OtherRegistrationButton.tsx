@@ -39,8 +39,8 @@ type Result = { bookingCode: string | null; people: { name: string; bib: string 
 
 /**
  * "Other Registration" (0038): guests, crew, pacers registered straight from the backend. Every field
- * is optional; everyone on the form is one group (one booking code). They get BIBs from 70001 up,
- * use no race seat and count as no sale. The ticks decide what they collect at the expo.
+ * is optional; everyone on the form is one group (one booking code). They get BIBs from 30001 up
+ * (0054; 70001 up before), use no race seat and count as no sale. The ticks decide what they collect at the expo.
  * 0049 (choice M): the event's child category (fixed BIB label SUPERHERO, hidden from the online picker) can be
  * chosen. A child's card asks only for the name, email, remarks and the BIB tick (a SUPERHERO BIB); phone, gender,
  * T-shirt size and the T-shirt and bag ticks are hidden and sent as none.
@@ -159,7 +159,7 @@ export default function OtherRegistrationButton({ eventId, categories }: { event
           <form id={formId} onSubmit={onSubmit} className="flex flex-col gap-4">
             <p className="text-14 text-ink-tertiary">
               For guests, crew and pacers. Every field is optional. Everyone on this form is one group with one booking code, gets a BIB from
-              70001 up (when BIB is ticked; a child runner gets SUPERHERO), uses no race seat and is not a sale.
+              30001 up (when BIB is ticked; a child runner gets SUPERHERO), uses no race seat and is not a sale.
             </p>
             {error && <Banner tone="danger">{error}</Banner>}
 

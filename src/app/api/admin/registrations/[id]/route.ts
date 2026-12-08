@@ -317,7 +317,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     // the wrong distance's pool on the ticket. The old number goes back into
     // bib_released and is reissued to the next runner of that distance
     // (0020_reuse_retired_bibs.sql).
-    // Other Registrations keep their 7xxxx BIB whatever the category (0038).
+    // Other Registrations keep their 3xxxx BIB (0054; 7xxxx before) whatever the category (0038).
     const resetBib =
       !isOther &&
       (newCategory.bib_prefix !== currentCategory?.bib_prefix ||
