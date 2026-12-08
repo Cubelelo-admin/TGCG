@@ -792,13 +792,21 @@ they can be found and deleted. Mock the OTP routes.
 
 ### Task 12: Commit and push (on the user's go-ahead only)
 
-- [ ] **Step 1: Commit**: the migration, the test, this plan, both specs, and every changed `src/` file by path
+- [x] **Step 1: Commit**: the migration, the test, this plan, both specs, and every changed `src/` file by path
   (not `.taste-skill/` or `shots/`). Message `0049: child runners: SUPERHERO BIB in corporate orders, desk stacks
   and Other registrations`, with the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- [ ] **Step 2: Push** (deploys production): `git fetch`, rebase if the teammate pushed, then
+- [x] **Step 2: Push** (deploys production): `git fetch`, rebase if the teammate pushed, then
   `GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never timeout 45 git push origin main`.
-- [ ] **Step 3: After the deploy:** on www.tgcg.run, Stock & desks shows the SUPERHERO code card and the `KID-`
+
+  Result 8 Dec: 34 files committed, rebased on the teammate's 756665d (Raipur course map, no overlap), pushed as
+  de8d8c0. Vercel production deployment dpl_7WTmTs6LsvaAar29DTdd8BkpKcLW was BUILDING when the session ended. These
+  ticks are committed in `docs: 0049 plan push ticks`.
+- [x] **Step 3: After the deploy:** on www.tgcg.run, Stock & desks shows the SUPERHERO code card and the `KID-`
   stacks, with no write.
+
+  Result 8 Dec (read only): the SUPERHERO BIB item row (counted, not weighed), the "SUPERHERO BIB code" card ("Not
+  learned yet", as the cleanup left it), stacks KID-A, KID-B and KID-C (desks A–C) at 0 with "Below 6: restock
+  called", and "SUPERHERO BIBs per desk stack" 20.
 
 ## Schedule
 
