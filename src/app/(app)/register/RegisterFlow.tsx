@@ -107,7 +107,12 @@ export default function RegisterFlow({
   // "So Far" recap + Add Participant/Checkout buttons are on screen instead.
   const [showForm, setShowForm] = useState(true);
 
-  const [draftCategoryId, setDraftCategoryId] = useState<string | null>(initialCategoryId ?? null);
+  // A ?category= link to a category switched off for the form (0052) preselects nothing.
+  const [draftCategoryId, setDraftCategoryId] = useState<string | null>(
+    initialCategoryId && categories.some((c) => c.id === initialCategoryId && c.public_open !== false)
+      ? initialCategoryId
+      : null
+  );
   const [draftAddonIds, setDraftAddonIds] = useState<string[]>([]);
   const [draftGovtIdFile, setDraftGovtIdFile] = useState<File | null>(null);
   const [govtIdBusy, setGovtIdBusy] = useState(false);
@@ -1150,7 +1155,18 @@ function AttendeeStep({
               >
                 + Add Participant{addDisabled ? ` (max ${MAX_GROUP_SIZE})` : ""}
               </button>
-              {childCategory && !childRunner && (
+              {childCategory && !childRunner && childCategory.public_open === false && (
+                <button
+                  type="button"
+                  disabled
+                  className="flex-1 cursor-not-allowed rounded-md border border-[#d1d5db] bg-[#f3f4f6] py-2 text-sm font-semibold leading-tight text-[#6b7280]"
+                >
+                  Child Runner: Not available
+                  <br />
+                  चाइल्ड रनर: उपलब्ध नहीं
+                </button>
+              )}
+              {childCategory && !childRunner && childCategory.public_open !== false && (
                 <button
                   type="button"
                   onClick={onAddChildRunner}
@@ -1765,9 +1781,10 @@ function TicketAccordion({
               <div className="pb-2">
                 {group.map((c) => {
                   const selected = categoryId === c.id;
+                  const closed = c.public_open === false;
                   return (
                     <div key={c.id} className="flex items-start justify-between gap-4 border-t border-[#f0f0f1] py-4">
-                      <div>
+                      <div className={closed ? "opacity-60" : undefined}>
                         <p className="text-sm font-semibold text-[#111827]">{c.name}</p>
                         <p className="mt-1 text-sm text-[#111827]">
                           ₹{Number(c.price_inr).toLocaleString("en-IN")}
@@ -1784,10 +1801,14 @@ function TicketAccordion({
                           </span>
                         )}
                       </div>
-                      <ToggleButton
-                        selected={selected}
-                        onClick={() => onSelectCategory(selected ? null : c.id)}
-                      />
+                      {closed ? (
+                        <NotAvailable />
+                      ) : (
+                        <ToggleButton
+                          selected={selected}
+                          onClick={() => onSelectCategory(selected ? null : c.id)}
+                        />
+                      )}
                     </div>
                   );
                 })}
@@ -1797,6 +1818,17 @@ function TicketAccordion({
         );
       })}
     </div>
+  );
+}
+
+/** A category an admin switched off for the public form (0052): shown, never selectable. */
+function NotAvailable() {
+  return (
+    <span className="shrink-0 rounded-md border border-[#d1d5db] bg-[#f3f4f6] px-3 py-1.5 text-center text-xs font-semibold leading-tight text-[#6b7280]">
+      Not available
+      <br />
+      उपलब्ध नहीं
+    </span>
   );
 }
 

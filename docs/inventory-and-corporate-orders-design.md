@@ -3,7 +3,7 @@
 Status: questions and open points answered by the user on 5 Dec 2026. Parts 1–3, child runners, Part 4a (Stock for
 17 Dec) and Part 4b (Expo for 18 Dec) are live (0046–0051). The user's flow update of 8 Dec added decisions 34–47 and
 split Part 4 into 0050–0052 (section 16). 0051 was applied to the database and checked in the browser on production
-data on 8 Dec. Part 4c, Alerts and screens (0052), is next.
+data on 8 Dec. Part 4c, Alerts and screens (now 0053: 0052 went to the registration form's category switch), is next.
 Replaces the corporate packing in 0025, 0040 and 0043–0044 (group boxes of 20 runners, packed one runner at a time).
 The "box overflow" design from 4 Dec is withdrawn. The handover desk from 0042 and 0045 stays.
 
@@ -441,14 +441,16 @@ Each part works on its own and ships separately. The race is on 20 Dec.
 | Child runners | 0049 | A child gets a SUPERHERO BIB only: corporate SUPERHERO task packed like bottles, a counted `KID-` stack per expo desk scanned once per child, the child category in Other registrations. Its own spec: [child-runner-kit-design.md](child-runner-kit-design.md) |
 | 4a. Stock for 17 Dec | 0050 | Retail for every item, with the retail need per item and size; inbound marks boxes Retail until the need is met; an admin moves an unopened box between Retail and Corporate; last in, first out pick suggestions; Pack first; Make kits from Retail into the Kits location; packing list CSV upload. Plan: [stock-for-17-dec-plan.md](stock-for-17-dec-plan.md) |
 | 4b. Expo for 18 Dec | 0051 | T-shirt QR picking, refills from stock boxes (kit boxes and `KID-` stacks too), cartons retired, the support desk (the exceptions desk extended), SUPERHERO BIBs on any order. Plan: [expo-for-18-dec-plan.md](expo-for-18-dec-plan.md) |
-| 4c. Alerts and screens | 0052 | Push notifications with ringing and vibration, the install popup, decline and 60-second alerts, the TV screen (BIB numbers only), the floor board (mockup first) |
+| 4c. Alerts and screens | 0053 | Push notifications with ringing and vibration, the install popup, decline and 60-second alerts, the TV screen (BIB numbers only), the floor board (mockup first) |
 
 Child runners (0049) were added on 7 Dec, between Parts 3 and 4, so Part 4 moved from 0049 to 0050. On 8 Dec the
-user's flow update (decisions 34–47) split Part 4 into 0050, 0051 and 0052, in the order the days need them.
+user's flow update (decisions 34–47) split Part 4 into 0050, 0051 and 0052, in the order the days need them. Later
+on 8 Dec the user asked for a switch to make a race category not available on the public registration form; that
+took 0052, so Alerts and screens became 0053.
 
 Stock reaches the venue on the morning of 17 Dec, and inbound, corporate packing, kit making and the corporate
 handover all happen that day. So 0050 goes live first, with time to rehearse. The desks open on 18 Dec, so 0051
-follows. Alerts and screens help on both days but nothing waits on them, so 0052 is last.
+follows. Alerts and screens help on both days but nothing waits on them, so 0053 is last.
 
 | Part | Target live | Why |
 |---|---|---|

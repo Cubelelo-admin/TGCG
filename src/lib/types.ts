@@ -17,6 +17,10 @@ export interface TicketCategory {
   sort_order: number;
   bib_prefix: string | null;
   bib_fixed_label: string | null;
+  /** Open on the public registration form (0052). false = "Not available" there only. */
+  public_open: boolean;
+  public_open_changed_by: string | null;
+  public_open_changed_at: string | null;
 }
 
 export interface Addon {

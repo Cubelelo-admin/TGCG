@@ -126,6 +126,11 @@ export async function POST(request: Request) {
       continue;
     }
     const ticketCategory = categoryEntry.row;
+    // Switched off for the public form by an admin (0052). Only this public route checks it.
+    if (ticketCategory.public_open === false) {
+      attendeeErrors.push({ index: i, error: `"${ticketCategory.name}" is not available / उपलब्ध नहीं` });
+      continue;
+    }
 
     const kycError = validateKycRequired(attendee, ticketCategory.requires_kyc);
     if (kycError) {
@@ -228,6 +233,12 @@ export async function POST(request: Request) {
     if (!childCategory) {
       return NextResponse.json(
         { error: "Child runner add-on is not available for this event" },
+        { status: 400 }
+      );
+    }
+    if (childCategory.public_open === false) {
+      return NextResponse.json(
+        { error: `"${childCategory.name}" is not available / उपलब्ध नहीं` },
         { status: 400 }
       );
     }

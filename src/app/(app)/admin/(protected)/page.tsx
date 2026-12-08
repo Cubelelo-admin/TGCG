@@ -3,6 +3,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { getAdminEvent } from "@/lib/admin-event";
 import { getDashboardStats } from "@/lib/admin-data";
+import { getBulkImportCategories } from "@/lib/catalog";
+import RegistrationFormCard from "./RegistrationFormCard";
 import { Card, EmptyState, Icon, KpiCard, KpiRow, PageHeader } from "@/components/ds";
 import { CategoryPanel, PocPanel } from "./dashboard-panels";
 
@@ -20,7 +22,8 @@ export default async function AdminDashboardPage() {
     );
   }
 
-  const stats = await getDashboardStats(event.id);
+  // Every active category, the hidden child category included (its switch is the Add Child Runner button).
+  const [stats, categories] = await Promise.all([getDashboardStats(event.id), getBulkImportCategories(event.id)]);
   const { totals } = stats;
 
   return (
@@ -72,6 +75,7 @@ export default async function AdminDashboardPage() {
       </KpiRow>
 
       <div className="flex flex-col gap-4">
+        <RegistrationFormCard categories={categories} />
         <TshirtSummary counts={stats.tshirtCounts} />
 
         {/* Side by side from lg up (grid rows stretch, so both cards match height); stacked below.
