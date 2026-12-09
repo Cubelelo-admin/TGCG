@@ -179,12 +179,13 @@ export default function OtherRegistrationButton({ eventId, categories }: { event
                       </button>
                     )}
                   </legend>
-                  <TextField label="Name" value={p.fullName} onChange={(e) => update(i, { fullName: e.target.value })} placeholder={`Guest ${i + 1}`} />
+                  <TextField id={`${formId}-${i}-name`} label="Name" value={p.fullName} onChange={(e) => update(i, { fullName: e.target.value })} placeholder={`Guest ${i + 1}`} />
                   {child ? (
-                    <TextField label="Email" type="email" value={p.email} onChange={(e) => update(i, { email: e.target.value })} />
+                    <TextField id={`${formId}-${i}-email`} label="Email" type="email" value={p.email} onChange={(e) => update(i, { email: e.target.value })} />
                   ) : (
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <TextField
+                        id={`${formId}-${i}-phone`}
                         label="Phone"
                         inputMode="numeric"
                         className="min-w-0"
@@ -192,7 +193,7 @@ export default function OtherRegistrationButton({ eventId, categories }: { event
                         onChange={(e) => update(i, { phone: e.target.value.replace(/\D/g, "").slice(0, 10) })}
                         placeholder="10 digits"
                       />
-                      <TextField label="Email" type="email" className="min-w-0" value={p.email} onChange={(e) => update(i, { email: e.target.value })} />
+                      <TextField id={`${formId}-${i}-email`} label="Email" type="email" className="min-w-0" value={p.email} onChange={(e) => update(i, { email: e.target.value })} />
                     </div>
                   )}
                   <div className={`grid grid-cols-1 gap-3 ${child ? "" : "sm:grid-cols-3"}`}>
@@ -242,6 +243,7 @@ export default function OtherRegistrationButton({ eventId, categories }: { event
                     )}
                   </div>
                   <TextArea
+                    id={`${formId}-${i}-special`}
                     label="Special remark (for a super user)"
                     rows={2}
                     maxLength={500}
@@ -250,6 +252,7 @@ export default function OtherRegistrationButton({ eventId, categories }: { event
                     placeholder="Optional"
                   />
                   <TextArea
+                    id={`${formId}-${i}-desk`}
                     label="Desk remark"
                     rows={2}
                     maxLength={500}
