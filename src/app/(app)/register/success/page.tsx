@@ -38,7 +38,7 @@ export default async function RegisterSuccessPage({
           </div>
         ) : group && allPaid ? (
           <GroupTicket group={{ ...group, attendees: live }} />
-        ) : group ? (
+        ) : group && live.length > 0 ? (
           <div className="text-center">
             <h1 className="text-2xl font-bold text-[#111827]">Payment processing</h1>
             <p className="mt-2 text-[#6b7280]">
@@ -175,7 +175,13 @@ async function getGroupSummary(groupParam: string): Promise<GroupSummary | null>
     .select("id, organizer_email, booking_code, events(slug)")
     .eq(column, groupParam)
     .maybeSingle();
-  if (!group) return null;
+
+  // The group row can be gone (removed after its last runner was deleted): the archive still knows them, by
+  // the booking code or by the group id kept in the snapshot.
+  if (!group) {
+    const deleted = await findDeleted(column === "id" ? { groupId: groupParam } : { bookingCode: groupParam });
+    return deleted.length ? { event_slug: null, organizer_email: null, attendees: [], deleted } : null;
+  }
 
   const { data: attendees } = await supabase
     .from("registrations")
@@ -187,22 +193,27 @@ async function getGroupSummary(groupParam: string): Promise<GroupSummary | null>
 
   const eventJoin = group.events as unknown as { slug: string } | null;
 
-  const { data: deleted } = group.booking_code
-    ? await supabase
-        .from("registrations_deleted")
-        .select("full_name, category_name, deleted_at")
-        .eq("booking_code", group.booking_code)
-        .order("deleted_at", { ascending: true })
-    : { data: [] };
-
   return {
     event_slug: eventJoin?.slug ?? null,
     organizer_email: group.organizer_email,
     attendees: (attendees ?? []) as unknown as AttendeeSummary[],
-    deleted: ((deleted ?? []) as { full_name: string; category_name: string | null; deleted_at: string }[]).map((d) => ({
-      fullName: d.full_name,
-      categoryName: d.category_name,
-      cancelledAt: d.deleted_at,
-    })),
+    // An unpaid booking has no booking code yet, so also match the group id kept in the snapshot.
+    deleted: await findDeleted({ groupId: group.id, bookingCode: group.booking_code }),
   };
+}
+
+/** Deleted attendees (registrations_deleted, 0036) of one booking, matched by booking code and/or group id. */
+async function findDeleted({ groupId, bookingCode }: { groupId?: string; bookingCode?: string | null }): Promise<CancelledAttendee[]> {
+  const supabase = createServiceClient();
+  const query = () => supabase.from("registrations_deleted").select("id, full_name, category_name, deleted_at");
+  type Row = { id: string; full_name: string; category_name: string | null; deleted_at: string };
+  const [byGroup, byCode] = await Promise.all([
+    groupId ? query().eq("snapshot->registration->>group_id", groupId) : null,
+    bookingCode ? query().eq("booking_code", bookingCode) : null,
+  ]);
+  const rows = new Map<string, Row>();
+  for (const r of [...((byGroup?.data ?? []) as Row[]), ...((byCode?.data ?? []) as Row[])]) rows.set(r.id, r);
+  return [...rows.values()]
+    .sort((a, b) => a.deleted_at.localeCompare(b.deleted_at))
+    .map((d) => ({ fullName: d.full_name, categoryName: d.category_name, cancelledAt: d.deleted_at }));
 }
