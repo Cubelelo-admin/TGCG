@@ -32,13 +32,13 @@ const heroNoun = (n: number) => `${n} SUPERHERO BIB${n === 1 ? "" : "s"}`;
 const NO_HERO_CODE = "The SUPERHERO BIB code isn't learned yet: an admin learns it on the Inventory page";
 
 /**
- * Before 0037, kit_create_order said "crate" when the desk was full: "No free [large ]crate at D1:
- * wait for one to be handed over". The desk recognises it and words it itself (spec §4.4). Since
- * 0037 the message already says "pigeonhole".
+ * The desk is full: kit_create_order says "No free pigeonhole at A: wait for one to be handed over" (0055; before it
+ * "No free large pigeonhole" for a group, and "crate" before 0037). The desk recognises any of them and words it
+ * itself (spec §4.4). One pigeonhole size since 0055.
  */
 function noFreePigeonhole(message: string): Alert | null {
-  const m = /^No free (large )?crate at ([^\s:]+)/.exec(message);
-  return m ? { tone: "warn", title: `No free ${m[1] ?? ""}pigeonhole at ${m[2]}`, text: "Wait for one to be handed over." } : null;
+  const m = /^No free (?:large )?(?:crate|pigeonhole) at ([^\s:]+)/.exec(message);
+  return m ? { tone: "warn", title: `No free pigeonhole at ${m[1]}`, text: "Wait for one to be handed over." } : null;
 }
 
 // Station choice in localStorage, read through useSyncExternalStore (null on the server).
@@ -333,8 +333,7 @@ export default function DeskStation({
         )}
         {board && station && (
           <span className="text-14 text-ink-tertiary">
-            Free pigeonholes: {board.crates.free.small}/{board.crates.total.small} small · {board.crates.free.large}/
-            {board.crates.total.large} large
+            Free pigeonholes: {board.crates.free}/{board.crates.total}
           </span>
         )}
         {board?.bagBox && (
@@ -634,7 +633,6 @@ function NewOrderCard({
       >
         {busy ? "Creating…" : `Create order for ${selected.length} runner${selected.length === 1 ? "" : "s"}`}
       </Button>
-      {selected.length > 1 && <p className="mt-2 text-12 text-ink-tertiary">Groups go in a large pigeonhole.</p>}
     </Card>
   );
 }

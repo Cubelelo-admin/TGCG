@@ -87,7 +87,7 @@ export default async function KitLabelsPage({
         code: c.label,
         title: c.label,
         // Short lines: the A4 label prints at text-14 and truncates anything longer.
-        lines: [`Desk ${c.station} pigeonhole`, c.size === "small" ? "Small: one runner" : "Large: group order"],
+        lines: [`Desk ${c.station} pigeonhole`, "Any order"],
         qr: await qr(c.label),
       });
     }

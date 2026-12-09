@@ -315,7 +315,8 @@ export interface DeskBoard {
   open: DeskOrder[];
   /** Last few handed over at this station, newest first. */
   recent: DeskOrder[];
-  crates: { free: { small: number; large: number }; total: { small: number; large: number } };
+  /** This desk's pigeonholes: free now, and all of them. One size since 0055: any one takes any order. */
+  crates: { free: number; total: number };
   /** This desk's bag box, null before the desks are set up (0037). */
   bagBox: StockBox | null;
   /** This desk's SUPERHERO stack (0049), null when the event has no child runners or the desks aren't set up. */
@@ -562,9 +563,8 @@ export async function loadStock(eventId: string, settings?: StockSettings): Prom
 export async function loadDeskBoard(eventId: string, station: string | null): Promise<DeskBoard> {
   const supabase = createServiceClient();
   const stations = await listStations(eventId);
-  const empty = { small: 0, large: 0 };
   if (!station || !stations.includes(station)) {
-    return { stations, open: [], recent: [], crates: { free: { ...empty }, total: { ...empty } }, bagBox: null, heroStack: null };
+    return { stations, open: [], recent: [], crates: { free: 0, total: 0 }, bagBox: null, heroStack: null };
   }
 
   const [open, recent, holes, stock, heroCode] = await Promise.all([
@@ -586,17 +586,13 @@ export async function loadDeskBoard(eventId: string, station: string | null): Pr
       .eq("status", "fulfilled")
       .order("fulfilled_at", { ascending: false })
       .limit(5),
-    currentHoles<{ size: "small" | "large"; status: string }>(eventId, "size, status", station),
+    currentHoles<{ status: string }>(eventId, "status", station),
     loadStock(eventId),
     loadHeroCode(eventId),
   ]);
   for (const r of [open, recent]) if (r.error) console.error("loadDeskBoard failed", r.error);
 
-  const crates = { free: { ...empty }, total: { ...empty } };
-  for (const h of holes) {
-    crates.total[h.size] += 1;
-    if (h.status === "free") crates.free[h.size] += 1;
-  }
+  const crates = { free: holes.filter((h) => h.status === "free").length, total: holes.length };
   const [openOrders, recentOrders] = await Promise.all([
     toDeskOrders((open.data ?? []) as unknown as OrderRow[], heroCode),
     toDeskOrders((recent.data ?? []) as unknown as OrderRow[], heroCode),
@@ -1145,7 +1141,8 @@ export interface FloorBoard {
   /** Picking + ready, all desks, oldest first. */
   orders: FloorOrder[];
   pickers: FloorPicker[];
-  crates: { station: string; small: { free: number; total: number }; large: { free: number; total: number } }[];
+  /** Pigeonholes per desk: free now, and all of them (one size since 0055). */
+  crates: { station: string; free: number; total: number }[];
   alerts: FloorAlert[];
   /** Counted boxes (0037): T-shirt sizes and desk bag boxes. */
   stock: StockBox[];
@@ -1176,7 +1173,7 @@ export async function loadFloorBoard(eventId: string): Promise<FloorBoard> {
       .select("id, email, name, active, specialties, current_task_id, free_since")
       .eq("event_id", eventId)
       .order("email"),
-    currentHoles<{ station: string; size: "small" | "large"; status: string }>(eventId, "station, size, status"),
+    currentHoles<{ station: string; status: string }>(eventId, "station, status"),
     fulfilled(),
     fulfilled().gte("fulfilled_at", hourAgo),
     supabase
@@ -1297,9 +1294,9 @@ export async function loadFloorBoard(eventId: string): Promise<FloorBoard> {
 
   const crateMap = new Map<string, FloorBoard["crates"][number]>();
   for (const h of holes) {
-    const c = crateMap.get(h.station) ?? { station: h.station, small: { free: 0, total: 0 }, large: { free: 0, total: 0 } };
-    c[h.size].total += 1;
-    if (h.status === "free") c[h.size].free += 1;
+    const c = crateMap.get(h.station) ?? { station: h.station, free: 0, total: 0 };
+    c.total += 1;
+    if (h.status === "free") c.free += 1;
     crateMap.set(h.station, c);
   }
 
@@ -1348,10 +1345,9 @@ export async function loadFloorBoard(eventId: string): Promise<FloorBoard> {
 export interface CrateLabel {
   label: string;
   station: string;
-  size: "small" | "large";
 }
 
 export async function loadCrateLabels(eventId: string): Promise<CrateLabel[]> {
-  const holes = await currentHoles<CrateLabel>(eventId, "label, station, size");
+  const holes = await currentHoles<CrateLabel>(eventId, "label, station");
   return holes.sort((a, b) => a.label.localeCompare(b.label, "en", { numeric: true }));
 }

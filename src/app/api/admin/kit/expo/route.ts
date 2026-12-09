@@ -188,7 +188,7 @@ const bodySchema = z.discriminatedUnion("action", [
     action: z.literal("setup-desks"),
     eventId,
     stations: z.array(z.string().trim().regex(/^[A-Za-z]{1,3}$/, "Desk names are 1 to 3 letters")).min(1).max(10),
-    small: z.number().int().min(1).max(20),
+    holes: z.number().int().min(1).max(30), // pigeonholes per desk, one size (0055)
   }),
 ]);
 
@@ -654,7 +654,7 @@ export async function POST(request: Request) {
       return rpc("kit_setup_desks", {
         p_event_id: body.eventId,
         p_stations: body.stations.map((s) => s.toUpperCase()),
-        p_small: body.small,
+        p_holes: body.holes,
         p_admin: email,
       });
   }

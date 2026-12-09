@@ -15,7 +15,7 @@ import AlertSettings from "./AlertSettings";
 /*
  * The Expo floor board (0053, choice Q), as the mockup draws it: six figures and six pages. Needs attention holds the
  * declined and over-60 s alerts (Seen, Release: they ring until Seen) and what the board works out itself (low floor
- * counts with the stock box to take, desks with no free large pigeonhole, tasks nobody takes, ready orders not handed
+ * counts with the stock box to take, desks with no free pigeonhole, tasks nobody takes, ready orders not handed
  * over, empty bins): those leave when fixed and have no Seen (choice S). BIB numbers only, never runner names.
  */
 
@@ -409,23 +409,13 @@ function findIssues(board: Board, extra: FloorExtra | null, alerts: KitAlert[], 
   for (const c of board.crates) {
     const oldest = board.orders.find((o) => o.station === c.station);
     const since = oldest?.createdAt ?? new Date(now).toISOString();
-    if (c.small.total + c.large.total > 0 && c.small.free + c.large.free === 0) {
+    if (c.total > 0 && c.free === 0) {
       out.push({
         key: `crates:${c.station}`,
         red: false,
         kind: "Pigeonholes",
         title: `Desk ${c.station} has no free pigeonhole`,
         detail: "New orders there are refused until one is handed over. Oldest order",
-        since,
-        station: c.station,
-      });
-    } else if (c.large.total > 0 && c.large.free === 0) {
-      out.push({
-        key: `large:${c.station}`,
-        red: false,
-        kind: "Pigeonholes",
-        title: `Desk ${c.station} has no free large pigeonhole`,
-        detail: "Group orders there are refused until one is handed over. Oldest order",
         since,
         station: c.station,
       });
@@ -593,7 +583,7 @@ function Desks({
         const declined = deskAlerts.filter((a) => a.kind === "declined");
         const deskIssues = issues.filter((i) => i.station === c.station);
         const bagLow = !!bag && bag.count < bag.threshold;
-        const noLarge = c.large.total > 0 && c.large.free === 0;
+        const noFree = c.total > 0 && c.free === 0;
 
         let tone: StatusTone = "active";
         let pill = "All clear";
@@ -613,10 +603,10 @@ function Desks({
               ? `${taskLabel(a.taskKind)} task of ${a.orderCode} with ${a.picker ?? "a picker"} for ${a.startedAt ? elapsed(a.startedAt, now) : "–"}`
               : `${taskLabel(a.taskKind)} task of ${a.orderCode} ${a.givenBack ? "given back" : "declined"}: ${a.ended ? "taken again" : "back in the queue"}`;
           noteCls = "bg-tint-red text-on-tint-red";
-        } else if (bagLow || noLarge || deskIssues.length) {
+        } else if (bagLow || noFree || deskIssues.length) {
           tone = "warning";
-          pill = bagLow ? "Low kit stack" : noLarge ? "No large pigeonhole" : deskIssues[0].kind;
-          note = [bagLow && "Kit stack low", noLarge && "no large pigeonhole free", !bagLow && !noLarge && deskIssues[0].title]
+          pill = bagLow ? "Low kit stack" : noFree ? "No free pigeonhole" : deskIssues[0].kind;
+          note = [bagLow && "Kit stack low", noFree && "no pigeonhole free", !bagLow && !noFree && deskIssues[0].title]
             .filter(Boolean)
             .join(" and ");
           note = note.charAt(0).toUpperCase() + note.slice(1);
@@ -645,8 +635,8 @@ function Desks({
                 {oldestReady ? `${oldestReady.crate ?? "–"} · ${elapsed(oldestReady.readyAt!, now)}` : "–"}
               </dd>
               <dt className="text-ink-tertiary">Pigeonholes free</dt>
-              <dd className={`text-right ${noLarge ? "font-semibold text-on-tint-orange" : ""}`}>
-                Small {c.small.free}/{c.small.total} · Large {c.large.free}/{c.large.total}
+              <dd className={`text-right tabular-nums ${noFree ? "font-semibold text-on-tint-orange" : ""}`}>
+                {c.free}/{c.total}
               </dd>
               <dt className="text-ink-tertiary">Kit stack</dt>
               <dd className={`text-right ${bagLow ? "font-semibold text-on-tint-orange" : ""}`}>
