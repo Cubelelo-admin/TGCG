@@ -12,6 +12,7 @@ import { listStations } from "@/lib/expo";
 import type { IconName } from "@/components/ds";
 import { volunteerUserId } from "@/lib/volunteer-account";
 import { emailsPendingPinChange } from "@/lib/volunteer-auth-admin";
+import { volunteerAppLabel, volunteerAppQrSvg, volunteerAppUrl } from "@/lib/volunteer-app-qr";
 
 const TABS = [
   { id: "race-assets", label: "Race Assets" },
@@ -159,11 +160,18 @@ async function VolunteersTab() {
       superUser: r.super_user === true,
       alertDevices: subs.error ? null : (alertsBy.get(r.email.toLowerCase()) ?? []),
     }));
+  // The volunteer app's QR code (scan to open /v). Only a convenience: a failure hides it.
+  const appUrl = volunteerAppUrl();
+  const qrSvg = await volunteerAppQrSvg(appUrl).catch((err) => {
+    console.error("volunteer app QR failed", err);
+    return null;
+  });
   return (
     <VolunteersCard
       volunteers={volunteers}
       stations={stations}
       adminCount={rows.filter((r) => r.role === "admin").length}
+      app={{ url: appUrl, label: volunteerAppLabel(appUrl), qrSvg }}
     />
   );
 }

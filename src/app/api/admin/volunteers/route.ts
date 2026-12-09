@@ -25,6 +25,10 @@ export const runtime = "nodejs";
  * `set` keeps a desk only on a desk row and items only on a picker row: a role change clears the
  * other. A desk or items left out of the request keep their value while the role stays the same.
  * superUser (0038): any volunteer can also be a super user (special tasks). Left out = unchanged.
+ *
+ * `create` with `replaces` re-adds an old Google volunteer under a user ID: once the new account is
+ * saved, the old Google row is removed (it can't sign in any more). Only a non-admin row that isn't a
+ * user-ID account can be replaced; one already gone is fine.
  */
 
 // Picker items (0047, choice E): BIB, T-shirt, Bag, Bottle, Napkin, Bib clips. "pack" from an old screen is dropped.
@@ -45,6 +49,7 @@ const bodySchema = z.discriminatedUnion("action", [
     desk,
     items,
     superUser,
+    replaces: email.optional(),
   }),
   z.object({ action: z.literal("set"), email, role, desk, items, superUser }),
   z.object({ action: z.literal("reset_pin"), email, pin }),
@@ -89,6 +94,23 @@ export async function POST(request: Request) {
   const wasPicker = existing?.role === "picker";
 
   if (body.action === "create" && existing) return fail(`User ID ${body.userId} is already taken`, 409);
+
+  // Re-add: the row being replaced must be an old Google volunteer (checked before anything is created).
+  let replaced: Existing | null = null;
+  if (body.action === "create" && body.replaces) {
+    if (volunteerUserId(body.replaces)) return fail("Only an old Google sign-in can be replaced", 400);
+    const { data: old, error: oldError } = await supabase
+      .from("admin_allowlist")
+      .select("role, desk, picker_items")
+      .eq("email", body.replaces)
+      .maybeSingle();
+    if (oldError) {
+      console.error("volunteers read (replaces) failed", oldError);
+      return fail("Could not read the allowlist", 500);
+    }
+    replaced = old as Existing | null;
+    if (replaced?.role === "admin") return fail("That account is an admin; admins can't be changed here", 409);
+  }
   if ((body.action === "set" || body.action === "reset_pin") && !existing) return fail("That volunteer no longer exists", 404);
 
   if (body.action === "reset_pin") {
@@ -146,6 +168,22 @@ export async function POST(request: Request) {
     if ((wasPicker || body.role === "picker") && !(await syncPicker(supabase, address, pickerItems))) {
       revalidateTag("admin-allowlist", { expire: 0 });
       return fail("Saved, but the picker's screen wasn't updated: save it again", 500);
+    }
+
+    // Re-add done: the old Google row goes. The new account already works, so a failure here is a warning.
+    if (body.action === "create" && body.replaces && replaced) {
+      const { error: oldDelete } = await supabase
+        .from("admin_allowlist")
+        .delete()
+        .eq("email", body.replaces)
+        .neq("role", "admin");
+      if (oldDelete) console.error("volunteers delete (replaces) failed", oldDelete);
+      else if (replaced.role === "picker") await syncPicker(supabase, body.replaces, []);
+      revalidateTag("admin-allowlist", { expire: 0 });
+      return NextResponse.json({
+        ok: true,
+        ...(oldDelete ? { warning: "Added, but the old Google entry couldn't be removed: remove it on Old Google sign-ins" } : {}),
+      });
     }
   } else {
     if (!existing) return NextResponse.json({ ok: true });
