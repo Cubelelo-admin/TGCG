@@ -266,8 +266,8 @@ export default function PickerStation({ eventId }: { eventId: string }) {
           }
         }}
         onGiveBack={() => {
-          if (window.confirm("Give this task back? It goes to another picker.")) {
-            void act({ action: "decline", taskId: task.id }, "note", "Given back: it goes to another picker");
+          if (window.confirm("Give this task back? It goes back in the queue.")) {
+            void act({ action: "decline", taskId: task.id }, "note", "Given back: back in the queue");
           }
         }}
       />

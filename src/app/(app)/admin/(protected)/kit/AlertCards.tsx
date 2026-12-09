@@ -16,7 +16,7 @@ const taskLabel = (k: string) => KIND_LABEL[k as TaskKind] ?? k;
 export function alertLine(a: KitAlert, now: number): string {
   const who = a.picker ?? "A picker";
   if (a.kind === "declined") {
-    return `${who} ${a.givenBack ? "gave it back" : "declined it"}: ${a.ended ? "now with the next picker" : "back in the queue"}`;
+    return `${who} ${a.givenBack ? "gave it back" : "declined it"}: ${a.ended ? "taken again" : "back in the queue"}`;
   }
   return a.startedAt ? `${who} accepted it ${elapsed(a.startedAt, now)} ago` : `${who} accepted it`;
 }

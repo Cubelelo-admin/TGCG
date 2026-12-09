@@ -627,8 +627,10 @@ run before the deploy.
   6. Boards: checked in Step 1; after the loop the Expo board had no pushed alerts left and the admin tray was empty.
   7. Install: 390 × 844 touch at `/v`: the full-screen `Install TGCG Crew` card, one `Install app` button, no close,
      no scroll.
-  Wording left as is (0047's text, not 0053's): after a Decline the picker's toast says `Sent to another picker` and
-  the alert `Now with the next picker` even when dispatch gives it back to the same picker.
+  Wording (the user, 9 Dec): after a Decline the picker's toast said `Sent to another picker` and the alert `Now with
+  the next picker`, even when dispatch gave the task back to the same picker. Now the toast says `Declined: back in
+  the queue` (the expo route rewrites the frozen functions' message; Give back says `Given back: back in the queue`),
+  and an alert whose task was taken again says `Taken again`.
 - [x] **Step 3: Clean up:** a SQL block for the user, written at the time with the codes made: test orders (as
   0051's cleanup), alerts, subscriptions of test emails, the test runners through `delete_registration`, the test
   volunteers. A check query follows.
@@ -686,10 +688,14 @@ run before the deploy.
   `next.config.ts`, `public/sw.js` and every changed `src/` file by path (not `.env.local`, `.taste-skill/` or
   `shots/`). Message `0053: alerts and screens: web push offers and alerts, install and alerts steps, TV, floor and
   corporate boards`, with the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- [ ] **Step 2: Push** (deploys production, after Task 14 Step 3): `git fetch`, rebase if the teammate pushed, then
+- [x] **Step 2: Push** (deploys production, after Task 14 Step 3): `git fetch`, rebase if the teammate pushed, then
   `GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never timeout 45 git push origin main`.
-- [ ] **Step 3: After the deploy:** on www.tgcg.run, `/sw.js` is served with no-cache, the floor board and the TV load,
+- [x] **Step 3: After the deploy:** on www.tgcg.run, `/sw.js` is served with no-cache, the floor board and the TV load,
   with no write. Then Task 15.
+
+  As run (9 Dec): committed 77fdd3e, pushed 6f3a3cc..77fdd3e, deploy Ready in about a minute. On tgcg.run:
+  `/sw.js` 200 with `no-cache, no-store, must-revalidate`; the floor board shows Turn on alerts and its bundle holds the
+  public key; the Corporate board and the TV load.
 
 ## Schedule
 

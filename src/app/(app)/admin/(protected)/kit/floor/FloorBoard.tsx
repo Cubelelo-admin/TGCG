@@ -486,7 +486,7 @@ function Attention({
                   <p className="text-12 text-ink-secondary">
                     Desk {a.station}
                     {a.hole ? `, pigeonhole ${a.hole}` : ""}.{" "}
-                    {overdue ? "Accepted" : a.ended ? "Now with the next picker" : "Back in the queue"} ·{" "}
+                    {overdue ? "Accepted" : a.ended ? "Taken again" : "Back in the queue"} ·{" "}
                     <span className="font-mono font-semibold tabular-nums text-ink">
                       {elapsed((overdue ? a.startedAt : null) ?? a.raisedAt, now)}
                     </span>
@@ -611,7 +611,7 @@ function Desks({
           note =
             a.kind === "overdue"
               ? `${taskLabel(a.taskKind)} task of ${a.orderCode} with ${a.picker ?? "a picker"} for ${a.startedAt ? elapsed(a.startedAt, now) : "–"}`
-              : `${taskLabel(a.taskKind)} task of ${a.orderCode} ${a.givenBack ? "given back" : "declined"}: ${a.ended ? "now with the next picker" : "back in the queue"}`;
+              : `${taskLabel(a.taskKind)} task of ${a.orderCode} ${a.givenBack ? "given back" : "declined"}: ${a.ended ? "taken again" : "back in the queue"}`;
           noteCls = "bg-tint-red text-on-tint-red";
         } else if (bagLow || noLarge || deskIssues.length) {
           tone = "warning";

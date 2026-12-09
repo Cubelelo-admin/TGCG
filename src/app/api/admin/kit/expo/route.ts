@@ -474,14 +474,18 @@ export async function POST(request: Request) {
 
     case "decline": {
       // 0053: kit_decline_task, then the decline alert. Before 0053 is applied: the decline alone.
+      // The frozen decline functions answer "Declined: sent to another picker", but with one free picker the task
+      // can come straight back to them: the screen says "back in the queue" instead (the user, 9 Dec).
       const args = { p_task: body.taskId, p_email: email };
-      const { data, error } = await supabase.rpc("kit_task_decline", args);
-      if (error?.code === "PGRST202") return rpc("kit_decline_task", args);
+      let { data, error } = await supabase.rpc("kit_task_decline", args);
+      if (error?.code === "PGRST202") ({ data, error } = await supabase.rpc("kit_decline_task", args));
       if (error) {
         console.error("kit_task_decline failed", error);
         return NextResponse.json({ ok: false, message: "Server error: try again" }, { status: 500 });
       }
-      return NextResponse.json(data as RpcResult);
+      const res = data as RpcResult;
+      if (res?.ok && /another picker/i.test(res.message ?? "")) res.message = "Declined: back in the queue";
+      return NextResponse.json(res);
     }
 
     case "pick-bin":
