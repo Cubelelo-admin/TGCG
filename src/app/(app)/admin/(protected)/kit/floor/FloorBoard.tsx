@@ -925,22 +925,39 @@ function Stock({ board, extra }: { board: Board; extra: FloorExtra | null }) {
             );
           })}
         </div>
-        <h2 className="mb-2.5 mt-4 text-16 font-semibold text-ink">Desk stacks</h2>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          {stations.map((s) => {
-            const bag = byCode.get(`BAG-${s.toUpperCase()}`);
-            const kid = byCode.get(`KID-${s.toUpperCase()}`);
-            const isLow = (!!bag && bag.count < bag.threshold) || (!!kid && kid.count < kid.threshold);
-            return (
-              <div key={s} className={`rounded-8 px-3 py-2.5 ${isLow ? low : plain}`}>
-                <p className="text-14">Desk {s}</p>
-                <p className="mt-0.5 text-14 font-semibold">
-                  {bag ? `${bag.code} ${bag.count}` : "No kit stack"} · {kid ? `${kid.code} ${kid.count}` : "no SUPERHERO stack"}
-                </p>
+        {/* Bags and SUPERHERO BIBs as two rows of tiles, one per desk, each low on its own threshold. */}
+        {(
+          [
+            { prefix: "BAG", title: "Kit bags at desks", missing: "No kit stack" },
+            { prefix: "KID", title: "SUPERHERO BIBs at desks", missing: "No SUPERHERO stack" },
+          ] as const
+        ).map(({ prefix, title, missing }) => {
+          const boxes = stations.map((s) => ({ station: s, box: byCode.get(`${prefix}-${s.toUpperCase()}`) }));
+          // An event without child runners has no KID stacks: leave that row out.
+          if (prefix === "KID" && boxes.every((b) => !b.box)) return null;
+          return (
+            <div key={prefix}>
+              <h2 className="mb-1 mt-4 text-16 font-semibold text-ink">{title}</h2>
+              {boxes.find((b) => b.box) && (
+                <p className="mb-2.5 text-12 text-ink-tertiary">Low below {boxes.find((b) => b.box)!.box!.threshold}.</p>
+              )}
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {boxes.map(({ station, box }) => {
+                  const isLow = !!box && box.count < box.threshold;
+                  return (
+                    <div key={station} className={`rounded-8 px-3 py-2.5 ${isLow ? low : plain}`}>
+                      <p className="text-14">
+                        {box?.code ?? `${prefix}-${station.toUpperCase()}`} · Desk {station}
+                      </p>
+                      <p className="text-28 font-semibold">{box ? box.count : "–"}</p>
+                      <p className="text-12">{box ? (isLow ? "Low" : " ") : missing}</p>
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
+            </div>
+          );
+        })}
       </section>
       <section>
         <h2 className="mb-2.5 text-16 font-semibold text-ink">Recently refilled</h2>
