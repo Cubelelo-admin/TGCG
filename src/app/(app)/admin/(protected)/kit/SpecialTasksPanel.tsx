@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Button, Card, Modal, StatusPill } from "@/components/ds";
 import type { RunnerItems, SpecialTask } from "@/lib/expo";
+import InlineConfirm from "@/components/InlineConfirm";
 import { ResultBanner, alertFrom, type Alert } from "./ScanInput";
 import ItemEditor, { cleanItems, itemsSummary } from "./ItemEditor";
 import { chime, elapsed, postExpo, usePoll } from "./expo-client";
@@ -27,6 +28,8 @@ export default function SpecialTasksPanel({
   const [now, setNow] = useState(() => Date.now());
   const [offset, setOffset] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
+  // The task whose Mark done is waiting for a yes.
+  const [confirmDone, setConfirmDone] = useState<string | null>(null);
   const [banner, setBanner] = useState<Alert | null>(null);
   const [editing, setEditing] = useState<{ task: SpecialTask; items: Record<string, RunnerItems> } | null>(null);
   const seen = useRef<Set<string> | null>(null);
@@ -100,43 +103,55 @@ export default function SpecialTasksPanel({
                     </li>
                   ))}
                 </ul>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {t.status === "queued" && (
-                    <Button variant="dark" size="sm" disabled={busy !== null} onClick={() => void act(`take:${t.id}`, { action: "special-take", taskId: t.id })}>
-                      Take
-                    </Button>
-                  )}
-                  {canWork && (
-                    <Button
-                      size="sm"
-                      disabled={busy !== null}
-                      onClick={() =>
-                        setEditing({ task: t, items: Object.fromEntries(t.runners.map((r) => [r.registrationId, r.items])) })
-                      }
-                    >
-                      Edit order
-                    </Button>
-                  )}
-                  {canWork && (
-                    <Button
-                      variant="dark"
-                      size="sm"
-                      disabled={busy !== null}
-                      onClick={() => {
-                        if (window.confirm(`Mark the special task on ${t.order.code} done? The order turns Ready once its picks are in.`)) {
-                          void act(`done:${t.id}`, { action: "special-done", taskId: t.id });
+                {confirmDone === t.id && canWork ? (
+                  <InlineConfirm
+                    className="mt-3"
+                    confirmLabel="Mark done"
+                    cancelLabel="Not yet"
+                    busy={busy !== null}
+                    onConfirm={() => {
+                      setConfirmDone(null);
+                      void act(`done:${t.id}`, { action: "special-done", taskId: t.id });
+                    }}
+                    onCancel={() => setConfirmDone(null)}
+                  >
+                    Mark the special task on {t.order.code} done? The order turns Ready once its picks are in.
+                  </InlineConfirm>
+                ) : (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {t.status === "queued" && (
+                      <Button variant="dark" size="sm" disabled={busy !== null} onClick={() => void act(`take:${t.id}`, { action: "special-take", taskId: t.id })}>
+                        Take
+                      </Button>
+                    )}
+                    {canWork && (
+                      <Button
+                        size="sm"
+                        disabled={busy !== null}
+                        onClick={() =>
+                          setEditing({ task: t, items: Object.fromEntries(t.runners.map((r) => [r.registrationId, r.items])) })
                         }
-                      }}
-                    >
-                      Mark done
-                    </Button>
-                  )}
-                  {t.status === "accepted" && canWork && (
-                    <Button size="sm" disabled={busy !== null} onClick={() => void act(`rel:${t.id}`, { action: "special-release", taskId: t.id })}>
-                      Release
-                    </Button>
-                  )}
-                </div>
+                      >
+                        Edit order
+                      </Button>
+                    )}
+                    {canWork && (
+                      <Button
+                        variant="dark"
+                        size="sm"
+                        disabled={busy !== null}
+                        onClick={() => setConfirmDone(t.id)}
+                      >
+                        Mark done
+                      </Button>
+                    )}
+                    {t.status === "accepted" && canWork && (
+                      <Button size="sm" disabled={busy !== null} onClick={() => void act(`rel:${t.id}`, { action: "special-release", taskId: t.id })}>
+                        Release
+                      </Button>
+                    )}
+                  </div>
+                )}
               </li>
             );
           })}

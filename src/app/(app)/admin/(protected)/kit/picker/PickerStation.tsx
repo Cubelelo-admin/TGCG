@@ -260,16 +260,9 @@ export default function PickerStation({ eventId }: { eventId: string }) {
         connError={connError}
         busy={busy}
         onScan={(code) => onTaskScan(task, code)}
-        onBinEmpty={(bin) => {
-          if (window.confirm(`Is ${bin.code} empty? Restock will be told to refill it.`)) {
-            void act({ action: "bin-empty", taskId: task.id, bin: bin.code }, null);
-          }
-        }}
-        onGiveBack={() => {
-          if (window.confirm("Give this task back? It goes back in the queue.")) {
-            void act({ action: "decline", taskId: task.id }, "note", "Given back: back in the queue");
-          }
-        }}
+        // TaskScreen asks first (inline), then calls these.
+        onBinEmpty={(bin) => void act({ action: "bin-empty", taskId: task.id, bin: bin.code }, null)}
+        onGiveBack={() => void act({ action: "decline", taskId: task.id }, "note", "Given back: back in the queue")}
       />
     );
   }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Card, EmptyState, Icon, StatusPill, TextField, buttonClass } from "@/components/ds";
 import type { StockBox, StockSettings } from "@/lib/expo";
+import InlineConfirm from "@/components/InlineConfirm";
 import { ResultBanner, alertFrom, type Alert } from "../ScanInput";
 import { postExpo } from "../expo-client";
 
@@ -53,6 +54,8 @@ function DesksCard({ eventId, stations }: { eventId: string; stations: string[] 
   const { busy, alert, setAlert, run } = useAction();
   const [desks, setDesks] = useState("A, B, C");
   const [small, setSmall] = useState("3");
+  // Set up desks asks first (inline): it retires every other pigeonhole.
+  const [confirming, setConfirming] = useState(false);
   const list = desks
     .split(/[\s,]+/)
     .map((s) => s.trim().toUpperCase())
@@ -61,17 +64,18 @@ function DesksCard({ eventId, stations }: { eventId: string; stations: string[] 
   const valid = list.length > 0 && list.every((s) => /^[A-Z]{1,3}$/.test(s)) && n !== null && n >= 1 && n <= 20;
   const example = list[0] ? `${list[0]}1–${list[0]}${n ?? "?"} small + ${list[0]}${(n ?? 0) + 1} large` : "";
 
-  async function setup() {
+  function ask() {
     if (!valid || n === null) {
       setAlert({ tone: "error", title: "Desks are 1 to 3 letters each, small pigeonholes 1 to 20" });
       return;
     }
-    if (
-      !confirm(
-        `Set up desks ${list.join(", ")} with ${example} each?\n\nEvery other pigeonhole is retired (one that holds an order keeps it until handover). Then assign each desk volunteer to a new desk in Configuration → Volunteers, and print the new pigeonhole and bag-box labels.`
-      )
-    )
-      return;
+    setAlert(null);
+    setConfirming(true);
+  }
+
+  async function setup() {
+    setConfirming(false);
+    if (!valid || n === null) return;
     await run({ action: "setup-desks", eventId, stations: list, small: n });
   }
 
@@ -90,12 +94,31 @@ function DesksCard({ eventId, stations }: { eventId: string; stations: string[] 
           onChange={(e) => setSmall(e.target.value)}
           className="sm:w-52"
         />
-        <Button variant="dark" onClick={setup} disabled={busy || !valid}>
+        <Button variant="dark" onClick={ask} disabled={busy || !valid || confirming}>
           <Icon name="configuration" size={16} />
           {busy ? "Setting up…" : "Set up desks"}
         </Button>
       </div>
       {valid && <p className="mt-2 text-12 text-ink-muted">Per desk: {example}.</p>}
+      {confirming && valid && (
+        <InlineConfirm
+          className="mt-3"
+          danger
+          size="md"
+          confirmLabel="Set up desks"
+          busy={busy}
+          onConfirm={() => void setup()}
+          onCancel={() => setConfirming(false)}
+        >
+          <p className="font-medium">
+            Set up desks {list.join(", ")} with {example} each?
+          </p>
+          <p className="mt-1 text-ink-secondary">
+            Every other pigeonhole is retired (one that holds an order keeps it until handover). Then assign each desk volunteer to
+            a new desk in Configuration → Volunteers, and print the new pigeonhole and bag-box labels.
+          </p>
+        </InlineConfirm>
+      )}
       <ResultBanner banner={alert} className="mt-3" />
       <div className="mt-4 flex flex-wrap gap-2">
         <Link href="/admin/kit/labels?type=crates" className={buttonClass({ variant: "outline", size: "sm" })}>

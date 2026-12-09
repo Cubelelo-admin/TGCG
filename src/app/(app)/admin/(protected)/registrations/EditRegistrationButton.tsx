@@ -6,6 +6,7 @@ import { GENDERS, TSHIRT_SIZES } from "@/lib/registration-schema";
 import type { TicketCategory } from "@/lib/types";
 import { MANUAL_PAYMENT_MODE_LABELS, MANUAL_PAYMENT_MODES, type ManualPaymentMode } from "@/lib/manual-payment";
 import { Banner, Button, Checkbox, Drawer, FieldLabel, Icon, Modal, TextArea, TextField, inputClass } from "@/components/ds";
+import InlineConfirm from "@/components/InlineConfirm";
 
 export type EditableRegistration = {
   id: string;
@@ -38,6 +39,8 @@ export default function EditRegistrationButton({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // ✕ / Esc / overlay with unsaved edits: the footer asks before discarding them.
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   // What the server said about the remarks (e.g. "Special task added to order O-0042"): shown, dialog kept open.
   const [notice, setNotice] = useState<string | null>(null);
   const [remarkDone, setRemarkDone] = useState<{ by: string; at: string } | null>(null);
@@ -97,18 +100,22 @@ export default function EditRegistrationButton({
   // Same as the old Cancel button: can't dismiss mid-save.
   function closeDialog() {
     if (saving) return;
+    setConfirmDiscard(false);
     setOpen(false);
   }
 
   // The old dialog only closed from Cancel. The Drawer also closes on ✕, Esc and
   // overlay click (e.g. a text drag-select released over the overlay), so those
-  // paths ask before throwing away edits. Cancel stays an immediate close.
+  // paths ask before throwing away edits (inline, in the footer). Cancel stays an immediate close.
   function dismissDialog() {
     if (saving) return;
     const base = baselineRef.current;
     const dirty = base !== null && (!sameValues(form, base.form) || !sameValues(adj, base.adj));
-    if (dirty && !window.confirm("Discard your unsaved changes to this registration?")) return;
-    setOpen(false);
+    if (dirty) {
+      setConfirmDiscard(true);
+      return;
+    }
+    closeDialog();
   }
 
   useEffect(() => {
@@ -240,31 +247,44 @@ export default function EditRegistrationButton({
         title="Edit registration"
         onClose={dismissDialog}
         footer={
-          <>
-            <Button
-              type="button"
-              size="sm"
-              variant="red"
-              onClick={() => setConfirmDelete(true)}
-              disabled={saving || loading}
-              className="mr-auto"
+          confirmDiscard ? (
+            <InlineConfirm
+              className="w-full"
+              danger
+              confirmLabel="Discard"
+              cancelLabel="Keep editing"
+              onConfirm={closeDialog}
+              onCancel={() => setConfirmDiscard(false)}
             >
-              <Icon name="trash" size={14} />
-              Delete
-            </Button>
-            <Button type="button" size="sm" onClick={closeDialog} disabled={saving}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              form={formId}
-              size="sm"
-              variant="dark"
-              disabled={saving || loading || !settlementValid}
-            >
-              {saving ? "Saving..." : "Save changes"}
-            </Button>
-          </>
+              Discard your unsaved changes to this registration?
+            </InlineConfirm>
+          ) : (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="red"
+                onClick={() => setConfirmDelete(true)}
+                disabled={saving || loading}
+                className="mr-auto"
+              >
+                <Icon name="trash" size={14} />
+                Delete
+              </Button>
+              <Button type="button" size="sm" onClick={closeDialog} disabled={saving}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                form={formId}
+                size="sm"
+                variant="dark"
+                disabled={saving || loading || !settlementValid}
+              >
+                {saving ? "Saving..." : "Save changes"}
+              </Button>
+            </>
+          )
         }
       >
         <form id={formId} onSubmit={onSubmit}>

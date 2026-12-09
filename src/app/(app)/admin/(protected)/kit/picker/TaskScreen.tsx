@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Button, Icon, StatusPill } from "@/components/ds";
+import InlineConfirm from "@/components/InlineConfirm";
 import type { PickerBin, PickerTask } from "@/lib/expo";
 import { ResultBanner, isTouchFirst, type Alert } from "../ScanInput";
 import TaskCamera from "./TaskCamera";
@@ -189,6 +190,26 @@ function StepCard({
   onBinEmpty: (bin: PickerBin) => void;
   onGiveBack: () => void;
 }) {
+  // Which question is open: give back, or "is this bin empty?" for one bin (so a step change can't apply it to
+  // the next bin).
+  const [ask, setAsk] = useState<{ kind: "giveback" } | { kind: "empty"; bin: string } | null>(null);
+  const giveBackConfirm = (
+    <InlineConfirm
+      size="md"
+      buttonClassName="h-11!"
+      confirmLabel="Give it back"
+      cancelLabel="Keep it"
+      busy={busy}
+      onConfirm={() => {
+        setAsk(null);
+        onGiveBack();
+      }}
+      onCancel={() => setAsk(null)}
+    >
+      Give this task back? It goes back in the queue.
+    </InlineConfirm>
+  );
+
   if (step.type === "drop") {
     return (
       <>
@@ -202,9 +223,13 @@ function StepCard({
           <p className="my-1 break-all font-mono text-[56px] font-bold leading-[62px] text-on-tint-green">{task.crate ?? "—"}</p>
           <p className="text-14 text-ink-secondary">Then scan its label (or type it above) to finish.</p>
         </section>
-        <Button onClick={onGiveBack} disabled={busy} className="h-11! w-full">
-          Can&apos;t finish: give this task back
-        </Button>
+        {ask?.kind === "giveback" ? (
+          giveBackConfirm
+        ) : (
+          <Button onClick={() => setAsk({ kind: "giveback" })} disabled={busy} className="h-11! w-full">
+            Can&apos;t finish: give this task back
+          </Button>
+        )}
       </>
     );
   }
@@ -264,16 +289,36 @@ function StepCard({
           />
         )}
       </section>
-      <div className="grid grid-cols-2 gap-2">
-        {!bin.empty && (
-          <Button onClick={() => onBinEmpty(bin)} disabled={busy} className="h-11! text-[#B42318]!">
-            Bin is empty
+      {ask?.kind === "giveback" ? (
+        giveBackConfirm
+      ) : ask?.kind === "empty" && ask.bin === bin.code && !bin.empty ? (
+        <InlineConfirm
+          size="md"
+          danger
+          buttonClassName="h-11!"
+          confirmLabel="Yes, empty"
+          cancelLabel="No"
+          busy={busy}
+          onConfirm={() => {
+            setAsk(null);
+            onBinEmpty(bin);
+          }}
+          onCancel={() => setAsk(null)}
+        >
+          Is <span className="font-mono font-semibold">{bin.code}</span> empty? Restock will be told to refill it.
+        </InlineConfirm>
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          {!bin.empty && (
+            <Button onClick={() => setAsk({ kind: "empty", bin: bin.code })} disabled={busy} className="h-11! text-[#B42318]!">
+              Bin is empty
+            </Button>
+          )}
+          <Button onClick={() => setAsk({ kind: "giveback" })} disabled={busy} className={`h-11! ${bin.empty ? "col-span-2" : ""}`}>
+            Give task back
           </Button>
-        )}
-        <Button onClick={onGiveBack} disabled={busy} className={`h-11! ${bin.empty ? "col-span-2" : ""}`}>
-          Give task back
-        </Button>
-      </div>
+        </div>
+      )}
     </>
   );
 }

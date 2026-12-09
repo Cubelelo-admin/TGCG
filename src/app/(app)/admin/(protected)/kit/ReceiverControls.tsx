@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Icon, Modal, StatusPill, TextField } from "@/components/ds";
+import InlineConfirm from "@/components/InlineConfirm";
 import { postKit } from "./ScanInput";
 
 /**
@@ -34,6 +35,8 @@ export function ReceiversButton({ eventId, group, receivers }: { eventId: string
   const [mobile, setMobile] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
+  // The receiver whose Remove is waiting for a yes.
+  const [removing, setRemoving] = useState<string | null>(null);
 
   async function run(body: Record<string, unknown>, after?: () => void) {
     setBusy(true);
@@ -61,6 +64,7 @@ export function ReceiversButton({ eventId, group, receivers }: { eventId: string
         onClose={() => {
           setOpen(false);
           setNote(null);
+          setRemoving(null);
         }}
         title={`Receivers: ${group}`}
         subtitle="Only these people can collect the boxes on day 0. Up to 3."
@@ -71,25 +75,36 @@ export function ReceiversButton({ eventId, group, receivers }: { eventId: string
           <p className="text-14 text-ink-tertiary">No receivers yet. The boxes can&apos;t be handed over without one.</p>
         ) : (
           <ul className="divide-y divide-line-secondary rounded-8 border border-line">
-            {receivers.map((r) => (
-              <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                <span className="min-w-0 text-14 text-ink">
-                  <span className="font-medium">{r.name}</span>
-                  <span className="ml-2 font-mono text-ink-tertiary">{r.mobile}</span>
-                </span>
-                <Button
-                  size="sm"
-                  disabled={busy}
-                  aria-label={`Remove ${r.name}`}
-                  onClick={() => {
-                    if (confirm(`Remove ${r.name} as a receiver of ${group}?`)) void run({ action: "receiver-remove", receiverId: r.id });
-                  }}
-                >
-                  <Icon name="trash" size={14} />
-                  Remove
-                </Button>
-              </li>
-            ))}
+            {receivers.map((r) =>
+              removing === r.id ? (
+                <li key={r.id} className="px-2 py-2">
+                  <InlineConfirm
+                    danger
+                    confirmLabel="Remove"
+                    cancelLabel="Keep"
+                    busy={busy}
+                    onConfirm={() => {
+                      setRemoving(null);
+                      void run({ action: "receiver-remove", receiverId: r.id });
+                    }}
+                    onCancel={() => setRemoving(null)}
+                  >
+                    Remove <span className="font-medium">{r.name}</span> as a receiver of {group}?
+                  </InlineConfirm>
+                </li>
+              ) : (
+                <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                  <span className="min-w-0 text-14 text-ink">
+                    <span className="font-medium">{r.name}</span>
+                    <span className="ml-2 font-mono text-ink-tertiary">{r.mobile}</span>
+                  </span>
+                  <Button size="sm" disabled={busy} aria-label={`Remove ${r.name}`} onClick={() => setRemoving(r.id)}>
+                    <Icon name="trash" size={14} />
+                    Remove
+                  </Button>
+                </li>
+              )
+            )}
           </ul>
         )}
 
