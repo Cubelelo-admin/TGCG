@@ -326,8 +326,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     categoryChange = { newCategoryId: newCategory.id, resetBib, adjustment };
   }
 
-  // When the category change re-issues the BIB, leave bib_number to the RPC.
-  if (!categoryChange?.resetBib) update.bib_number = data.bibNumber || null;
+  // When the category change re-issues the BIB, leave bib_number to the RPC. Left out = unchanged (like the
+  // fields above): writing null would clear an unpaid runner's BIB, or release and redraw a paid runner's.
+  if (data.bibNumber !== undefined && !categoryChange?.resetBib) update.bib_number = data.bibNumber || null;
 
   const { error } = await supabase.from("registrations").update(update).eq("id", id);
 
