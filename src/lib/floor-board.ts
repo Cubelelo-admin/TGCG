@@ -56,8 +56,26 @@ export interface FloorLastHour {
   refillsUndone: number;
 }
 
+/** A volunteer phone's battery (0056), reported in the last 2 hours. No full email: the user ID or the name before @. */
+export interface FloorBattery {
+  who: string;
+  role: string | null;
+  desk: string | null;
+  /** Their picker row, when they pick. */
+  pickerId: string | null;
+  device: "android" | "iphone" | "other";
+  level: number | null;
+  charging: boolean | null;
+  reportedAt: string;
+  /** Under 20%, not charging, reported in the last 10 minutes. */
+  low: boolean;
+  /** Under 10% as well: no new tasks. */
+  blocked: boolean;
+}
+
 export interface FloorExtra {
   desks: FloorDeskStats[];
+  batteries: FloorBattery[];
   pickers: FloorPickerStats[];
   /** For each floor count below its refill level: the stock box to take (kit_refill_sources' first), or null. */
   refillFrom: Record<string, RefillSource | null>;
@@ -289,5 +307,49 @@ export async function loadFloorExtra(eventId: string, board: FloorBoard): Promis
     refillsUndone: hourRefills.filter((r) => r.undone).length,
   };
 
-  return { desks, pickers, refillFrom: Object.fromEntries(sources), refills: refills.slice(0, 8), lastHour };
+  const batteries = await loadBatteries(supabase, eventId, now);
+  return { desks, pickers, batteries, refillFrom: Object.fromEntries(sources), refills: refills.slice(0, 8), lastHour };
+}
+
+/** Every phone that reported in the last 2 hours (0056). Before 0056 is applied the table is missing: none. */
+async function loadBatteries(supabase: Supabase, eventId: string, now: number): Promise<FloorBattery[]> {
+  const since = new Date(now - 2 * 3_600_000).toISOString();
+  const [rows, pickers, roles] = await Promise.all([
+    supabase
+      .from("kit_battery")
+      .select("email, device, level, charging, reported_at")
+      .eq("event_id", eventId)
+      .gte("reported_at", since)
+      .limit(500),
+    supabase.from("kit_pickers").select("id, email").eq("event_id", eventId),
+    supabase.from("admin_allowlist").select("email, role, desk"),
+  ]);
+  if (rows.error) {
+    if (rows.error.code !== "42P01" && rows.error.code !== "PGRST205") console.error("floor board batteries failed", rows.error);
+    return [];
+  }
+  const pickerId = new Map(((pickers.data ?? []) as { id: string; email: string }[]).map((p) => [p.email.toLowerCase(), p.id]));
+  const role = new Map(
+    ((roles.data ?? []) as { email: string; role: string | null; desk: string | null }[]).map((r) => [r.email.toLowerCase(), r])
+  );
+  const fresh = now - 10 * 60_000;
+  type Row = { email: string; device: FloorBattery["device"]; level: number | null; charging: boolean | null; reported_at: string };
+  return ((rows.data ?? []) as Row[])
+    .map((r) => {
+      const email = r.email.toLowerCase();
+      const low = r.level !== null && r.level < 20 && !r.charging && Date.parse(r.reported_at) > fresh;
+      return {
+        who: volunteerUserId(email) ?? email.split("@")[0],
+        role: role.get(email)?.role ?? null,
+        desk: role.get(email)?.desk ?? null,
+        pickerId: pickerId.get(email) ?? null,
+        device: r.device,
+        level: r.level,
+        charging: r.charging,
+        reportedAt: r.reported_at,
+        low,
+        blocked: low && r.level !== null && r.level < 10,
+      };
+    })
+    .sort((a, b) => (a.level ?? 101) - (b.level ?? 101) || a.who.localeCompare(b.who));
 }

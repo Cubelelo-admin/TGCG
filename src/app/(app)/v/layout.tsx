@@ -22,6 +22,9 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   width: "device-width",
   initialScale: 1,
+  // No zoom when a field gets focus (9 Dec, an iPhone): iOS still lets people pinch-zoom with this; fields are also
+  // 16px on touch screens (admin-theme.css), the size under which Safari zooms.
+  maximumScale: 1,
 };
 
 export default function VolunteerRootLayout({ children }: { children: ReactNode }) {

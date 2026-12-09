@@ -12,6 +12,8 @@
   .ds {
     color-scheme: light;
     min-height: 100vh;
+    /* 100vh on an iPhone is taller than what shows, so the page could scroll when the keyboard opened (9 Dec). */
+    min-height: 100dvh;
     background: #f8f9fc; /* surface-page */
     color: #111927; /* ink */
     font-family: var(--font-ds-body), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -60,5 +62,17 @@
     min-height: 0;
     background: #fff;
     color: #000;
+  }
+}
+
+/*
+ * Phones (9 Dec, tested on an iPhone): Safari zooms into a field whose text is under 16px when it gets focus, and pans
+ * the page up with it. Fields are 16px on touch screens. Outside @layer on purpose, so it wins over text-14 on a field.
+ */
+@media (pointer: coarse) {
+  .ds input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  .ds select,
+  .ds textarea {
+    font-size: 16px;
   }
 }

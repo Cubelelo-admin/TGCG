@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
+  Button,
   Card,
   EmptyState,
   InstallPrompt,
@@ -23,6 +24,7 @@ import ExceptionsDesk from "../admin/(protected)/kit/exceptions/ExceptionsDesk";
 import SignOutButton from "../admin/(protected)/SignOutButton";
 import { usePoll } from "../admin/(protected)/kit/expo-client";
 import AppGate from "./AppGate";
+import { useBattery, type BatteryState } from "./useBattery";
 
 export const ROLE_TITLE: Record<VolunteerRole, string> = {
   desk: "Collection desk",
@@ -84,6 +86,7 @@ export default function VolunteerApp({
   const roleRef = useRef(role);
   const [pane, setPane] = useState<"role" | "support">("role");
   const support = supportDesk && pane === "support";
+  const { battery, iphoneCheck, doneCheck } = useBattery(eventId);
 
   usePoll(async () => {
     const res = await fetch("/api/v/me", { cache: "no-store" }).catch(
@@ -124,6 +127,16 @@ export default function VolunteerApp({
               </p>
               <p className="truncate text-12 text-white/60">{eventName}</p>
             </div>
+            {battery?.level != null && (
+              <span
+                title={battery.charging ? "Battery, charging" : "Battery"}
+                className={`rounded-full px-2 py-0.5 text-12 font-semibold tabular-nums ${
+                  battery.low ? "bg-tint-red text-on-tint-red" : "bg-white/15 text-white"
+                }`}
+              >
+                {battery.level}%{battery.charging ? " · charging" : ""}
+              </span>
+            )}
             <Popover
               align="right"
               trigger={({ open, toggle }) => (
@@ -188,6 +201,7 @@ export default function VolunteerApp({
         >
           {eventId ? (
             <>
+              <BatteryNotice battery={battery} picker={view === "picker"} iphoneCheck={iphoneCheck} onDone={doneCheck} />
               {supportDesk && (
                 <SegmentedControl
                   ariaLabel="Screen"
@@ -252,4 +266,53 @@ export default function VolunteerApp({
       </div>
     </AppGate>
   );
+}
+
+/**
+ * Battery (0056): under 20% and not charging, charge soon; under 10%, a picker gets no new task (the server skips
+ * them) until the phone charges. An iPhone can't tell its level: every hour it asks the volunteer to check.
+ */
+function BatteryNotice({
+  battery,
+  picker,
+  iphoneCheck,
+  onDone,
+}: {
+  battery: BatteryState | null;
+  picker: boolean;
+  iphoneCheck: boolean;
+  onDone: () => void;
+}) {
+  if (battery?.blocked) {
+    return (
+      <div role="alert" className="mb-4 rounded-8 bg-tint-red px-3 py-2.5 text-14 text-on-tint-red">
+        <p className="font-semibold">Battery {battery.level}%: charge your phone now</p>
+        {picker && <p className="mt-0.5">No new tasks until it charges. Finish the task you have.</p>}
+      </div>
+    );
+  }
+  if (battery?.low) {
+    return (
+      <div role="status" className="mb-4 rounded-8 bg-tint-orange px-3 py-2.5 text-14 text-on-tint-orange">
+        <p className="font-semibold">Battery {battery.level}%: charge your phone soon</p>
+        {picker && <p className="mt-0.5">Under 10% you get no new tasks.</p>}
+      </div>
+    );
+  }
+  if (iphoneCheck) {
+    return (
+      <div role="status" className="mb-4 flex items-start gap-3 rounded-8 bg-tint-orange px-3 py-2.5 text-14 text-on-tint-orange">
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">Check your battery</p>
+          <p className="mt-0.5">
+            {picker ? "Under 10%? Tap Pause below and charge your phone." : "Under 20%? Charge your phone soon."}
+          </p>
+        </div>
+        <Button size="sm" onClick={onDone}>
+          Done
+        </Button>
+      </div>
+    );
+  }
+  return null;
 }

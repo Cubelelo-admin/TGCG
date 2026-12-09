@@ -58,6 +58,9 @@ export default function EditRegistrationButton({
     categories.find((c) => c.id === registration.ticket_category_id)?.bib_fixed_label === "SUPERHERO";
   const isChildRunner = inChildCategory || ((registration.ticket_categories?.hidden_from_picker ?? false) && !isOther);
   const switchableCategories = categories.filter((c) => !c.hidden_from_picker);
+  // 9 Dec 2026: a runner may move INTO the child category (a child booked as an adult): SUPERHERO BIB, no T-shirt or
+  // bag. Not an Other Registration (it keeps its 3xxxx BIB whatever the category), and never back out from here.
+  const childCategory = isOther ? undefined : categories.find((c) => c.bib_fixed_label === "SUPERHERO");
   const categoryGroups = (["competitive", "non_competitive"] as const)
     .map((group) => ({ group, options: switchableCategories.filter((c) => c.group === group) }))
     .filter((g) => g.options.length > 0);
@@ -356,10 +359,24 @@ export default function EditRegistrationButton({
                       ))}
                     </optgroup>
                   ))}
+                  {childCategory && (
+                    <optgroup label="Child">
+                      <option value={childCategory.id}>
+                        {childCategory.name} — ₹{Number(childCategory.price_inr).toLocaleString("en-IN")}
+                      </option>
+                    </optgroup>
+                  )}
                 </select>
               )}
             </div>
 
+            {!isChildRunner && categoryChanged && childCategory && form.ticketCategoryId === childCategory.id && (
+              <p className="mt-2 rounded-8 bg-tint-orange px-3 py-2 text-14 text-on-tint-orange">
+                Becomes a child runner: a SUPERHERO BIB
+                {registration.bib_number && registration.bib_number !== "SUPERHERO" ? ` in place of BIB ${registration.bib_number}` : ""},
+                no T-shirt and no bag. It can&apos;t be switched back to a race category here.
+              </p>
+            )}
             {!isChildRunner && categoryChanged && (
               <CategoryChangePanel
                 from={originalCategory}

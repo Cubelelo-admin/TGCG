@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, EmptyState, KpiCard, Modal, StatusPill, buttonClass, type StatusTone } from "@/components/ds";
 import type { ExpoKind, FloorBoard as Board, FloorOrder, FloorPicker, FloorTask } from "@/lib/expo";
-import type { FloorExtra } from "@/lib/floor-board";
+import type { FloorBattery, FloorExtra } from "@/lib/floor-board";
 import { NO_ALERTS, type KitAlert, type KitAlerts } from "@/lib/alerts-shared";
 import { closeNotifications } from "@/lib/push-client";
 import { ResultBanner, type Banner } from "../ScanInput";
@@ -422,6 +422,21 @@ function findIssues(board: Board, extra: FloorExtra | null, alerts: KitAlert[], 
     }
   }
 
+  // Battery (0056): a phone under 20% and not charging; under 10% a picker gets no new task until it charges.
+  for (const b of extra?.batteries ?? []) {
+    if (!b.low) continue;
+    const where = b.desk ? `Desk ${b.desk}` : b.pickerId ? "Picker" : (b.role ?? "Volunteer");
+    out.push({
+      key: `battery:${b.who}`,
+      red: b.blocked,
+      kind: "Battery",
+      title: `${b.who} battery ${b.level}%`,
+      detail: `${where}. ${b.blocked ? "No new tasks until it charges" : "Charge it soon"}. Reported`,
+      since: b.reportedAt,
+      station: b.desk ?? undefined,
+    });
+  }
+
   // Red first, then whatever has waited longest.
   return out.sort((a, b) => Number(b.red) - Number(a.red) || Date.parse(a.since) - Date.parse(b.since));
 }
@@ -689,6 +704,7 @@ function Pickers({
 }) {
   if (board.pickers.length === 0) return <EmptyState title="No picker has signed in yet." />;
   const stats = new Map((extra?.pickers ?? []).map((p) => [p.id, p]));
+  const battery = new Map((extra?.batteries ?? []).filter((b) => b.pickerId).map((b) => [b.pickerId!, b]));
   const orderByCode = new Map(board.orders.map((o) => [o.code, o]));
   return (
     <div className="-mx-5 overflow-x-auto">
@@ -701,6 +717,7 @@ function Pickers({
             <th className="px-2 py-2 text-right font-medium">Done today</th>
             <th className="px-2 py-2 text-right font-medium">Avg. pick</th>
             <th className="px-2 py-2 text-right font-medium">Declined</th>
+            <th className="px-2 py-2 font-medium">Battery</th>
             <th className="px-5 py-2" />
           </tr>
         </thead>
@@ -728,6 +745,7 @@ function Pickers({
                 <td className="px-2 py-2.5 text-right tabular-nums">{s?.doneToday ?? "–"}</td>
                 <td className="px-2 py-2.5 text-right tabular-nums">{s ? mmss(s.avgPickS) : "–"}</td>
                 <td className="px-2 py-2.5 text-right tabular-nums">{s?.declinedToday ?? "–"}</td>
+                <BatteryCell b={battery.get(p.id)} now={now} />
                 <td className="px-5 py-2.5 text-right">
                   {p.task && (
                     <Button size="sm" onClick={() => onRelease(p.task!, p.task!.orderCode)} disabled={busy}>
@@ -741,6 +759,28 @@ function Pickers({
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** The picker's phone battery (0056): "62%", "8% · no tasks", "40% · charging", "iPhone" (it can't read its level). */
+function BatteryCell({ b, now }: { b: FloorBattery | undefined; now: number }) {
+  if (!b) return <td className="px-2 py-2.5 text-ink-tertiary">–</td>;
+  const stale = now - Date.parse(b.reportedAt) > 10 * 60_000;
+  const text =
+    b.level === null
+      ? b.device === "iphone"
+        ? "iPhone"
+        : "Unknown"
+      : `${b.level}%${b.charging ? " · charging" : b.blocked ? " · no tasks" : ""}`;
+  return (
+    <td
+      className={`px-2 py-2.5 tabular-nums ${
+        b.blocked ? "font-semibold text-on-tint-red" : b.low ? "text-on-tint-red" : stale ? "text-ink-tertiary" : "text-ink-secondary"
+      }`}
+      title={`Reported ${elapsed(b.reportedAt, now)} ago`}
+    >
+      {text}
+    </td>
   );
 }
 

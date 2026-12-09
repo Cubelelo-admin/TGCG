@@ -9,6 +9,8 @@ import { NO_ALERTS, type KitAlerts } from "@/lib/alerts-shared";
  * asks `kit_push_sweep` which pushes are due (offers, "you're paused", alerts; throttled in SQL to once per 2 s per
  * event), sends them, and reports back which endpoints took them, are gone (deleted) or failed.
  * With no VAPID keys in env, push is off and every send is skipped; the rest of the app works.
+ * 0056: then `kit_battery_sweep` (once per 20 s per event): low batteries (the phone and the admins, hourly) and an
+ * iPhone's hourly "check your battery".
  */
 
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
@@ -19,7 +21,7 @@ export const pushReady = PUBLIC_KEY !== "" && PRIVATE_KEY !== "";
 if (pushReady) setVapidDetails(SUBJECT, PUBLIC_KEY, PRIVATE_KEY);
 
 export interface PushPayload {
-  kind: "offer" | "paused" | "alert" | "test";
+  kind: "offer" | "paused" | "alert" | "test" | "battery";
   title: string;
   body: string;
   tag?: string;
@@ -75,6 +77,13 @@ export async function pushSweep(eventId: string) {
       return;
     }
     const sends = ((data as { sends?: Send[] } | null)?.sends ?? []).filter((s) => s?.endpoint);
+    // Only when this sweep ran (at most every 2 s), not on every request; its own clock says every 20 s.
+    if ((data as { swept?: boolean } | null)?.swept) {
+      const battery = await createServiceClient().rpc("kit_battery_sweep", { p_event_id: eventId });
+      // PGRST202: 0056 not applied yet.
+      if (battery.error && battery.error.code !== "PGRST202") console.error("kit_battery_sweep failed", battery.error);
+      sends.push(...((battery.data as { sends?: Send[] } | null)?.sends ?? []).filter((s) => s?.endpoint));
+    }
     await sendAll(sends);
   } catch (e) {
     console.error("pushSweep failed", e);

@@ -224,7 +224,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     note: string | null;
     poc: string | null;
   };
-  let categoryChange: { newCategoryId: string; resetBib: boolean; adjustment: Adjustment } | null = null;
+  let categoryChange: { newCategoryId: string; resetBib: boolean; toChild: boolean; adjustment: Adjustment } | null = null;
 
   if (data.ticketCategoryId && data.ticketCategoryId !== current.ticket_category_id) {
     if (isChildRunner) {
@@ -242,8 +242,20 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (!newCategory || !newCategory.is_active || newCategory.event_id !== current.event_id) {
       return NextResponse.json({ error: "Selected category is not available" }, { status: 400 });
     }
-    if (newCategory.hidden_from_picker) {
-      return NextResponse.json({ error: "Can't switch a registration into Child Runner" }, { status: 400 });
+    // 9 Dec 2026: a runner may move INTO the child category (fixed BIB label SUPERHERO, 0049), e.g. a child booked
+    // as an adult. The BIB resets to SUPERHERO and the kit becomes the SUPERHERO BIB only (kit_default_items goes by
+    // the BIB); the T-shirt and bag ticks are cleared once the change is in. Other hidden categories stay out; out of
+    // the child category stays refused above (an adult needs the fields a child never gave).
+    const toChild = newCategory.bib_fixed_label === "SUPERHERO";
+    if (newCategory.hidden_from_picker && !toChild) {
+      return NextResponse.json({ error: "Selected category is not available" }, { status: 400 });
+    }
+    if (toChild && isOther) {
+      // An Other Registration keeps its 3xxxx BIB whatever the category (0054), so it would never get SUPERHERO.
+      return NextResponse.json(
+        { error: "An Other Registration can't move into Child Runner: add the child on the Other form instead" },
+        { status: 400 }
+      );
     }
     // Competitive <-> non-competitive is allowed (0024); for a paid
     // registration the price difference is settled offline and recorded.
@@ -323,7 +335,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       (newCategory.bib_prefix !== currentCategory?.bib_prefix ||
         newCategory.bib_fixed_label !== currentCategory?.bib_fixed_label);
 
-    categoryChange = { newCategoryId: newCategory.id, resetBib, adjustment };
+    categoryChange = { newCategoryId: newCategory.id, resetBib, toChild, adjustment };
   }
 
   // When the category change re-issues the BIB, leave bib_number to the RPC. Left out = unchanged (like the
@@ -376,6 +388,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         },
         { status: concurrent ? 409 : 500 }
       );
+    }
+    // Into the child category: no T-shirt and no bag, as a child made on the Other form (0049).
+    if (categoryChange.toChild) {
+      const { error: kitError } = await supabase
+        .from("registrations")
+        .update({ kit_tshirt: false, kit_bag: false })
+        .eq("id", id);
+      if (kitError) console.error("child kit ticks failed", id, kitError);
     }
   }
 
