@@ -77,6 +77,22 @@ export async function getBulkImportCategories(eventId: string): Promise<TicketCa
   return (data ?? []).map((d) => ({ ...d, group: d.group as TicketCategory["group"] }));
 }
 
+/**
+ * The Race categories card (Dashboard and Configuration): every active category plus the hidden ones even when
+ * inactive (the Other category, 0038, is inactive), so admins see what is never on the form.
+ */
+export async function getRaceCategories(eventId: string): Promise<TicketCategory[]> {
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from("ticket_categories")
+    .select("*")
+    .eq("event_id", eventId)
+    .or("is_active.eq.true,hidden_from_picker.eq.true")
+    .order("sort_order", { ascending: true });
+  if (error) console.error("race categories load failed", error);
+  return (data ?? []).map((d) => ({ ...d, group: d.group as TicketCategory["group"] }));
+}
+
 /** The one hidden category used by the "Add Child Runner" flow — never shown in the normal picker. */
 export async function getChildRunnerCategory(eventId: string): Promise<TicketCategory | null> {
   const supabase = createServiceClient();

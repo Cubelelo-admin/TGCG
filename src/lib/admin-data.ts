@@ -136,13 +136,43 @@ export async function getTshirtCounts(eventId: string): Promise<TshirtCount[]> {
   return counts;
 }
 
+/** The five payment statuses, in the Dashboard's By status order. */
+export const PAYMENT_STATUSES = ["paid", "pending", "failed", "refunded", "cancelled"] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+/**
+ * Registrations of this event per payment status: the same rows the registrations list shows for
+ * `?status=`, so a By status bar and the list it opens agree. `otherPaid` = paid Other Registrations
+ * (₹0, payment_method 'other'), which the Paid Registrations KPI leaves out. A failed count logs and is 0.
+ */
+async function getStatusCounts(eventId: string) {
+  const supabase = createServiceClient();
+  const count = async (label: string, status: PaymentStatus, method?: string) => {
+    let q = supabase
+      .from("registrations")
+      .select("id", { count: "exact", head: true })
+      .eq("event_id", eventId)
+      .eq("payment_status", status);
+    if (method) q = q.eq("payment_method", method);
+    const { count: n, error } = await q;
+    if (error) console.error(`status count ${label} failed`, error);
+    return n ?? 0;
+  };
+  const [counts, otherPaid] = await Promise.all([
+    Promise.all(PAYMENT_STATUSES.map(async (status) => ({ status, count: await count(status, status) }))),
+    count("other paid", "paid", "other"),
+  ]);
+  return { counts, otherPaid };
+}
+
 export async function getDashboardStats(eventId: string) {
   const supabase = createServiceClient();
 
-  const [totals, pocTotals, tshirtCounts, { data: categories }] = await Promise.all([
+  const [totals, pocTotals, tshirtCounts, status, { data: categories }] = await Promise.all([
     getPaymentTotals(eventId),
     getPocTotals(eventId),
     getTshirtCounts(eventId),
+    getStatusCounts(eventId),
     supabase
       .from("ticket_categories")
       .select("id, name, sold_count")
@@ -154,6 +184,8 @@ export async function getDashboardStats(eventId: string) {
     totals,
     pocTotals,
     tshirtCounts,
+    statusCounts: status.counts,
+    otherPaidCount: status.otherPaid,
     categories: categories ?? [],
   };
 }

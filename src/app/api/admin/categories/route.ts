@@ -9,6 +9,7 @@ export const runtime = "nodejs";
  * Switch a race category on or off for the public registration form (0052). Admins only.
  * Off = "Not available / उपलब्ध नहीं" on /register and refused by /api/register. Bulk import, Other registrations,
  * the edit screen and payments for registrations already made ignore it. Records who switched it and when.
+ * Hidden categories are never on the form: only the child one has a switch (its Add Child Runner button).
  */
 
 const bodySchema = z.object({
@@ -25,6 +26,20 @@ export async function POST(req: Request) {
   const { categoryId, open } = parsed.data;
 
   const supabase = createServiceClient();
+  const { data: cat, error: catError } = await supabase
+    .from("ticket_categories")
+    .select("hidden_from_picker, bib_fixed_label")
+    .eq("id", categoryId)
+    .maybeSingle();
+  if (catError) {
+    console.error("category switch: read failed", catError);
+    return NextResponse.json({ error: "Couldn't save: try again" }, { status: 500 });
+  }
+  if (!cat) return NextResponse.json({ error: "Category not found" }, { status: 404 });
+  if (cat.hidden_from_picker && cat.bib_fixed_label !== "SUPERHERO") {
+    return NextResponse.json({ error: "This category is never on the registration form" }, { status: 400 });
+  }
+
   const { data, error } = await supabase
     .from("ticket_categories")
     .update({

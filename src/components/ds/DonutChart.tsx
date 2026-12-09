@@ -7,6 +7,7 @@ import { CHART_CATEGORICAL, CHART_OTHER } from './helpers';
  * Part-to-whole donut in the BarChart's visual language. Colours come from CHART_CATEGORICAL in
  * data order (assigned by entity, so a part keeps its colour), slices are drawn in that same
  * order (the palette's adjacent-pair check assumes it), and a 2px white gap separates slices.
+ * Parts past `maxSlots` fold into one grey "Others" slice (the caller sorts, largest first).
  * Every part is named in the legend with its value and share: identity never rests on colour
  * alone, and the paler slots get the visible labels the contrast check requires.
  * Hovering a slice or legend row dims the rest and shows that part in the centre.
@@ -28,6 +29,10 @@ interface DonutChartProps {
   ariaLabel?: string;
   /** Shown when there is nothing to draw. */
   emptyLabel?: string;
+  /** Most slices drawn, "Others" included (2 to the palette's 8; default 8). */
+  maxSlots?: number;
+  /** Donut width in px (default 180). */
+  diameter?: number;
   className?: string;
 }
 
@@ -41,13 +46,14 @@ interface Part extends DonutDatum {
   color: string;
 }
 
-/** More parts than colours: keep the first N-1 in the given order and fold the rest into "Other". */
-function fold(data: DonutDatum[]): Part[] {
+/** More parts than slots: keep the first N-1 in the given order and fold the rest into "Others". */
+function fold(data: DonutDatum[], maxSlots: number): Part[] {
+  const slots = Math.max(2, Math.min(maxSlots, MAX_SLOTS));
   const withColor = (d: DonutDatum, i: number): Part => ({ ...d, color: CHART_CATEGORICAL[i] });
-  if (data.length <= MAX_SLOTS) return data.map(withColor);
-  const kept = data.slice(0, MAX_SLOTS - 1).map(withColor);
-  const rest = data.slice(MAX_SLOTS - 1).reduce((sum, d) => sum + d.value, 0);
-  return [...kept, { label: 'Other', value: rest, color: CHART_OTHER }];
+  if (data.length <= slots) return data.map(withColor);
+  const kept = data.slice(0, slots - 1).map(withColor);
+  const rest = data.slice(slots - 1).reduce((sum, d) => sum + d.value, 0);
+  return [...kept, { label: 'Others', value: rest, color: CHART_OTHER }];
 }
 
 function point(angle: number, r: number) {
@@ -78,10 +84,12 @@ export function DonutChart({
   totalLabel = 'total',
   ariaLabel = 'Donut chart',
   emptyLabel = 'No data',
+  maxSlots = MAX_SLOTS,
+  diameter = 180,
   className = '',
 }: DonutChartProps) {
   const [active, setActive] = useState<number | null>(null);
-  const parts = fold(data);
+  const parts = fold(data, maxSlots);
   const total = parts.reduce((sum, p) => sum + Math.max(0, p.value), 0);
 
   if (parts.length === 0 || total <= 0) {
@@ -102,7 +110,7 @@ export function DonutChart({
     // (a half-width dashboard card on a phone-sized viewport stacks instead of truncating names).
     <div className={`@container ${className}`}>
     <div className="flex flex-col items-center gap-5 @md:flex-row @md:items-center">
-      <div className="relative w-[180px] shrink-0">
+      <div className="relative shrink-0" style={{ width: diameter }}>
         <svg viewBox={`0 0 ${SIZE} ${SIZE}`} width="100%" role="img" aria-label={`${ariaLabel}. ${summary}`}>
           {arcs.map(({ i, a0, a1, sweep }) => {
             if (sweep <= 0) return null;

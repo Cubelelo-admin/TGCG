@@ -3,10 +3,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { getAdminEvent } from "@/lib/admin-event";
 import { getDashboardStats } from "@/lib/admin-data";
-import { getBulkImportCategories } from "@/lib/catalog";
-import RegistrationFormCard from "./RegistrationFormCard";
+import { getRaceCategories } from "@/lib/catalog";
+import RaceCategoriesCard from "./RaceCategoriesCard";
 import { Card, EmptyState, Icon, KpiCard, KpiRow, PageHeader } from "@/components/ds";
-import { CategoryPanel, PocPanel } from "./dashboard-panels";
+import { CategoryPanel, PocPanel, StatusPanel } from "./dashboard-panels";
 
 export default async function AdminDashboardPage() {
   await requireAdmin();
@@ -22,9 +22,10 @@ export default async function AdminDashboardPage() {
     );
   }
 
-  // Every active category, the hidden child category included (its switch is the Add Child Runner button).
-  const [stats, categories] = await Promise.all([getDashboardStats(event.id), getBulkImportCategories(event.id)]);
+  // Active categories plus the hidden ones (child and Other) for the Race categories card.
+  const [stats, categories] = await Promise.all([getDashboardStats(event.id), getRaceCategories(event.id)]);
   const { totals } = stats;
+  const hasPoc = stats.pocTotals.length > 0;
 
   return (
     <div>
@@ -75,15 +76,15 @@ export default async function AdminDashboardPage() {
       </KpiRow>
 
       <div className="flex flex-col gap-4">
-        <RegistrationFormCard categories={categories} />
-        <TshirtSummary counts={stats.tshirtCounts} />
-
-        {/* Side by side from lg up (grid rows stretch, so both cards match height); stacked below.
-            With no POC rows the Category card is the only item and takes the full width. */}
-        <div className={`grid grid-cols-1 gap-4 ${stats.pocTotals.length > 0 ? "lg:grid-cols-2" : ""}`}>
+        {/* One height for all three charts. xl: three across; lg: two across with POC on its own row; below: stacked.
+            With no POC rows the other two share the row. */}
+        <div className={`grid grid-cols-1 gap-4 lg:grid-cols-2 ${hasPoc ? "xl:grid-cols-3" : ""}`}>
           <CategoryPanel rows={stats.categories} />
-          {stats.pocTotals.length > 0 && <PocPanel rows={stats.pocTotals} />}
+          <StatusPanel counts={stats.statusCounts} otherPaid={stats.otherPaidCount} />
+          {hasPoc && <PocPanel rows={stats.pocTotals} className="lg:col-span-2 xl:col-span-1" />}
         </div>
+        <TshirtSummary counts={stats.tshirtCounts} />
+        <RaceCategoriesCard categories={categories} configHref="/admin/assets?tab=race-categories" />
       </div>
     </div>
   );

@@ -13,13 +13,21 @@ import type { IconName } from "@/components/ds";
 import { volunteerUserId } from "@/lib/volunteer-account";
 import { emailsPendingPinChange } from "@/lib/volunteer-auth-admin";
 import { volunteerAppLabel, volunteerAppQrSvg, volunteerAppUrl } from "@/lib/volunteer-app-qr";
+import { getRaceCategories } from "@/lib/catalog";
+import RaceCategoriesCard from "../RaceCategoriesCard";
 
 const TABS = [
   { id: "race-assets", label: "Race Assets" },
+  { id: "race-categories", label: "Race categories" },
   { id: "wa-group", label: "WA Group" },
   { id: "volunteers", label: "Volunteers" },
 ] as const;
-const TAB_ICONS: Record<TabId, IconName> = { "race-assets": "file", "wa-group": "whatsapp", volunteers: "users" };
+const TAB_ICONS: Record<TabId, IconName> = {
+  "race-assets": "file",
+  "race-categories": "list",
+  "wa-group": "whatsapp",
+  volunteers: "users",
+};
 type TabId = (typeof TABS)[number]["id"];
 
 export default async function AdminConfigurationPage({
@@ -51,7 +59,8 @@ export default async function AdminConfigurationPage({
                   : "border-transparent text-ink-tertiary hover:text-ink"
               }`}
             >
-              <Icon name={TAB_ICONS[t.id]} size={16} />
+              {/* Icons from sm up: on a phone the four labels only fit without them. */}
+              <Icon name={TAB_ICONS[t.id]} size={16} className="hidden sm:block" />
               {t.label}
             </Link>
           );
@@ -59,7 +68,15 @@ export default async function AdminConfigurationPage({
       </div>
 
       <div className="mt-5">
-        {activeTab === "race-assets" ? <RaceAssetsTab /> : activeTab === "wa-group" ? <WaGroupTab /> : <VolunteersTab />}
+        {activeTab === "race-assets" ? (
+          <RaceAssetsTab />
+        ) : activeTab === "race-categories" ? (
+          <RaceCategoriesTab />
+        ) : activeTab === "wa-group" ? (
+          <WaGroupTab />
+        ) : (
+          <VolunteersTab />
+        )}
       </div>
     </div>
   );
@@ -97,6 +114,24 @@ async function RaceAssetsTab() {
         {assets.map((asset) => (
           <UploadAssetCard key={asset.id} asset={asset} />
         ))}
+      </div>
+    </div>
+  );
+}
+
+/** The same Race categories card as the Dashboard (0052 switches), without the link back here. */
+async function RaceCategoriesTab() {
+  const { event } = await getAdminEvent();
+  if (!event) return <EmptyState title="No active event found." />;
+  const categories = await getRaceCategories(event.id);
+  return (
+    <div>
+      <p className="max-w-2xl text-14 text-ink-tertiary">
+        Open or close each race category on the public registration form. The same card is on the Dashboard; a
+        change in either place shows in both.
+      </p>
+      <div className="mt-5">
+        <RaceCategoriesCard categories={categories} />
       </div>
     </div>
   );

@@ -14,6 +14,8 @@ export interface BarDatum {
   display?: string;
   /** Optional link for the whole row (rendered with next/link). */
   href?: string;
+  /** A button row when there is no href (e.g. "show all in the table"). Only from a client component. */
+  onClick?: () => void;
   /** Small muted line under the label (e.g. "12 paid · 3 pending"). */
   caption?: string;
   /** Per-bar colour; defaults to the chart's `color`. */
@@ -67,7 +69,7 @@ export function BarChart({
           const row = (
             <>
               <span className="w-[38%] max-w-[200px] min-w-0 shrink-0 py-1.5 pr-3">
-                <span title={d.label} className={`block truncate text-12 text-ink ${d.href ? 'group-hover:underline group-hover:underline-offset-2' : ''}`}>
+                <span title={d.label} className={`block truncate text-12 text-ink ${d.href || d.onClick ? 'group-hover:underline group-hover:underline-offset-2' : ''}`}>
                   {d.label}
                 </span>
                 {d.caption && (
@@ -97,11 +99,20 @@ export function BarChart({
             </>
           );
           return (
-            <li key={`${d.label}-${i}`} role="listitem" aria-label={d.href ? undefined : name}>
+            <li key={`${d.label}-${i}`} role="listitem" aria-label={d.href || d.onClick ? undefined : name}>
               {d.href ? (
                 <Link href={d.href} aria-label={name} className="group flex items-center rounded-4 hover:bg-surface-secondary">
                   {row}
                 </Link>
+              ) : d.onClick ? (
+                <button
+                  type="button"
+                  onClick={d.onClick}
+                  aria-label={name}
+                  className="group flex w-full items-center rounded-4 text-left hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  {row}
+                </button>
               ) : (
                 <div className="flex items-center">{row}</div>
               )}
