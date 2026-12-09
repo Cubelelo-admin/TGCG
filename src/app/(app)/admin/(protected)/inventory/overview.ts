@@ -1,0 +1,48 @@
+import type { StockBox } from "@/lib/expo";
+import type { BibFolder, StockLine, TshirtCode } from "@/lib/inventory";
+import { retailRow, retailState, type RetailBoard } from "@/lib/inventory-shared";
+
+/** The Overview tab's four figures (spec 4.1). Pure: the page passes what it loaded. */
+export interface OverviewFigures {
+  /** Kits made for Retail against the expo need; null before migration 0050. */
+  kits: { made: number; need: number; state: string } | null;
+  /** Desk and floor boxes (TS-, BAG-, KID-) below their alert level. */
+  low: { count: number; total: number; codes: string[] };
+  /** Stock boxes made but not put away, and BIB folders with no location. */
+  waiting: { boxes: number; folders: number };
+  /** What has no code yet: "T-shirt M", and "SUPERHERO BIB" when the event has KID- stacks and it isn't learned. */
+  learn: string[];
+}
+
+export function overviewFigures(d: {
+  retail: RetailBoard | null;
+  desk: StockBox[];
+  stock: StockLine[];
+  folders: BibFolder[];
+  codes: TshirtCode[];
+  heroCode: string | null;
+}): OverviewFigures {
+  const kit = d.retail ? retailRow(d.retail, "kit", null) : undefined;
+  const made = kit?.have ?? 0;
+  const need = kit?.need ?? 0;
+  const low = d.desk.filter((b) => b.count < b.threshold);
+  const hasHero = d.desk.some((b) => b.kind === "superhero");
+  return {
+    kits: d.retail ? { made, need, state: retailState({ need, have: made }).text } : null,
+    low: { count: low.length, total: d.desk.length, codes: low.map((b) => b.code) },
+    waiting: {
+      boxes: d.stock.reduce((n, s) => n + s.waitingBoxes, 0),
+      folders: d.folders.filter((f) => !f.location).length,
+    },
+    learn: [...d.codes.filter((c) => !c.code).map((c) => `T-shirt ${c.size}`), ...(hasHero && !d.heroCode ? ["SUPERHERO BIB"] : [])],
+  };
+}
+
+/** "6 stock boxes · 2 BIB folders", "1 stock box", "All put away". */
+export function waitingText(w: OverviewFigures["waiting"]): string {
+  const parts = [
+    w.boxes > 0 ? `${w.boxes} stock ${w.boxes === 1 ? "box" : "boxes"}` : "",
+    w.folders > 0 ? `${w.folders} BIB ${w.folders === 1 ? "folder" : "folders"}` : "",
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "All put away";
+}

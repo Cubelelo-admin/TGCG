@@ -134,7 +134,10 @@ const bodySchema = z.discriminatedUnion("action", [
 type Body = z.infer<typeof bodySchema>;
 type Action = Body["action"];
 
-/** Admins only: setup, and from 0050 moving a box between Retail and Corporate, the spare, 0047's For expo flag. */
+/**
+ * Admins only: setup, and from 0050 moving a box between Retail and Corporate, the spare, 0047's For expo flag. From
+ * 9 Dec (docs/inventory-page-design.md, section 5) a count correction too: Correct is on the Inventory page only.
+ */
 const ADMIN_ONLY = new Set<Action>([
   "inv-setup",
   "item-save",
@@ -144,6 +147,7 @@ const ADMIN_ONLY = new Set<Action>([
   "zones-add",
   "folder-size",
   "stock-retail",
+  "stock-correct",
   "retail-spare",
   "stock-expo",
 ]);
@@ -154,7 +158,6 @@ const INBOUND = new Set<Action>([
   "stock-create",
   "stock-place",
   "stock-lookup",
-  "stock-correct",
   "kit-build",
   "kit-build-start",
   "kit-build-source",

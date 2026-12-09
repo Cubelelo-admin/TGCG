@@ -22,29 +22,73 @@ export function SidePill({ retail }: { retail: boolean }) {
   return <StatusPill tone={retail ? "info" : "pending"}>{retail ? "Retail" : "Corporate"}</StatusPill>;
 }
 
-/** Every box just made, with its side, so each goes to the right shelf. */
-export function MadeList({ codes }: { codes: { code: string; retail: boolean }[] }) {
-  if (codes.length === 0) return null;
+/** From lg up: the step on the left, its list (Made just now, Done here, Open kit builds) on the right. */
+export const WIDE_GRID = "grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)] lg:items-start";
+
+/**
+ * Every box just made, with its side, so each goes to the right shelf. wide (the Inventory page): always shown, as
+ * "Made just now", one row per box with Reprint.
+ */
+export function MadeList({
+  codes,
+  wide = false,
+  busy = false,
+  onReprint,
+}: {
+  codes: { code: string; retail: boolean }[];
+  wide?: boolean;
+  busy?: boolean;
+  onReprint?: (code: string) => void;
+}) {
+  if (!wide) {
+    if (codes.length === 0) return null;
+    return (
+      <Card title={`Made: ${codes.length} ${codes.length === 1 ? "box" : "boxes"}`}>
+        <ul className="flex flex-wrap gap-x-4 gap-y-2">
+          {codes.map((c) => (
+            <li key={c.code} className="flex items-center gap-2">
+              <span className="font-mono text-14 font-semibold text-ink">{c.code}</span>
+              <SidePill retail={c.retail} />
+            </li>
+          ))}
+        </ul>
+      </Card>
+    );
+  }
   return (
-    <Card title={`Made: ${codes.length} ${codes.length === 1 ? "box" : "boxes"}`}>
-      <ul className="flex flex-wrap gap-x-4 gap-y-2">
-        {codes.map((c) => (
-          <li key={c.code} className="flex items-center gap-2">
-            <span className="font-mono text-14 font-semibold text-ink">{c.code}</span>
-            <SidePill retail={c.retail} />
-          </li>
-        ))}
-      </ul>
+    <Card title="Made just now">
+      <p className="-mt-2 mb-3 text-14 text-ink-tertiary">Stick each label on its box, then put it away (Put away).</p>
+      {codes.length === 0 ? (
+        <p className="text-14 text-ink-muted">Boxes you make show here with their labels.</p>
+      ) : (
+        <ul className="divide-y divide-line-secondary">
+          {codes.map((c) => (
+            <li key={c.code} className="flex items-center gap-3 py-2">
+              <span className="font-mono text-14 font-semibold text-ink">{c.code}</span>
+              <SidePill retail={c.retail} />
+              {onReprint && (
+                <Button size="sm" className="ml-auto" disabled={busy} onClick={() => onReprint(c.code)}>
+                  <Icon name="print" size={14} />
+                  Reprint
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }
+
+/** Where a label that didn't go out is printed again (spec section 5). */
+export const REPRINT_WHERE = "Reprint it from Put away (phone) or Correct (Inventory page).";
 
 /** The banner after a real make: the split, and where the labels went. */
 export function madeAlert(res: { message?: string; print?: Sent }, station: string): Alert {
   const sent = res.print;
   if (sent && !sent.ok) {
-    // The boxes are made; only the labels didn't go. Reprint each from Correct.
-    return { tone: "warn", title: res.message ?? "Boxes made", text: `Labels not sent: ${sent.message ?? "try again"}. Reprint from Correct.` };
+    // The boxes are made; only the labels didn't go.
+    return { tone: "warn", title: res.message ?? "Boxes made", text: `Labels not sent: ${sent.message ?? "try again"}. ${REPRINT_WHERE}` };
   }
   return { tone: "done", title: res.message ?? "Boxes made", text: `Printing on ${station}` };
 }
@@ -58,10 +102,13 @@ export default function PackingList({
   eventId,
   station,
   onMade,
+  onCodes,
 }: {
   eventId: string;
   station: string | null;
   onMade: (jobs: Jobs) => void;
+  /** The boxes just made, for the Create step's made list. */
+  onCodes: (codes: { code: string; retail: boolean }[]) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -69,7 +116,6 @@ export default function PackingList({
   const [preview, setPreview] = useState<InboundAnswer | null>(null);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<Alert | null>(null);
-  const [made, setMade] = useState<{ code: string; retail: boolean }[]>([]);
   const total = preview?.rows?.reduce((n, r) => n + r.boxes, 0) ?? 0;
 
   async function choose(file: File | undefined) {
@@ -77,7 +123,7 @@ export default function PackingList({
     setFileName(file.name);
     setRows(null);
     setPreview(null);
-    setMade([]);
+    onCodes([]);
     setBanner(null);
     setBusy(true);
     const read = await readPackingList(file);
@@ -107,7 +153,7 @@ export default function PackingList({
     }
     onMade(res.print?.ok ? res.print.jobs : []);
     setBanner(madeAlert(res, station));
-    setMade(res.codes ?? []);
+    onCodes(res.codes ?? []);
     setRows(null);
     setPreview(null);
     setFileName(null);
@@ -171,7 +217,6 @@ export default function PackingList({
         </div>
       )}
       <ResultBanner banner={banner} />
-      <MadeList codes={made} />
     </div>
   );
 }

@@ -440,7 +440,7 @@ const ZONE_CLASS: Record<CorpBoardZone["state"], string> = {
 };
 
 function Zones({ zones }: { zones: CorpBoardZone[] }) {
-  if (zones.length === 0) return <EmptyState title="No zones set up yet: add them on Stock & desks." />;
+  if (zones.length === 0) return <EmptyState title="No zones set up yet: add them on Inventory → Storage." />;
   return (
     <>
       <p className="text-14 text-ink-tertiary">

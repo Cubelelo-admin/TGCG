@@ -1,0 +1,393 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Button, Card, EmptyState, Icon, TextField, buttonClass } from "@/components/ds";
+import type { StockBox, StockKind, StockSettings } from "@/lib/expo";
+import InlineConfirm from "@/components/InlineConfirm";
+import { ResultBanner } from "../kit/ScanInput";
+import { int, useAction, type Action } from "./useAction";
+import { PlainTable, TD } from "./ui";
+
+const GROUPS: { kind: StockKind; title: string; note: string }[] = [
+  { kind: "tshirt", title: "T-shirt size boxes", note: "On the floor, one per size, shared by every desk." },
+  { kind: "bag", title: "Kit bags at desks", note: "One bag box per desk, and PACK for corporate packing." },
+  { kind: "superhero", title: "SUPERHERO BIBs at desks", note: "One stack per desk, for child runners." },
+];
+
+/**
+ * Desks (spec 4.3, kit flow v2 0037 and 0049): the size boxes, bag boxes and SUPERHERO stacks with their counts
+ * (Recount only after a recount: stock-set), the desks (setup-desks) and the box sizes and alert level
+ * (stock-settings, hero-stack). All on the expo API. The SUPERHERO group shows only when the event has KID- stacks.
+ */
+export default function DesksTab({
+  eventId,
+  settings,
+  stock,
+  stations,
+  holes,
+}: {
+  eventId: string;
+  settings: StockSettings;
+  stock: StockBox[];
+  stations: string[];
+  /** Current pigeonholes per desk (0055: one size, any order). */
+  holes: HoleCount[];
+}) {
+  const groups = GROUPS.map((g) => ({ ...g, boxes: stock.filter((s) => s.kind === g.kind) })).filter((g) => g.boxes.length > 0);
+  return (
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-start">
+      <div className="flex flex-col gap-4 xl:col-span-8">
+        {groups.length === 0 ? (
+          <Card>
+            <EmptyState title="No boxes yet: set up the desks first." />
+          </Card>
+        ) : (
+          <>
+            <p className="text-14 text-ink-tertiary">
+              Picks and handovers count down; restock refills from stock boxes. Recount a box only after counting it.
+            </p>
+            {groups.map((g) => (
+              <TileGroup key={g.kind} eventId={eventId} title={g.title} note={g.note} boxes={g.boxes} />
+            ))}
+          </>
+        )}
+      </div>
+      <div className="flex flex-col gap-4 xl:col-span-4">
+        <DesksCard eventId={eventId} stations={stations} holes={holes} />
+        <BoxSizesCard eventId={eventId} settings={settings} />
+      </div>
+    </div>
+  );
+}
+
+function TileGroup({ eventId, title, note, boxes }: { eventId: string; title: string; note: string; boxes: StockBox[] }) {
+  const action = useAction("expo");
+  return (
+    <Card title={title}>
+      <p className="-mt-2 mb-3 text-14 text-ink-tertiary">{note}</p>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {boxes.map((b) => (
+          <Tile key={b.code} eventId={eventId} box={b} action={action} />
+        ))}
+      </div>
+      <ResultBanner banner={action.alert} className="mt-3" />
+    </Card>
+  );
+}
+
+/** One box: its count of its size, a fill bar, low (orange) or OK, and Recount → the counted number and Set. */
+function Tile({ eventId, box, action }: { eventId: string; box: StockBox; action: Action }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const low = box.count < box.threshold;
+  const fill = box.cap > 0 ? Math.min(100, Math.round((box.count / box.cap) * 100)) : 0;
+  const n = int(value);
+  // PACK (0044) is the bag box for corporate packing: it belongs to no desk.
+  const where = box.kind === "tshirt" ? `Size ${box.size ?? "?"}` : box.station ? `Desk ${box.station}` : "Corporate packing";
+
+  return (
+    <div className={`flex flex-col rounded-8 border p-3 ${low ? "border-[#FEC84B] bg-tint-orange" : "border-line-secondary bg-white"}`}>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="font-mono text-14 font-semibold text-ink">{box.code}</span>
+        <span className="text-12 text-ink-tertiary">{where}</span>
+      </div>
+      {editing ? (
+        <form
+          className="mt-2 flex flex-col gap-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (n === null) return;
+            const res = await action.run({ action: "stock-set", eventId, code: box.code, count: n });
+            if (res.ok) setEditing(false);
+          }}
+        >
+          <TextField id={`recount-${box.code}`} label="Counted after a recount" inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} />
+          <div className="flex gap-2">
+            <Button size="sm" type="button" onClick={() => setEditing(false)}>
+              Cancel
+            </Button>
+            <Button size="sm" type="submit" variant="dark" disabled={action.busy || n === null || n === box.count}>
+              Set
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <p className="mt-2 text-24 font-semibold tabular-nums text-ink">
+            {box.count}
+            <span className="ml-1 text-14 font-normal text-ink-tertiary">of {box.cap}</span>
+          </p>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line-secondary" aria-hidden="true">
+            <div className={`h-full ${low ? "bg-[#F79009]" : "bg-ink"}`} style={{ width: `${fill}%` }} />
+          </div>
+          <p className={`mt-2 text-12 ${low ? "font-semibold text-[#B54708]" : "text-ink-tertiary"}`}>
+            {low ? "Low: restock called" : `OK, low below ${box.threshold}`}
+          </p>
+          <Button
+            size="sm"
+            className="mt-2 self-start"
+            onClick={() => {
+              setValue(String(box.count));
+              action.setAlert(null);
+              setEditing(true);
+            }}
+          >
+            Recount
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
+type HoleCount = { station: string; total: number; free: number };
+
+const MAX_HOLES = 30;
+
+/**
+ * The desks as letters with their pigeonholes (free of all), and Change desks: the desks and the pigeonholes per desk
+ * (one size since 0055, any order; − and + or typed, 1 to 30), then Set up desks, which asks first (InlineConfirm): it
+ * adds or retires pigeonholes to match and retires every other desk's. Then the label buttons.
+ */
+function DesksCard({ eventId, stations, holes }: { eventId: string; stations: string[]; holes: HoleCount[] }) {
+  const { busy, alert, setAlert, run } = useAction("expo");
+  const [editing, setEditing] = useState(false);
+  const [desks, setDesks] = useState(stations.length ? stations.join(", ") : "A, B, C");
+  const now = holes.length ? Math.max(...holes.map((h) => h.total)) : 4;
+  const [count, setCount] = useState(String(now));
+  const [confirming, setConfirming] = useState(false);
+  const list = desks
+    .split(/[\s,]+/)
+    .map((s) => s.trim().toUpperCase())
+    .filter(Boolean);
+  const n = int(count);
+  const valid = list.length > 0 && list.every((s) => /^[A-Z]{1,3}$/.test(s)) && n !== null && n >= 1 && n <= MAX_HOLES;
+  const example = list[0] ? `${list[0]}1–${list[0]}${n ?? "?"}` : "";
+  const byDesk = new Map(holes.map((h) => [h.station, h]));
+
+  function step(by: number) {
+    setCount(String(Math.min(MAX_HOLES, Math.max(1, (n ?? now) + by))));
+  }
+
+  function ask() {
+    if (!valid) {
+      setAlert({ tone: "error", title: `Desks are 1 to 3 letters each, pigeonholes 1 to ${MAX_HOLES} per desk` });
+      return;
+    }
+    setAlert(null);
+    setConfirming(true);
+  }
+
+  async function setup() {
+    setConfirming(false);
+    if (!valid || n === null) return;
+    const res = await run({ action: "setup-desks", eventId, stations: list, holes: n });
+    if (res.ok) setEditing(false);
+  }
+
+  function cancel() {
+    setEditing(false);
+    setConfirming(false);
+    setAlert(null);
+  }
+
+  return (
+    <Card
+      title="Desks"
+      actions={
+        !editing && (
+          <Button
+            size="sm"
+            onClick={() => {
+              setAlert(null);
+              setEditing(true);
+            }}
+          >
+            <Icon name="pencil" size={14} />
+            Change desks
+          </Button>
+        )
+      }
+    >
+      {stations.length ? (
+        <div className="flex flex-wrap gap-2">
+          {stations.map((s) => {
+            const h = byDesk.get(s);
+            return (
+              <span key={s} className="flex h-10 items-center gap-2 rounded-8 bg-surface-secondary px-3 text-ink">
+                <span className="text-18 font-semibold">{s}</span>
+                <span className="text-12 tabular-nums text-ink-tertiary">{h ? `${h.free}/${h.total} free` : "no pigeonholes"}</span>
+              </span>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="text-14 text-ink-muted">No desks yet.</p>
+      )}
+      <p className="mt-3 text-14 text-ink-tertiary">
+        Each desk: its pigeonholes (one size, for a single runner or a group), a bag box (BAG-) and, when the event has
+        child runners, a SUPERHERO stack (KID-).
+      </p>
+      {editing && (
+        <div className="mt-4 flex flex-col gap-3 border-t border-line-secondary pt-4">
+          <TextField label="Desks" value={desks} onChange={(e) => setDesks(e.target.value)} />
+          <div className="flex items-end gap-2">
+            <Button aria-label="One pigeonhole fewer" onClick={() => step(-1)} disabled={busy || (n ?? now) <= 1}>
+              <Icon name="minus" size={16} />
+            </Button>
+            <div className="w-44">
+              <TextField label="Pigeonholes per desk" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} />
+            </div>
+            <Button aria-label="One pigeonhole more" onClick={() => step(1)} disabled={busy || (n ?? now) >= MAX_HOLES}>
+              <Icon name="plus" size={16} />
+            </Button>
+          </div>
+          {valid && (
+            <p className="text-12 text-ink-muted">
+              Per desk: {example}. Now {now} per desk.
+              {n !== null && n < now && " Lowering retires the highest numbers; one that holds an order keeps it until handover."}
+            </p>
+          )}
+          {confirming && valid ? (
+            <InlineConfirm danger size="md" confirmLabel="Set up desks" busy={busy} onConfirm={() => void setup()} onCancel={() => setConfirming(false)}>
+              <p className="font-medium">
+                Set up desks {list.join(", ")} with {n} pigeonholes each ({example})?
+              </p>
+              <p className="mt-1 text-ink-secondary">
+                Every other pigeonhole is retired (one that holds an order keeps it until handover). Then assign each desk volunteer to
+                a new desk in Configuration → Volunteers, and print the new pigeonhole and bag-box labels.
+              </p>
+            </InlineConfirm>
+          ) : (
+            <div className="flex gap-2">
+              <Button onClick={cancel}>Cancel</Button>
+              <Button variant="dark" onClick={ask} disabled={busy || !valid}>
+                <Icon name="configuration" size={16} />
+                {busy ? "Setting up…" : "Set up desks"}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      <ResultBanner banner={alert} className="mt-3" />
+      <div className="mt-4 border-t border-line-secondary pt-4">
+        <p className="mb-2 text-12 font-medium text-ink-tertiary">Print labels</p>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/kit/labels?type=crates" className={buttonClass({ variant: "outline", size: "sm" })}>
+            <Icon name="print" size={14} />
+            Pigeonholes
+          </Link>
+          <Link href="/admin/kit/labels?type=stacks" className={buttonClass({ variant: "outline", size: "sm" })}>
+            <Icon name="print" size={14} />
+            Bag boxes
+          </Link>
+          <Link href="/admin/kit/labels?type=herostacks" className={buttonClass({ variant: "outline", size: "sm" })}>
+            <Icon name="print" size={14} />
+            SUPERHERO stacks
+          </Link>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+type SizeKey = "tshirt" | "bag" | "hero";
+
+/**
+ * Box sizes and the alert level. Edit turns the numbers into fields; one Save sends stock-settings and, when the
+ * SUPERHERO number changed, hero-stack (0049: its own save, using the percentage just saved).
+ */
+function BoxSizesCard({ eventId, settings }: { eventId: string; settings: StockSettings }) {
+  const action = useAction("expo");
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<Record<SizeKey | "pct", string>>({ tshirt: "", bag: "", hero: "", pct: "" });
+  const t = int(draft.tshirt);
+  const b = int(draft.bag);
+  const h = int(draft.hero);
+  const p = int(draft.pct);
+  const valid = t !== null && t >= 1 && b !== null && b >= 1 && h !== null && h >= 1 && h <= 10000 && p !== null && p >= 1 && p <= 100;
+  const rows: { key: SizeKey; name: string; cap: number }[] = [
+    { key: "tshirt", name: "T-shirt size box", cap: settings.tshirtCap },
+    { key: "bag", name: "Bag box per desk", cap: settings.bagCap },
+    { key: "hero", name: "SUPERHERO stack", cap: settings.heroCap },
+  ];
+  const pctNow = editing ? p : settings.thresholdPct;
+  const lowBelow = (cap: number | null) =>
+    cap !== null && cap >= 1 && pctNow !== null && pctNow >= 1 && pctNow <= 100 ? String(Math.ceil((cap * pctNow) / 100)) : "—";
+
+  function open() {
+    setDraft({
+      tshirt: String(settings.tshirtCap),
+      bag: String(settings.bagCap),
+      hero: String(settings.heroCap),
+      pct: String(settings.thresholdPct),
+    });
+    action.setAlert(null);
+    setEditing(true);
+  }
+
+  async function save() {
+    if (!valid || t === null || b === null || h === null || p === null) return;
+    const res = await action.run({ action: "stock-settings", eventId, tshirtCap: t, bagCap: b, thresholdPct: p });
+    if (!res.ok) return;
+    if (h !== settings.heroCap && !(await action.run({ action: "hero-stack", eventId, cap: h })).ok) return;
+    setEditing(false);
+  }
+
+  return (
+    <Card
+      title="Box sizes and alert"
+      actions={
+        !editing && (
+          <Button size="sm" onClick={open}>
+            <Icon name="pencil" size={14} />
+            Edit
+          </Button>
+        )
+      }
+    >
+      <PlainTable head={["Box", "Holds", "Low below"]} right={[1, 2]} min={0}>
+        {rows.map((r) => (
+          <tr key={r.key}>
+            <td className={`${TD} text-ink`}>{r.name}</td>
+            <td className={`${TD} text-right`}>
+              {editing ? (
+                <input
+                  aria-label={`${r.name} holds`}
+                  inputMode="numeric"
+                  value={draft[r.key]}
+                  onChange={(e) => setDraft((d) => ({ ...d, [r.key]: e.target.value }))}
+                  className="h-9 w-20 rounded-6 border border-line bg-white px-2 text-right text-14 tabular-nums text-ink"
+                />
+              ) : (
+                <span className="tabular-nums text-ink">{r.cap}</span>
+              )}
+            </td>
+            <td className={`${TD} text-right tabular-nums text-ink-secondary`}>{lowBelow(editing ? int(draft[r.key]) : r.cap)}</td>
+          </tr>
+        ))}
+      </PlainTable>
+      {editing ? (
+        <div className="mt-3 flex flex-col gap-3">
+          <TextField
+            label="Alert when a box is below (%)"
+            inputMode="numeric"
+            value={draft.pct}
+            onChange={(e) => setDraft((d) => ({ ...d, pct: e.target.value }))}
+            className="w-56"
+          />
+          <div className="flex gap-2">
+            <Button onClick={() => setEditing(false)}>Cancel</Button>
+            <Button variant="dark" disabled={action.busy || !valid} onClick={() => void save()}>
+              {action.busy ? "Saving…" : "Save"}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <p className="mt-3 text-14 text-ink-secondary">Alert when a box is below {settings.thresholdPct}%.</p>
+      )}
+      <ResultBanner banner={action.alert} className="mt-3" />
+    </Card>
+  );
+}

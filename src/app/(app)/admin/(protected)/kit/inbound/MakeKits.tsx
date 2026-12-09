@@ -7,7 +7,7 @@ import { ITEM_NAME, KIT_PARTS, fmt, retailRow, type KitBuild, type KitPart, type
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
 import { postInventory } from "../inventory-client";
 import { buzz } from "../expo-client";
-import { MadeList } from "./PackingList";
+import { MadeList, REPRINT_WHERE, WIDE_GRID } from "./PackingList";
 
 type Jobs = { id: string; ref: string }[];
 type Answer = { build?: KitBuild | null; codes?: string[]; print?: { ok: boolean; message?: string; jobs: Jobs } };
@@ -30,6 +30,7 @@ export default function MakeKits({
   station,
   onChanged,
   onPrinted,
+  wide = false,
 }: {
   eventId: string;
   isAdmin: boolean;
@@ -39,6 +40,8 @@ export default function MakeKits({
   /** The board changed (stock taken, kits made): reload it. Awaited when a build ends (see act). */
   onChanged: () => Promise<void>;
   onPrinted: (jobs: Jobs) => void;
+  /** The Inventory page: the build on the left, Open kit builds (always) on the right from lg up. */
+  wide?: boolean;
 }) {
   // undefined = loading.
   const [build, setBuild] = useState<KitBuild | null | undefined>(undefined);
@@ -92,7 +95,8 @@ export default function MakeKits({
     );
   }
 
-  return (
+  const builds = isAdmin && (wide || retail.openBuilds.length > 0) ? <OpenBuilds retail={retail} busy={busy} act={act} /> : null;
+  const main = (
     <div className="flex flex-col gap-4">
       {build ? (
         <OpenBuild
@@ -105,96 +109,111 @@ export default function MakeKits({
             onPrinted(res.print?.ok ? res.print.jobs : []);
             setMade(res.codes ?? []);
             if (res.print && !res.print.ok) {
-              setBanner({ tone: "warn", title: res.message ?? "Kits made", text: `Labels not sent: ${res.print.message ?? "try again"}. Reprint from Correct.` });
+              setBanner({ tone: "warn", title: res.message ?? "Kits made", text: `Labels not sent: ${res.print.message ?? "try again"}. ${REPRINT_WHERE}` });
             } else if (station) {
               setBanner({ tone: "done", title: res.message ?? "Kits made", text: `Printing on ${station}` });
             }
           }}
         />
       ) : (
-        <StartBuild retail={retail} isAdmin={isAdmin} busy={busy} act={act} onStart={() => setMade([])} />
+        <StartBuild retail={retail} busy={busy} act={act} onStart={() => setMade([])} />
       )}
+      {/* On the phone the open builds show only while starting one, as before. */}
+      {!wide && !build && builds}
       <ResultBanner banner={banner} />
       <MadeList codes={made.map((code) => ({ code, retail: true }))} />
+    </div>
+  );
+  if (!wide) return main;
+  return (
+    <div className={WIDE_GRID}>
+      {main}
+      {builds}
     </div>
   );
 }
 
 type Act = (body: Record<string, unknown>, changed?: boolean) => Promise<(Answer & { ok: boolean; message?: string }) | null>;
 
-/** No open build: the kits made against the need, how many to make, and (admins) the others' open builds. */
-function StartBuild({ retail, isAdmin, busy, act, onStart }: { retail: RetailBoard; isAdmin: boolean; busy: boolean; act: Act; onStart: () => void }) {
+/** No open build: the kits made against the need, and how many to make. */
+function StartBuild({ retail, busy, act, onStart }: { retail: RetailBoard; busy: boolean; act: Act; onStart: () => void }) {
   const [qty, setQty] = useState("");
-  const [asking, setAsking] = useState<string | null>(null);
   const kit = retailRow(retail, "kit", null);
   const n = int(qty);
   const valid = n !== null && n >= 1 && n <= 5000;
 
   return (
-    <>
-      <Card>
-        <p className="text-16 text-ink">
-          Kits: <span className="font-semibold tabular-nums">{fmt(kit?.have ?? 0)}</span> made of{" "}
-          <span className="font-semibold tabular-nums">{fmt(kit?.need ?? 0)}</span> needed
-        </p>
-        <form
-          className="mt-4 flex flex-wrap items-end gap-2"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!valid) return;
-            onStart();
-            const res = await act({ action: "kit-build-start", qty: n }, false);
-            if (res?.ok) setQty("");
-          }}
-        >
-          <TextField label="How many kits?" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} className="w-36" />
-          <Button type="submit" variant="dark" className="h-10!" disabled={busy || !valid}>
-            <Icon name="kit" size={16} />
-            Start
-          </Button>
-        </form>
-        <p className="mt-2 text-12 text-ink-muted">
-          Each kit takes a bag, a bottle, a napkin and a bib clip set, from Retail boxes that are put away.
-        </p>
-      </Card>
-      {isAdmin && retail.openBuilds.length > 0 && (
-        <Card title="Open kit builds">
-          <ul className="divide-y divide-line-secondary">
-            {retail.openBuilds.map((b) => (
-              <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
-                <span className="font-mono text-14 font-semibold text-ink">{b.code}</span>
-                <span className="text-14 text-ink-secondary">
-                  {fmt(b.qty)} {b.qty === 1 ? "kit" : "kits"} · {b.by}
-                </span>
-                {asking === b.id ? (
-                  <span className="ml-auto flex flex-wrap items-center gap-2">
-                    <span className="text-14 text-ink">Put everything from {b.code} back?</span>
-                    <Button
-                      size="sm"
-                      variant="red"
-                      disabled={busy}
-                      onClick={async () => {
-                        await act({ action: "kit-build-cancel", buildId: b.id });
-                        setAsking(null);
-                      }}
-                    >
-                      Yes, cancel
-                    </Button>
-                    <Button size="sm" disabled={busy} onClick={() => setAsking(null)}>
-                      Keep it
-                    </Button>
-                  </span>
-                ) : (
-                  <Button size="sm" className="ml-auto" disabled={busy} onClick={() => setAsking(b.id)}>
-                    Cancel
+    <Card>
+      <p className="text-16 text-ink">
+        Kits: <span className="font-semibold tabular-nums">{fmt(kit?.have ?? 0)}</span> made of{" "}
+        <span className="font-semibold tabular-nums">{fmt(kit?.need ?? 0)}</span> needed
+      </p>
+      <form
+        className="mt-4 flex flex-wrap items-end gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!valid) return;
+          onStart();
+          const res = await act({ action: "kit-build-start", qty: n }, false);
+          if (res?.ok) setQty("");
+        }}
+      >
+        <TextField label="How many kits?" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} className="w-36" />
+        <Button type="submit" variant="dark" className="h-10!" disabled={busy || !valid}>
+          <Icon name="kit" size={16} />
+          Start
+        </Button>
+      </form>
+      <p className="mt-2 text-12 text-ink-muted">
+        Each kit takes a bag, a bottle, a napkin and a bib clip set, from Retail boxes that are put away.
+      </p>
+    </Card>
+  );
+}
+
+/** Admins: every open kit build, theirs too, each with Cancel (everything taken goes back). */
+function OpenBuilds({ retail, busy, act }: { retail: RetailBoard; busy: boolean; act: Act }) {
+  const [asking, setAsking] = useState<string | null>(null);
+  return (
+    <Card title="Open kit builds">
+      {retail.openBuilds.length === 0 ? (
+        <p className="text-14 text-ink-muted">No open kit builds.</p>
+      ) : (
+        <ul className="divide-y divide-line-secondary">
+          {retail.openBuilds.map((b) => (
+            <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
+              <span className="font-mono text-14 font-semibold text-ink">{b.code}</span>
+              <span className="text-14 text-ink-secondary">
+                {fmt(b.qty)} {b.qty === 1 ? "kit" : "kits"} · {b.by}
+              </span>
+              {asking === b.id ? (
+                <span className="ml-auto flex flex-wrap items-center gap-2">
+                  <span className="text-14 text-ink">Put everything from {b.code} back?</span>
+                  <Button
+                    size="sm"
+                    variant="red"
+                    disabled={busy}
+                    onClick={async () => {
+                      await act({ action: "kit-build-cancel", buildId: b.id });
+                      setAsking(null);
+                    }}
+                  >
+                    Yes, cancel
                   </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Card>
+                  <Button size="sm" disabled={busy} onClick={() => setAsking(null)}>
+                    Keep it
+                  </Button>
+                </span>
+              ) : (
+                <Button size="sm" className="ml-auto" disabled={busy} onClick={() => setAsking(b.id)}>
+                  Cancel
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
-    </>
+    </Card>
   );
 }
 

@@ -16,6 +16,7 @@ type NavEntry = { key: string; label: string; href: string; icon: IconName; sub?
 const NAV: NavEntry[] = [
   { key: "dashboard", label: "Dashboard", href: "/admin", icon: "dashboard" },
   { key: "registrations", label: "Registrations", href: "/admin/registrations", icon: "registrations" },
+  { key: "inventory", label: "Inventory", href: "/admin/inventory", icon: "package" },
   { key: "kit", label: "Kit", href: "/admin/kit", icon: "kit" },
   { key: "kit-desk", label: "Desk", href: "/admin/kit/desk", icon: "qr", sub: true },
   { key: "kit-picker", label: "Picker", href: "/admin/kit/picker", icon: "package", sub: true },

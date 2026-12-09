@@ -10,6 +10,9 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
+  /* One font everywhere (9 Dec): codes and ids (SB-, BF-, TS-, registration ids) marked font-mono take the font of
+     the text around them (Lexend on admin and /v), not a monospace one. */
+  --font-mono: inherit;
 }
 
 /*

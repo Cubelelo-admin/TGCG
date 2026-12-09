@@ -10,7 +10,6 @@ import CorporateOrders from "./CorporateOrders";
 
 const STATIONS: { href: string; label: string; icon: IconName }[] = [
   { href: "/admin/kit/floor", label: "Floor board", icon: "eye" },
-  { href: "/admin/kit/stock", label: "Stock & desks", icon: "package" },
   { href: "/admin/kit/special", label: "Special tasks", icon: "sparkle" },
   { href: "/admin/kit/handover", label: "Corporate handover", icon: "handover" },
   { href: "/admin/kit/counter", label: "Expo counter", icon: "userCheck" },

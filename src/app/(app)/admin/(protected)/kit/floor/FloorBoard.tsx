@@ -574,7 +574,7 @@ function Desks({
   issues: Issue[];
   now: number;
 }) {
-  if (board.crates.length === 0) return <EmptyState title="No desks set up: Kit → Stock & desks." />;
+  if (board.crates.length === 0) return <EmptyState title="No desks set up: Inventory → Desks." />;
   const stock = new Map(board.stock.map((b) => [b.code, b]));
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-4">
@@ -910,7 +910,7 @@ function Stock({ board, extra }: { board: Board; extra: FloorExtra | null }) {
         <p className="mb-2.5 text-12 text-ink-tertiary">
           {shirts.length
             ? `Low below ${shirts[0].threshold}: restock is told, with the stock box to take from.`
-            : "No T-shirt counts set up: Kit → Stock & desks."}
+            : "No T-shirt counts set up: Inventory → Desks."}
         </p>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {shirts.map((b) => {

@@ -111,5 +111,8 @@ export function usePrintJobs(eventId: string) {
   return { jobs, now, add };
 }
 
+/** What usePrintJobs gives: the sent labels, the clock they are judged by, and add. */
+export type PrintJobs = ReturnType<typeof usePrintJobs>;
+
 /** "14:02" */
 export const clock = (iso: string | number) => new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });

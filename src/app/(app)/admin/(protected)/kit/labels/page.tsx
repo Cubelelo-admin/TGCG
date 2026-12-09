@@ -31,7 +31,7 @@ const KINDS: { type: string; title: string; note: string; until?: string }[] = [
   { type: "zones", title: "Zones", note: "Where finished order boxes wait (Z-…)." },
   { type: "folders", title: "BIB folders", note: "One per folder holding a paid runner's BIB (BF-…). Reprint after registrations close." },
   { type: "stockboxes", title: "Stock boxes", note: "The ones not put away yet (SB-…). New boxes print at the print station." },
-  { type: "crates", title: "Pigeonholes", note: "Per desk, as set up in Stock & desks." },
+  { type: "crates", title: "Pigeonholes", note: "Per desk, as set up on Inventory → Desks." },
   { type: "stacks", title: "Desk kit stacks", note: "One per desk (BAG-A): scanned per kit at handover and at restock." },
   { type: "herostacks", title: "Desk SUPERHERO stacks", note: "One per desk (KID-A): scanned at restock." },
 ];
@@ -189,7 +189,7 @@ function KindList() {
         subtitle={
           <>
             A4 sheets print many stickers at once; A6 labels print one per page on the 4 × 6 label printer. New stock boxes, and labels sent
-            from Stock &amp; desks, print at the print station.{" "}
+            from the Inventory page, print at the print station.{" "}
             <Link href="/admin/kit" className="text-link underline decoration-dashed underline-offset-4">
               Back to kit
             </Link>

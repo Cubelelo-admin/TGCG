@@ -18,12 +18,29 @@ import {
 } from "@/lib/inventory-shared";
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
 import PrintPicker from "../print/PrintPicker";
-import { postInventory, usePrintJobs, usePrintStation } from "../inventory-client";
+import { postInventory, usePrintJobs, usePrintStation, type PrintJobs } from "../inventory-client";
 import { buzz, usePoll } from "../expo-client";
-import PackingList, { MadeList, SidePill, madeAlert, splitText } from "./PackingList";
+import PackingList, { MadeList, SidePill, WIDE_GRID, madeAlert, splitText } from "./PackingList";
 import MakeKits from "./MakeKits";
 
 type Tab = "create" | "place" | "correct" | "kits" | "stock";
+type Surface = "volunteer" | "admin";
+
+/** The steps per surface (spec 4.2 and 5): Correct is on the Inventory page only, Stock on /v only. */
+const STEPS: Record<Surface, { value: Tab; label: string }[]> = {
+  volunteer: [
+    { value: "create", label: "Create" },
+    { value: "place", label: "Put away" },
+    { value: "kits", label: "Make kits" },
+    { value: "stock", label: "Stock" },
+  ],
+  admin: [
+    { value: "create", label: "Create" },
+    { value: "place", label: "Put away" },
+    { value: "correct", label: "Correct" },
+    { value: "kits", label: "Make kits" },
+  ],
+};
 
 interface InboundBoard {
   ready: boolean;
@@ -65,15 +82,30 @@ const RETAIL_NOTE = "Run migration 0050 first: Retail and Make kits aren't in th
  * Inbound (role inbound, or an admin), 0046. Create: make stock boxes, typed or from the supplier's packing list
  * (0050); each box is marked Retail while Retail holds less than the expo need, Corporate after; their labels print at
  * the chosen print station. Put away: the box (SB-) or BIB folder (BF-), then the location (LOC-); the same two scans
- * move it (choice B). Correct: scan a box, type the counted number and a reason; an admin moves an unopened box
- * between Retail and Corporate (0050, choice E). Make kits (0050): MakeKits.tsx. Stock: what is in store and what
- * waits to be put away. No runner data: codes, items, sizes, BIB ranges and location names only.
+ * move it (choice B). On /v Put away also reprints a box's or folder's label. Correct (the Inventory page only, admins,
+ * from 9 Dec): scan a box, type the counted number and a reason; move an unopened box between Retail and Corporate
+ * (0050, choice E). Make kits (0050): MakeKits.tsx. Stock (/v only): what is in store and what waits to be put away.
+ * surface "admin" is the Inventory page's Inbound tab: no print picker of its own (the page header has it), and two
+ * columns from lg. No runner data: codes, items, sizes, BIB ranges and location names only.
  */
-export default function InboundStation({ eventId, isAdmin = false }: { eventId: string; isAdmin?: boolean }) {
+export default function InboundStation({
+  eventId,
+  isAdmin = false,
+  surface = "volunteer",
+  printJobs,
+}: {
+  eventId: string;
+  isAdmin?: boolean;
+  surface?: Surface;
+  /** The Inventory page's sent labels, so its header shows the labels sent from here too. */
+  printJobs?: PrintJobs;
+}) {
+  const admin = surface === "admin";
   const [tab, setTab] = useState<Tab>("create");
   const [board, setBoard] = useState<InboundBoard | null>(null);
   const [loadError, setLoadError] = useState(false);
-  const print = usePrintJobs(eventId);
+  const ownJobs = usePrintJobs(eventId);
+  const print = printJobs ?? ownJobs;
   const [station] = usePrintStation();
 
   async function refresh() {
@@ -88,13 +120,15 @@ export default function InboundStation({ eventId, isAdmin = false }: { eventId: 
   // Loads now, then every 30 s while the tab is in front (other phones put boxes away too).
   usePoll(refresh, 30_000);
 
+  /** Prints a label again: BF- is a BIB folder, anything else a stock box. Changes no stock. */
   async function reprint(code: string): Promise<Alert> {
     if (!station) return { tone: "warn", title: "Pick a print station first" };
+    const kind = code.trim().toUpperCase().startsWith("BF-") ? "bib_folder" : "stock_box";
     const res = await postInventory<{ jobs?: { id: string; ref: string }[] }>({
       action: "print-send",
       eventId,
       station,
-      kind: "stock_box",
+      kind,
       refs: [code],
     });
     if (res.ok && res.jobs) print.add(res.jobs);
@@ -124,7 +158,7 @@ export default function InboundStation({ eventId, isAdmin = false }: { eventId: 
 
   return (
     <div className="flex flex-col gap-4">
-      <PrintPicker eventId={eventId} jobs={print.jobs} now={print.now} />
+      {!admin && <PrintPicker eventId={eventId} jobs={print.jobs} now={print.now} />}
       <SegmentedControl
         size="md"
         ariaLabel="Inbound"
@@ -134,13 +168,7 @@ export default function InboundStation({ eventId, isAdmin = false }: { eventId: 
           setTab(t);
           if (t === "stock") void refresh();
         }}
-        options={[
-          { value: "create", label: "Create" },
-          { value: "place", label: "Put away" },
-          { value: "correct", label: "Correct" },
-          { value: "kits", label: "Make kits" },
-          { value: "stock", label: "Stock" },
-        ]}
+        options={STEPS[surface]}
       />
       {tab === "create" && (
         <CreateTab
@@ -149,14 +177,25 @@ export default function InboundStation({ eventId, isAdmin = false }: { eventId: 
           items={board.items}
           retail={board.retail}
           station={station}
+          wide={admin}
+          onReprint={reprint}
           onMade={(jobs) => {
             print.add(jobs);
             void refresh();
           }}
         />
       )}
-      {tab === "place" && <PlaceTab key="place" eventId={eventId} onPlaced={() => void refresh()} />}
-      {tab === "correct" && (
+      {tab === "place" && (
+        <PlaceTab
+          key="place"
+          eventId={eventId}
+          wide={admin}
+          station={station}
+          onReprint={admin ? undefined : reprint}
+          onPlaced={() => void refresh()}
+        />
+      )}
+      {admin && tab === "correct" && (
         <CorrectTab key="correct" eventId={eventId} isAdmin={isAdmin} station={station} onReprint={reprint} onSaved={() => void refresh()} />
       )}
       {tab === "kits" && (
@@ -164,6 +203,7 @@ export default function InboundStation({ eventId, isAdmin = false }: { eventId: 
           key="kits"
           eventId={eventId}
           isAdmin={isAdmin}
+          wide={admin}
           items={board.items}
           retail={board.retail}
           station={station}
@@ -171,7 +211,7 @@ export default function InboundStation({ eventId, isAdmin = false }: { eventId: 
           onPrinted={(jobs) => print.add(jobs)}
         />
       )}
-      {tab === "stock" && (
+      {!admin && tab === "stock" && (
         <Card
           title="Stock"
           actions={
@@ -235,12 +275,17 @@ function CreateTab({
   items,
   retail,
   station,
+  wide,
+  onReprint,
   onMade,
 }: {
   eventId: string;
   items: InvItemSetup[];
   retail: RetailBoard | null;
   station: string | null;
+  /** The Inventory page: the form on the left, Made just now (with Reprint) on the right from lg. */
+  wide: boolean;
+  onReprint: (code: string) => Promise<Alert>;
   onMade: (jobs: { id: string; ref: string }[]) => void;
 }) {
   const [mode, setMode] = useState<"type" | "list">("type");
@@ -251,6 +296,7 @@ function CreateTab({
   const [ref, setRef] = useState("");
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<Alert | null>(null);
+  // Typed or from the packing list: the boxes just made, with their side.
   const [made, setMade] = useState<{ code: string; retail: boolean }[]>([]);
   const presets = items.find((i) => i.item === item)?.lotSizes ?? [];
   const l = int(lot);
@@ -280,7 +326,83 @@ function CreateTab({
     setRef("");
   }
 
-  return (
+  async function again(code: string) {
+    setBusy(true);
+    setBanner(await onReprint(code));
+    setBusy(false);
+  }
+
+  const form =
+    mode === "list" ? (
+      <Card>
+        <PackingList eventId={eventId} station={station} onMade={onMade} onCodes={setMade} />
+      </Card>
+    ) : (
+      <Card>
+        <div className="flex flex-col gap-4">
+          <div>
+            <p className="mb-1.5 text-14 font-medium text-ink-secondary">Item</p>
+            <div className="overflow-x-auto">
+              <SegmentedControl
+                size="md"
+                ariaLabel="Item"
+                value={item}
+                onChange={(v) => {
+                  setItem(v);
+                  setLot("");
+                }}
+                options={CREATE_ITEMS.map((i) => ({ value: i, label: PICK_NAME[i] }))}
+              />
+            </div>
+          </div>
+          {item === "tshirt" && (
+            <div>
+              <p className="mb-1.5 text-14 font-medium text-ink-secondary">Size</p>
+              <div className="overflow-x-auto">
+                <SegmentedControl
+                  size="md"
+                  ariaLabel="T-shirt size"
+                  value={size ?? ("" as Size)}
+                  onChange={(v) => setSize(v)}
+                  options={SIZES.map((s) => ({ value: s, label: s }))}
+                />
+              </div>
+            </div>
+          )}
+          <RetailLine retail={retail} item={item} size={size} />
+          <div>
+            <p className="mb-1.5 text-14 font-medium text-ink-secondary">Each box holds</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {presets.map((p) => (
+                <Button key={p} variant={l === p ? "dark" : "outline"} onClick={() => setLot(String(p))} className="min-w-14">
+                  {p}
+                </Button>
+              ))}
+              <input
+                aria-label="Each box holds (type a number)"
+                inputMode="numeric"
+                placeholder={presets.length ? "Other" : "How many"}
+                value={presets.includes(l ?? -1) ? "" : lot}
+                onChange={(e) => setLot(e.target.value)}
+                className="h-9 w-28 rounded-6 border border-line bg-white px-3 text-14 tabular-nums text-ink"
+              />
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <TextField label="How many boxes" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} className="w-40" />
+            <TextField label="Supplier box no. (optional)" value={ref} onChange={(e) => setRef(e.target.value)} maxLength={40} className="w-56" />
+          </div>
+          <Button variant="dark" onClick={make} disabled={busy || !valid || !station} className="h-12! self-stretch text-16!">
+            <Icon name="box" size={18} />
+            {!station ? "Pick a print station first" : busy ? "Making…" : `Make ${c ?? "?"} ${c === 1 ? "box" : "boxes"} of ${l ?? "?"}`}
+          </Button>
+          {item === "tshirt" && size === null && <p className="-mt-2 text-12 text-ink-muted">Pick the T-shirt size.</p>}
+          {valid && retail && <p className="-mt-2 text-12 text-ink-muted">Expected: {expectedSplit(retail, item, size, l!, c!)}. The labels say which.</p>}
+        </div>
+      </Card>
+    );
+
+  const main = (
     <div className="flex flex-col gap-4">
       <SegmentedControl
         size="md"
@@ -297,86 +419,24 @@ function CreateTab({
           { value: "list", label: "Packing list" },
         ]}
       />
-      {mode === "list" ? (
-        <Card>
-          <PackingList eventId={eventId} station={station} onMade={onMade} />
-        </Card>
-      ) : (
-        <>
-          <Card>
-            <div className="flex flex-col gap-4">
-              <div>
-                <p className="mb-1.5 text-14 font-medium text-ink-secondary">Item</p>
-                <div className="overflow-x-auto">
-                  <SegmentedControl
-                    size="md"
-                    ariaLabel="Item"
-                    value={item}
-                    onChange={(v) => {
-                      setItem(v);
-                      setLot("");
-                    }}
-                    options={CREATE_ITEMS.map((i) => ({ value: i, label: PICK_NAME[i] }))}
-                  />
-                </div>
-              </div>
-              {item === "tshirt" && (
-                <div>
-                  <p className="mb-1.5 text-14 font-medium text-ink-secondary">Size</p>
-                  <div className="overflow-x-auto">
-                    <SegmentedControl
-                      size="md"
-                      ariaLabel="T-shirt size"
-                      value={size ?? ("" as Size)}
-                      onChange={(v) => setSize(v)}
-                      options={SIZES.map((s) => ({ value: s, label: s }))}
-                    />
-                  </div>
-                </div>
-              )}
-              <RetailLine retail={retail} item={item} size={size} />
-              <div>
-                <p className="mb-1.5 text-14 font-medium text-ink-secondary">Each box holds</p>
-                <div className="flex flex-wrap items-center gap-2">
-                  {presets.map((p) => (
-                    <Button key={p} variant={l === p ? "dark" : "outline"} onClick={() => setLot(String(p))} className="min-w-14">
-                      {p}
-                    </Button>
-                  ))}
-                  <input
-                    aria-label="Each box holds (type a number)"
-                    inputMode="numeric"
-                    placeholder={presets.length ? "Other" : "How many"}
-                    value={presets.includes(l ?? -1) ? "" : lot}
-                    onChange={(e) => setLot(e.target.value)}
-                    className="h-9 w-28 rounded-6 border border-line bg-white px-3 text-14 tabular-nums text-ink"
-                  />
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-3">
-                <TextField label="How many boxes" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} className="w-40" />
-                <TextField
-                  label="Supplier box no. (optional)"
-                  value={ref}
-                  onChange={(e) => setRef(e.target.value)}
-                  maxLength={40}
-                  className="w-56"
-                />
-              </div>
-              <Button variant="dark" onClick={make} disabled={busy || !valid || !station} className="h-12! self-stretch text-16!">
-                <Icon name="box" size={18} />
-                {!station ? "Pick a print station first" : busy ? "Making…" : `Make ${c ?? "?"} ${c === 1 ? "box" : "boxes"} of ${l ?? "?"}`}
-              </Button>
-              {item === "tshirt" && size === null && <p className="-mt-2 text-12 text-ink-muted">Pick the T-shirt size.</p>}
-              {valid && retail && (
-                <p className="-mt-2 text-12 text-ink-muted">Expected: {expectedSplit(retail, item, size, l!, c!)}. The labels say which.</p>
-              )}
-            </div>
-          </Card>
-          <ResultBanner banner={banner} />
-          <MadeList codes={made} />
-        </>
-      )}
+      {form}
+      <ResultBanner banner={banner} />
+    </div>
+  );
+  const madeCard = <MadeList codes={made} wide={wide} busy={busy} onReprint={wide ? (code) => void again(code) : undefined} />;
+
+  if (!wide) {
+    return (
+      <div className="flex flex-col gap-4">
+        {main}
+        {madeCard}
+      </div>
+    );
+  }
+  return (
+    <div className={WIDE_GRID}>
+      {main}
+      {madeCard}
     </div>
   );
 }
@@ -385,11 +445,27 @@ function CreateTab({
 
 type Held = { code: string; text: string };
 
-function PlaceTab({ eventId, onPlaced }: { eventId: string; onPlaced: () => void }) {
+function PlaceTab({
+  eventId,
+  wide,
+  station,
+  onReprint,
+  onPlaced,
+}: {
+  eventId: string;
+  /** The Inventory page: the scan on the left, Done here on the right from lg. */
+  wide: boolean;
+  station: string | null;
+  /** /v only (spec 5.3): Reprint a label under the scan. The Inventory page reprints from Correct. */
+  onReprint?: (code: string) => Promise<Alert>;
+  onPlaced: () => void;
+}) {
   const [held, setHeld] = useState<Held | null>(null);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<Alert | null>(null);
   const [done, setDone] = useState<{ key: number; text: string }[]>([]);
+  // Reprint a label: the scan reprints instead of putting away, until Back.
+  const [reprinting, setReprinting] = useState(false);
 
   async function hold(code: string) {
     setBusy(true);
@@ -448,30 +524,108 @@ function PlaceTab({ eventId, onPlaced }: { eventId: string; onPlaced: () => void
     await place(held.code, v);
   }
 
-  return (
-    <div className="flex flex-col gap-4">
-      <Card>
-        <ScanInput label={held ? `Now scan the location for ${held.code}` : "Scan the box or BIB folder"} onScan={onScan} disabled={busy} />
-        {held && (
-          <Button size="sm" className="mt-3" onClick={() => setHeld(null)}>
+  /** Reprint a label: the box or folder must exist (stock-lookup), then its label prints again. */
+  async function reprintScan(raw: string) {
+    const v = raw.trim().toUpperCase();
+    if (!/^(SB|BF)-/.test(v)) {
+      buzzFor(false);
+      setBanner({ tone: "error", title: "Scan a stock box (SB-…) or BIB folder (BF-…) label" });
+      return;
+    }
+    setBusy(true);
+    const found = await postInventory({ action: "stock-lookup", eventId, code: v });
+    const sent = found.ok && onReprint ? await onReprint(v) : alertFrom(false, found.message ?? "Try again");
+    setBusy(false);
+    buzzFor(sent.tone === "done");
+    setBanner(sent);
+  }
+
+  const scan = (
+    <Card>
+      {reprinting ? (
+        <>
+          <ScanInput
+            key="reprint"
+            label={station ? "Scan the box or BIB folder to reprint its label" : "Pick a print station first"}
+            onScan={reprintScan}
+            disabled={busy || !station}
+          />
+          <p className="mt-3 text-12 text-ink-muted">Prints its label again{station ? ` on ${station}` : ""}. Nothing else changes.</p>
+          <Button
+            size="sm"
+            className="mt-3"
+            onClick={() => {
+              setReprinting(false);
+              setBanner(null);
+            }}
+          >
             <Icon name="undo" size={14} />
-            Clear {held.code}
+            Back to put away
           </Button>
-        )}
-        <p className="mt-3 text-12 text-ink-muted">The same two scans move a box that is already put away.</p>
-      </Card>
-      <ResultBanner banner={banner} />
-      {done.length > 0 && (
-        <Card title="Done here">
-          <ul className="divide-y divide-line-secondary">
-            {done.map((d) => (
-              <li key={d.key} className="py-2 text-14 text-ink">
-                {d.text}
-              </li>
-            ))}
-          </ul>
-        </Card>
+        </>
+      ) : (
+        <>
+          <ScanInput key="place" label={held ? `Now scan the location for ${held.code}` : "Scan the box or BIB folder"} onScan={onScan} disabled={busy} />
+          {held && (
+            <Button size="sm" className="mt-3" onClick={() => setHeld(null)}>
+              <Icon name="undo" size={14} />
+              Clear {held.code}
+            </Button>
+          )}
+          <p className="mt-3 text-12 text-ink-muted">The same two scans move a box that is already put away.</p>
+          {onReprint && (
+            <Button
+              size="sm"
+              className="mt-3"
+              onClick={() => {
+                setHeld(null);
+                setBanner(null);
+                setReprinting(true);
+              }}
+            >
+              <Icon name="print" size={14} />
+              Reprint a label
+            </Button>
+          )}
+        </>
       )}
+    </Card>
+  );
+
+  const doneCard = (done.length > 0 || wide) && (
+    <Card title="Done here">
+      {done.length === 0 ? (
+        <p className="text-14 text-ink-muted">Boxes and folders put away from here show up here.</p>
+      ) : (
+        <ul className="divide-y divide-line-secondary">
+          {done.map((d) => (
+            <li key={d.key} className="py-2 text-14 text-ink">
+              {d.text}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+
+  const main = (
+    <div className="flex flex-col gap-4">
+      {scan}
+      <ResultBanner banner={banner} />
+    </div>
+  );
+  if (!wide) {
+    return (
+      <div className="flex flex-col gap-4">
+        {main}
+        {doneCard}
+      </div>
+    );
+  }
+  return (
+    <div className={WIDE_GRID}>
+      {main}
+      {doneCard}
     </div>
   );
 }
@@ -624,8 +778,8 @@ function CorrectTab({
 
 /* ------------------------------------------------------------------ Stock */
 
-/** Per item and size: items and boxes in store, and boxes not put away yet (orange). Shared with Stock & desks. */
-export function StockSummaryList({ stock }: { stock: StockLine[] }) {
+/** Per item and size: items and boxes in store, and boxes not put away yet (orange). The Stock step on /v. */
+function StockSummaryList({ stock }: { stock: StockLine[] }) {
   if (stock.length === 0) return <EmptyState title="No stock boxes yet." />;
   return (
     <ul className="divide-y divide-line-secondary">

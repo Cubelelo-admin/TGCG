@@ -41,7 +41,7 @@ const ROLE_HINT: Record<VolunteerRole, string> = {
   handover:
     "Stage each ready group box. On day 0, scan every box of a group out to the company rep.",
   restock: "Refill low counts from the stock boxes shown (scan the box, then how many). BIB folders: scan the label after refilling.",
-  inbound: "Make stock box labels, put each box away (box, then location), and correct a count.",
+  inbound: "Make stock box labels, put each box away (box, then location), and reprint a label.",
   print: "Leave this page open: labels print as phones send them.",
   tv: "Shows the BIB numbers being picked and ready to collect.",
 };

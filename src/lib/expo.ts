@@ -471,6 +471,19 @@ async function currentHoles<T>(eventId: string, cols: string, station?: string):
   return (all.data ?? []) as T[];
 }
 
+/** Current pigeonholes per desk (0055: one size), for Inventory → Desks: desk, all of them, free now. By desk. */
+export async function loadHoleCounts(eventId: string): Promise<{ station: string; total: number; free: number }[]> {
+  const holes = await currentHoles<{ station: string; status: string }>(eventId, "station, status");
+  const map = new Map<string, { station: string; total: number; free: number }>();
+  for (const h of holes) {
+    const c = map.get(h.station) ?? { station: h.station, total: 0, free: 0 };
+    c.total += 1;
+    if (h.status === "free") c.free += 1;
+    map.set(h.station, c);
+  }
+  return [...map.values()].sort((x, y) => x.station.localeCompare(y.station));
+}
+
 /** The desks: stations with a current pigeonhole, plus a retired desk that still has an open order to finish. */
 export async function listStations(eventId: string): Promise<string[]> {
   const [holes, open] = await Promise.all([

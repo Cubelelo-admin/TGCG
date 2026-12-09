@@ -29,7 +29,7 @@ const heroStack = (station: string) => `KID-${station.toUpperCase()}`;
 /** "1 SUPERHERO BIB", "2 SUPERHERO BIBs". */
 const heroNoun = (n: number) => `${n} SUPERHERO BIB${n === 1 ? "" : "s"}`;
 /** The SUPERHERO step's words when the code isn't learned (kit_expo_handover's no-hero-code). */
-const NO_HERO_CODE = "The SUPERHERO BIB code isn't learned yet: an admin learns it in Stock & desks";
+const NO_HERO_CODE = "The SUPERHERO BIB code isn't learned yet: an admin learns it on the Inventory page";
 
 /**
  * Before 0037, kit_create_order said "crate" when the desk was full: "No free [large ]crate at D1:
@@ -299,7 +299,7 @@ export default function DeskStation({
   if (initialStations.length === 0) {
     return (
       <Banner tone="danger" title="No pigeonholes set up for this event">
-        An admin sets up the desks under Kit → Stock &amp; desks, then reload this page.
+        An admin sets up the desks on the Inventory page (Desks tab), then reload this page.
       </Banner>
     );
   }
@@ -713,7 +713,7 @@ function HandoverModal({
     }
     if (step === "heroes") {
       if (!heroCode) {
-        wrong("The SUPERHERO BIB code isn't learned yet", "An admin learns it in Stock & desks.");
+        wrong("The SUPERHERO BIB code isn't learned yet", "An admin learns it on the Inventory page.");
         return;
       }
       if (v === heroCode) {
