@@ -1107,6 +1107,8 @@ export interface FloorOrder {
   createdAt: string;
   readyAt: string | null;
   runners: number;
+  /** The runners' BIB numbers (0053, the In progress page): no names. A child's SUPERHERO BIB is left out. */
+  bibs: string[];
   tasks: FloorTask[];
 }
 
@@ -1150,7 +1152,7 @@ export async function loadFloorBoard(eventId: string): Promise<FloorBoard> {
     supabase
       .from("kit_orders")
       .select(
-        "id, code, kind, station, status, created_at, ready_at, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label), bags_by_runner, kit_tasks!kit_tasks_order_id_fkey(id, kind, status, queued_at, offered_at, offer_expires_at, accepted_at, picker_id, taken_by), kit_order_lines!kit_order_lines_order_id_fkey(registration_id, status)"
+        "id, code, kind, station, status, created_at, ready_at, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label), bags_by_runner, kit_tasks!kit_tasks_order_id_fkey(id, kind, status, queued_at, offered_at, offer_expires_at, accepted_at, picker_id, taken_by), kit_order_lines!kit_order_lines_order_id_fkey(registration_id, status, registrations(bib_number))"
       )
       .eq("event_id", eventId)
       .in("status", ["picking", "ready"])
@@ -1206,7 +1208,7 @@ export async function loadFloorBoard(eventId: string): Promise<FloorBoard> {
       picker_id: string | null;
       taken_by: string | null;
     }[];
-    kit_order_lines: { registration_id: string; status: string }[];
+    kit_order_lines: { registration_id: string; status: string; registrations: { bib_number: string | null } | null }[];
   };
   const kindOrder: TaskKind[] = ["bib", "tshirt", "pack", "special"];
   const toFloorTasks = (o: Row): FloorTask[] =>
@@ -1240,6 +1242,14 @@ export async function loadFloorBoard(eventId: string): Promise<FloorBoard> {
       ...o.kit_order_lines.filter((l) => l.status !== "cancelled").map((l) => l.registration_id),
       ...Object.keys(o.bags_by_runner ?? {}),
     ]).size,
+    bibs: [
+      ...new Set(
+        o.kit_order_lines
+          .filter((l) => l.status !== "cancelled")
+          .map((l) => l.registrations?.bib_number?.trim() ?? "")
+          .filter((b) => b !== "" && b !== "SUPERHERO")
+      ),
+    ],
     tasks: toFloorTasks(o),
   }));
 

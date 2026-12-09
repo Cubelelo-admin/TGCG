@@ -29,7 +29,7 @@ export const runtime = "nodejs";
 
 // Picker items (0047, choice E): BIB, T-shirt, Bag, Bottle, Napkin, Bib clips. "pack" from an old screen is dropped.
 const ITEMS: readonly ExpoKind[] = PICKER_ITEMS;
-const role = z.enum(["desk", "picker", "handover", "restock", "inbound", "print"]);
+const role = z.enum(["desk", "picker", "handover", "restock", "inbound", "print", "tv"]);
 const desk = z.string().trim().min(1).max(10).nullable().optional();
 const items = z.array(z.enum(["bib", "tshirt", "pack", "bag", "bottle", "napkin", "clip"])).max(7).optional();
 const superUser = z.boolean().optional();

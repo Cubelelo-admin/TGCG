@@ -1,12 +1,15 @@
 import { requireVolunteerApp, VOLUNTEER_ROLES, type VolunteerRole } from "@/lib/admin-auth";
 import { getAdminEvent } from "@/lib/admin-event";
 import { listStations } from "@/lib/expo";
+import Link from "next/link";
 import VolunteerApp from "./VolunteerApp";
+import TvScreen from "../admin/(protected)/kit/tv/TvScreen";
 
 /**
  * The volunteer app (installable). The signed-in role decides the screen; the page guard runs
  * here (a layout check would not stop this page rendering, Next 16 "Layouts and auth checks").
- * Admins can preview any screen with ?as=desk|picker|handover|restock|inbound|print.
+ * Admins can preview any screen with ?as=desk|picker|handover|restock|inbound|print|tv.
+ * The tv role (0053, choice N) sees the TV screen alone: no header, tabs or install step.
  */
 export default async function VolunteerAppPage({
   searchParams,
@@ -21,6 +24,23 @@ export default async function VolunteerAppPage({
     session.role === "admin"
       ? ((VOLUNTEER_ROLES as readonly string[]).includes(asParam) ? (asParam as VolunteerRole) : "desk")
       : session.role;
+
+  if (view === "tv" && event) {
+    // An admin's preview keeps a way back to the other screens.
+    return (
+      <>
+        <TvScreen eventId={event.id} watchRole={session.role === "tv"} />
+        {session.role === "admin" && (
+          <Link
+            href="/v"
+            className="fixed left-3 top-3 z-[70] rounded-8 bg-white/10 px-3 py-2 text-14 text-white/80 hover:bg-white/20"
+          >
+            Back to the volunteer app
+          </Link>
+        )}
+      </>
+    );
+  }
 
   const stations = view === "desk" && event ? await listStations(event.id) : [];
   // A desk volunteer's desk (0033). One that isn't a desk of this event counts as none.

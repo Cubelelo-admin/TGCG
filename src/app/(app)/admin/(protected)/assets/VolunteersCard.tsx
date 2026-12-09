@@ -38,6 +38,8 @@ export type Volunteer = {
   items: ExpoKind[];
   /** Also does special tasks (0038), whatever the role. */
   superUser: boolean;
+  /** Phones and browsers with alerts on (0053, choice V): their device labels. null = couldn't be read. */
+  alertDevices: string[] | null;
 };
 
 const ROLE_OPTIONS: { value: VolunteerRole; label: string }[] = [
@@ -47,6 +49,7 @@ const ROLE_OPTIONS: { value: VolunteerRole; label: string }[] = [
   { value: "restock", label: "Restock (refills bins)" },
   { value: "inbound", label: "Inbound (stock boxes, put away)" },
   { value: "print", label: "Print station (laptop)" },
+  { value: "tv", label: "TV screen" },
 ];
 const ROLE_LABEL: Record<VolunteerRole, string> = {
   desk: "Desk",
@@ -55,6 +58,7 @@ const ROLE_LABEL: Record<VolunteerRole, string> = {
   restock: "Restock",
   inbound: "Inbound",
   print: "Print",
+  tv: "TV screen",
 };
 const ROLE_TONE: Record<VolunteerRole, StatusTone> = {
   desk: "info",
@@ -63,6 +67,7 @@ const ROLE_TONE: Record<VolunteerRole, StatusTone> = {
   restock: "pending",
   inbound: "active",
   print: "pending",
+  tv: "pending",
 };
 // Picker items (0047): the expo picks BIB and T-shirt; corporate packing has a task for each of the six.
 const ITEMS: ExpoKind[] = [...PICKER_ITEMS];
@@ -242,6 +247,24 @@ export default function VolunteersCard({
       render: (v) => <StatusPill tone={ROLE_TONE[v.role]}>{ROLE_LABEL[v.role]}</StatusPill>,
     },
     { key: "assignment", header: "Desk or items", render: assignment },
+    {
+      key: "alerts",
+      header: "Alerts",
+      render: (v) =>
+        v.alertDevices === null ? (
+          <span className="text-12 text-ink-muted">–</span>
+        ) : v.alertDevices.length > 0 ? (
+          <span title={v.alertDevices.join(", ")}>
+            <StatusPill tone="active">
+              Alerts on: {v.alertDevices.length} {v.alertDevices.length === 1 ? "phone" : "phones"}
+            </StatusPill>
+          </span>
+        ) : v.role === "tv" ? (
+          <span className="text-12 text-ink-muted">Not needed</span>
+        ) : (
+          <StatusPill tone={v.role === "picker" || v.role === "desk" ? "warning" : "pending"}>Alerts off</StatusPill>
+        ),
+    },
     {
       key: "super",
       header: "Super user",

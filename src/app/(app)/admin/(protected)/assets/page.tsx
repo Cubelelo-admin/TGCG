@@ -108,7 +108,7 @@ async function WaGroupTab() {
 
 async function VolunteersTab() {
   const service = createServiceClient();
-  const [{ data, error }, { event }, pendingPin] = await Promise.all([
+  const [{ data, error }, { event }, pendingPin, subs] = await Promise.all([
     service
       .from("admin_allowlist")
       .select("email, role, added_at, desk, picker_items, super_user")
@@ -119,7 +119,15 @@ async function VolunteersTab() {
       console.error("volunteer PIN status load failed", err);
       return new Set<string>();
     }),
+    // Phones and browsers with alerts on (0053, choice V). A hint too: before 0053 or on a failure it shows nothing.
+    service.from("kit_push_subs").select("email, device"),
   ]);
+  if (subs.error && subs.error.code !== "42P01") console.error("alerts per volunteer load failed", subs.error);
+  const alertsBy = new Map<string, string[]>();
+  for (const s of (subs.data ?? []) as { email: string; device: string | null }[]) {
+    const key = s.email.toLowerCase();
+    alertsBy.set(key, [...(alertsBy.get(key) ?? []), s.device ?? "Browser"]);
+  }
   if (error) {
     console.error("volunteers load failed", error);
     return (
@@ -149,6 +157,7 @@ async function VolunteersTab() {
       desk: r.desk,
       items: (r.picker_items ?? []) as Volunteer["items"],
       superUser: r.super_user === true,
+      alertDevices: subs.error ? null : (alertsBy.get(r.email.toLowerCase()) ?? []),
     }));
   return (
     <VolunteersCard

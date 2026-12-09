@@ -11,10 +11,10 @@ import { PICKER_ITEMS as ALL_PICKER_ITEMS } from "@/lib/corporate-shared";
  * role is a volunteer: they only use the volunteer app (/v), which shows the screen for their
  * role, and only that screen's API actions. Never runner contact details or the registrations list.
  */
-export type AdminRole = "admin" | "desk" | "picker" | "handover" | "restock" | "inbound" | "print";
+export type AdminRole = "admin" | "desk" | "picker" | "handover" | "restock" | "inbound" | "print" | "tv";
 export type VolunteerRole = Exclude<AdminRole, "admin">;
-/** inbound and print: the inventory (0046). */
-export const VOLUNTEER_ROLES: readonly VolunteerRole[] = ["desk", "picker", "handover", "restock", "inbound", "print"];
+/** inbound and print: the inventory (0046). tv: the TV screen alone (0053). */
+export const VOLUNTEER_ROLES: readonly VolunteerRole[] = ["desk", "picker", "handover", "restock", "inbound", "print", "tv"];
 const ROLES: readonly AdminRole[] = ["admin", ...VOLUNTEER_ROLES];
 /** Picker items an admin can assign (0033; 0047: pack became bag, bottle, napkin, clip), in the order screens list them. */
 const PICKER_ITEMS: readonly ExpoKind[] = ALL_PICKER_ITEMS;

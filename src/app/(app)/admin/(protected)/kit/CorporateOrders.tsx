@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Banner, Button, Card, EmptyState, Icon, StatusPill, TextField } from "@/components/ds";
 import {
@@ -436,6 +436,15 @@ export default function CorporateOrders({ eventId }: { eventId: string }) {
   }
   usePoll(load, 5000);
 
+  // The Corporate board's Make top-up links here as #order-O-0011 (0053): scroll to it once the orders are in.
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (!orders || scrolled.current) return;
+    scrolled.current = true;
+    const hash = decodeURIComponent(window.location.hash.slice(1));
+    if (hash.startsWith("order-")) document.getElementById(hash)?.scrollIntoView({ block: "start" });
+  }, [orders]);
+
   /** A short, top-up, close or Pack first: the answer carries the fresh orders. */
   async function run(body: Record<string, unknown>): Promise<Answer> {
     const ticket = reply.begin();
@@ -479,7 +488,7 @@ export default function CorporateOrders({ eventId }: { eventId: string }) {
       ) : (
         <ul className="flex flex-col gap-4">
           {orders.map((o) => (
-            <li key={o.id} className="rounded-8 border border-line p-4">
+            <li key={o.id} id={`order-${o.code}`} className="scroll-mt-4 rounded-8 border border-line p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <p className="text-16 font-semibold text-ink">
                   {o.company} <span className="ml-1 font-mono text-14 font-normal text-ink-tertiary">{o.code}</span>

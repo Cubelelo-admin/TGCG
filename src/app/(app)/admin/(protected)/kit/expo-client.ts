@@ -122,5 +122,59 @@ export function buzz(ms = 200) {
 /** "3:07" since an ISO time. */
 export function elapsed(fromIso: string, now: number) {
   const s = Math.max(0, Math.floor((now - Date.parse(fromIso)) / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const ss = String(s % 60).padStart(2, "0");
+  // 0:42, 12:05; past an hour 1:12:40; past a day 6 d 18 h (0053: stock low since setup read 9724:10).
+  if (s < 3600) return `${Math.floor(s / 60)}:${ss}`;
+  if (s < 86400) return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${ss}`;
+  return `${Math.floor(s / 86400)} d ${Math.floor(s / 3600) % 24} h`;
+}
+
+/**
+ * 0053 (choice D): chimes and vibrates every 2 s while `on` and the page is visible, so an offer or an alert keeps
+ * ringing in the open app until someone acts on it. The first ring sounds at once.
+ */
+export function useRinging(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const ring = () => {
+      if (document.visibilityState !== "visible") return;
+      chime();
+      if (typeof navigator !== "undefined") navigator.vibrate?.([300, 150, 300]);
+    };
+    ring();
+    const timer = setInterval(ring, 2000);
+    return () => {
+      clearInterval(timer);
+      if (typeof navigator !== "undefined") navigator.vibrate?.(0);
+    };
+  }, [on]);
+}
+
+/**
+ * 0053 (choice D, N): keeps the screen awake while `on` (Screen Wake Lock). The browser drops the lock when the page is
+ * hidden, so it is asked for again each time the page comes back. Quietly does nothing where it isn't offered.
+ */
+export function useWakeLock(on: boolean) {
+  useEffect(() => {
+    if (!on || typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let stopped = false;
+    const take = async () => {
+      if (stopped || document.visibilityState !== "visible" || (lock && !lock.released)) return;
+      try {
+        const next = await navigator.wakeLock.request("screen");
+        if (stopped) void next.release();
+        else lock = next;
+      } catch {
+        // Refused (battery saver, no tap yet): the poll still runs while the screen is on.
+      }
+    };
+    void take();
+    document.addEventListener("visibilitychange", take);
+    return () => {
+      stopped = true;
+      document.removeEventListener("visibilitychange", take);
+      void lock?.release().catch(() => undefined);
+    };
+  }, [on]);
 }

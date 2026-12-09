@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Card, Checkbox, Icon, StatusPill } from "@/components/ds";
 import type { ExpoKind, PickerState, PickerTask, TaskScanResult } from "@/lib/expo";
 import { ResultBanner, alertFrom, type Alert, type AlertTone } from "../ScanInput";
-import { KIND_LABEL, buzz, chime, postExpo, useLatestReply, usePoll } from "../expo-client";
+import { KIND_LABEL, buzz, chime, postExpo, useLatestReply, usePoll, useRinging, useWakeLock } from "../expo-client";
+import { closeNotifications, onPush, type PushScope } from "@/lib/push-client";
 import { PICKER_ITEMS, isCorpItem, itemNoun } from "@/lib/corporate-shared";
 import TaskScreen from "./TaskScreen";
 import CorporateTask from "./CorporateTask";
@@ -59,6 +60,8 @@ export default function PickerStation({ eventId }: { eventId: string }) {
   // An assignment change, shown until dismissed (×).
   const [note, setNote] = useState<Alert | null>(null);
   const lastTaskId = useRef<string | null>(null);
+  // The last poll showed an offer (0053): when it goes, its notification is closed.
+  const offerShown = useRef(false);
   const wasActive = useRef<boolean | null>(null);
   // True while paused by their own Pause, so it never reads as "you were paused". (Setting
   // wasActive wasn't enough: a poll sent before Pause usually lands after it and resets it.)
@@ -118,11 +121,13 @@ export default function PickerStation({ eventId }: { eventId: string }) {
     assignedSeen.current = nextAssigned;
     setAssigned(nextAssigned);
     if (next.task?.status === "offered" && next.task.id !== lastTaskId.current) {
-      chime();
-      buzz(400);
+      // The ringing itself is useRinging's (0053): it starts with the card.
       // "Task done" from the last task (or any older message) doesn't belong to this offer.
       if (Date.now() - bannerAt.current > 4000) setBanner(null);
     }
+    // An offer that moved on (accepted, declined, ran out) leaves no notification behind (0053, choice J).
+    if (next.task?.status !== "offered" && offerShown.current) void closeNotifications(pushScope(), "offer-");
+    offerShown.current = next.task?.status === "offered";
     // Paused by the server: an offer ran out, or the supervisor released the task. (Items removed:
     // the note says so instead.)
     if (wasActive.current && next.picker && !next.picker.active && !busy && !pausedByMe.current && !itemsRemoved) {
@@ -150,6 +155,17 @@ export default function PickerStation({ eventId }: { eventId: string }) {
   usePoll(refresh, 2000);
   // A 1 s tick for the countdown between polls.
   usePoll(async () => setNow(Date.now()), 1000, state?.task?.status === "offered");
+
+  // 0053 (choice D): the offer card rings until Accept or Decline (or the offer goes); Active keeps the screen awake,
+  // so the 2 s poll keeps running. A push from the service worker polls at once.
+  const offered = state?.task?.status === "offered" ? state.task : null;
+  useRinging(!!offered && !busy && secondsLeft(offered.offerExpiresAt, now + offset) > 0);
+  useWakeLock(state?.picker?.active ?? false);
+  const refreshRef = useRef(refresh);
+  useEffect(() => {
+    refreshRef.current = refresh;
+  });
+  useEffect(() => onPush(() => void refreshRef.current()), []);
 
   const active = state?.picker?.active ?? false;
   // A volunteer picks the items the admin assigned; an admin previewing ticks their own.
@@ -180,6 +196,8 @@ export default function PickerStation({ eventId }: { eventId: string }) {
 
   async function setActive(on: boolean, kinds = mySpecialties) {
     if (!on) pausedByMe.current = true;
+    // Back to work: the "you're paused" notification is done with.
+    else void closeNotifications(pushScope(), "paused-");
     // A volunteer's items come from the server (0033); only an admin sends ticks.
     const res = await act({ action: "set-active", eventId, active: on, ...(isVolunteer ? {} : { specialties: kinds }) });
     // Start worked: their own pause is over. Pause refused: they're still active.
@@ -352,6 +370,11 @@ export default function PickerStation({ eventId }: { eventId: string }) {
       )}
     </div>
   );
+}
+
+/** The app this screen runs in: the volunteer app (/v) or the admin app's picker page. */
+function pushScope(): PushScope {
+  return window.location.pathname.startsWith("/admin") ? "/admin" : "/v";
 }
 
 function secondsLeft(expiresAt: string | null, serverNow: number) {

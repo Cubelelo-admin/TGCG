@@ -1,26 +1,24 @@
 import { requireAdmin } from "@/lib/admin-auth";
 import { getAdminEvent } from "@/lib/admin-event";
-import { Card, EmptyState, PageHeader } from "@/components/ds";
+import { Card, EmptyState } from "@/components/ds";
 import FloorBoard from "./FloorBoard";
+import CorpBoard from "./CorpBoard";
 
-export default async function KitFloorPage() {
+/*
+ * The floor board (0053, choices Q and R): Expo by default, Corporate with ?board=corporate. Each board draws its own
+ * header (BoardShell) with the switch between them.
+ */
+export default async function KitFloorPage({ searchParams }: { searchParams: Promise<{ board?: string }> }) {
   // Supervisors only: the board can release tasks and cancel orders.
   await requireAdmin();
-  const { event } = await getAdminEvent();
+  const [{ event }, { board }] = await Promise.all([getAdminEvent(), searchParams]);
 
-  return (
-    <div>
-      <PageHeader
-        title="Floor board"
-        subtitle="Every open order, picker, pigeonhole and empty bin. Anything stuck shows at the top: release a task a picker has gone quiet on."
-      />
-      {event ? (
-        <FloorBoard eventId={event.id} />
-      ) : (
-        <Card>
-          <EmptyState title="No active event found." />
-        </Card>
-      )}
-    </div>
-  );
+  if (!event) {
+    return (
+      <Card>
+        <EmptyState title="No active event found." />
+      </Card>
+    );
+  }
+  return board === "corporate" ? <CorpBoard eventId={event.id} /> : <FloorBoard eventId={event.id} />;
 }

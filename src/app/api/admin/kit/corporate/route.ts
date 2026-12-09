@@ -1,8 +1,11 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { getAdminSession, type AdminRole } from "@/lib/admin-auth";
 import { createServiceClient } from "@/lib/supabase/server";
 import { loadCorpOrders, loadCorpTask } from "@/lib/corporate";
+import { loadOpenAlerts, pushSweep } from "@/lib/push";
+import { dispatch } from "@/lib/expo";
+import { loadCorpBoard } from "@/lib/corp-board";
 
 export const runtime = "nodejs";
 
@@ -12,6 +15,7 @@ export const runtime = "nodejs";
  * functions check that the task is accepted by the signed-in email (kit_corp_check), so a picker can only work on
  * their own task. The actor is always the session's email, never the body.
  * 0050 (choice I): pack-first marks or clears an order's Pack first (admins); kit_dispatch offers those orders first.
+ * 0053 (choice R): corp-board is the Corporate floor board (admins): it keeps offers moving like the Expo board.
  * Refusals come back as 200 {ok:false, message} in the function's own words; server errors as 500 "Server error: try
  * again". Every answer that changes a task carries the fresh task (loadCorpTask), so the screen redraws from one source.
  * No runner data leaves here: companies, codes, items, sizes, quantities, BIB numbers and locations only.
@@ -27,6 +31,7 @@ const company = z.string().trim().min(1).max(200);
 const bodySchema = z.discriminatedUnion("action", [
   // admin
   z.object({ action: z.literal("orders"), eventId }),
+  z.object({ action: z.literal("corp-board"), eventId }),
   z.object({ action: z.literal("preview"), eventId, company }),
   z.object({ action: z.literal("create"), eventId, company }),
   // admin, 0048: shorts from the Kit page (choice L), top-ups (choice M), closing a short (choice K)
@@ -82,7 +87,7 @@ const bodySchema = z.discriminatedUnion("action", [
 type Body = z.infer<typeof bodySchema>;
 type Action = Body["action"];
 
-const ADMIN_ONLY = new Set<Action>(["orders", "preview", "create", "short", "topup", "short-close", "pack-first"]);
+const ADMIN_ONLY = new Set<Action>(["orders", "corp-board", "preview", "create", "short", "topup", "short-close", "pack-first"]);
 
 function allowed(role: AdminRole | null, action: Action): boolean {
   if (role === "admin") return true;
@@ -104,6 +109,11 @@ export async function POST(request: Request) {
   }
   const body = parsed.data;
   if (!allowed(session.role, body.action)) return NextResponse.json({ error: "Not allowed for your role" }, { status: 403 });
+  // 0053 (choice C): offers and alerts ring from the requests, after the answer is sent.
+  if ("eventId" in body) {
+    const sweepEvent = body.eventId;
+    after(() => pushSweep(sweepEvent));
+  }
 
   const supabase = createServiceClient();
   const email = session.email.toLowerCase();
@@ -130,6 +140,12 @@ export async function POST(request: Request) {
     switch (body.action) {
       case "orders":
         return NextResponse.json({ ok: true, orders: await loadCorpOrders(body.eventId) });
+
+      case "corp-board": {
+        await dispatch(body.eventId);
+        const [board, alerts] = await Promise.all([loadCorpBoard(body.eventId), loadOpenAlerts(body.eventId)]);
+        return NextResponse.json({ ok: true, board, alerts, now: new Date().toISOString() });
+      }
 
       case "preview": {
         const res = await call("kit_corp_order_preview", { p_event_id: body.eventId, p_group: body.company });

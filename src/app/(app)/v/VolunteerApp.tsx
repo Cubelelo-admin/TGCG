@@ -22,6 +22,7 @@ import SpecialTasksPanel from "../admin/(protected)/kit/SpecialTasksPanel";
 import ExceptionsDesk from "../admin/(protected)/kit/exceptions/ExceptionsDesk";
 import SignOutButton from "../admin/(protected)/SignOutButton";
 import { usePoll } from "../admin/(protected)/kit/expo-client";
+import AppGate from "./AppGate";
 
 export const ROLE_TITLE: Record<VolunteerRole, string> = {
   desk: "Collection desk",
@@ -30,6 +31,7 @@ export const ROLE_TITLE: Record<VolunteerRole, string> = {
   restock: "Restock",
   inbound: "Inbound",
   print: "Print station",
+  tv: "TV screen",
 };
 
 const ROLE_HINT: Record<VolunteerRole, string> = {
@@ -41,6 +43,7 @@ const ROLE_HINT: Record<VolunteerRole, string> = {
   restock: "Refill low counts from the stock boxes shown (scan the box, then how many). BIB folders: scan the label after refilling.",
   inbound: "Make stock box labels, put each box away (box, then location), and correct a count.",
   print: "Leave this page open: labels print as phones send them.",
+  tv: "Shows the BIB numbers being picked and ready to collect.",
 };
 
 /**
@@ -103,146 +106,150 @@ export default function VolunteerApp({
   }, 10_000);
 
   return (
-    <div className="min-h-dvh bg-surface-page">
-      <header className="sticky top-0 z-30 bg-dark text-white pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex h-14 max-w-5xl items-center gap-3 px-3">
-          <Image
-            src="/app-icons/volunteer-192.png"
-            alt=""
-            width={32}
-            height={32}
-            className="h-8 w-8 rounded-8"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-16 font-semibold">
-              {ROLE_TITLE[view]}
-              {view === "desk" && !isAdmin && desk ? ` · ${desk}` : ""}
-            </p>
-            <p className="truncate text-12 text-white/60">{eventName}</p>
-          </div>
-          <Popover
-            align="right"
-            trigger={({ open, toggle }) => (
-              <button
-                type="button"
-                onClick={toggle}
-                aria-expanded={open}
-                aria-label="Account"
-                className={`flex h-9 w-9 items-center justify-center rounded-full text-14 font-semibold ${
-                  open ? "bg-white text-dark" : "bg-white/15 text-white"
-                }`}
-              >
-                {(accountLabel(email).trim()[0] ?? "?").toUpperCase()}
-              </button>
-            )}
-          >
-            {() => (
-              <div className="w-[min(300px,calc(100vw-24px))] p-1.5">
-                <div className="rounded-4 bg-surface-tertiary px-3 py-2">
-                  <p className="text-12 text-ink-tertiary">Signed in as</p>
-                  <p className="truncate text-14 font-medium text-ink">
-                    {accountLabel(email)}
-                  </p>
-                  <p className="text-12 text-ink-tertiary">
-                    {isAdmin
-                      ? "Admin (previewing)"
-                      : ROLE_TITLE[role as VolunteerRole]}
-                  </p>
-                </div>
-                <div className="my-1.5 h-px bg-line-secondary" />
-                <SignOutButton variant="menu" to="/v/login" />
-              </div>
-            )}
-          </Popover>
-        </div>
-        {isAdmin && (
-          <div className="mx-auto max-w-5xl overflow-x-auto px-3 pb-2">
-            <SegmentedControl
-              ariaLabel="Preview a volunteer screen"
-              value={view}
-              onChange={(next) => router.replace(`/v?as=${next}`)}
-              options={(Object.keys(ROLE_TITLE) as VolunteerRole[]).map(
-                (r) => ({
-                  value: r,
-                  label:
-                    r === "handover"
-                      ? "Handover"
-                      : r === "print"
-                        ? "Print"
-                        : ROLE_TITLE[r].replace("Collection desk", "Desk"),
-                }),
-              )}
+    <AppGate role={role} view={view}>
+      <div className="min-h-dvh bg-surface-page">
+        <header className="sticky top-0 z-30 bg-dark text-white pt-[env(safe-area-inset-top)]">
+          <div className="mx-auto flex h-14 max-w-5xl items-center gap-3 px-3">
+            <Image
+              src="/app-icons/volunteer-192.png"
+              alt=""
+              width={32}
+              height={32}
+              className="h-8 w-8 rounded-8"
             />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-16 font-semibold">
+                {ROLE_TITLE[view]}
+                {view === "desk" && !isAdmin && desk ? ` · ${desk}` : ""}
+              </p>
+              <p className="truncate text-12 text-white/60">{eventName}</p>
+            </div>
+            <Popover
+              align="right"
+              trigger={({ open, toggle }) => (
+                <button
+                  type="button"
+                  onClick={toggle}
+                  aria-expanded={open}
+                  aria-label="Account"
+                  className={`flex h-9 w-9 items-center justify-center rounded-full text-14 font-semibold ${
+                    open ? "bg-white text-dark" : "bg-white/15 text-white"
+                  }`}
+                >
+                  {(accountLabel(email).trim()[0] ?? "?").toUpperCase()}
+                </button>
+              )}
+            >
+              {() => (
+                <div className="w-[min(300px,calc(100vw-24px))] p-1.5">
+                  <div className="rounded-4 bg-surface-tertiary px-3 py-2">
+                    <p className="text-12 text-ink-tertiary">Signed in as</p>
+                    <p className="truncate text-14 font-medium text-ink">
+                      {accountLabel(email)}
+                    </p>
+                    <p className="text-12 text-ink-tertiary">
+                      {isAdmin
+                        ? "Admin (previewing)"
+                        : ROLE_TITLE[role as VolunteerRole]}
+                    </p>
+                  </div>
+                  <div className="my-1.5 h-px bg-line-secondary" />
+                  <SignOutButton variant="menu" to="/v/login" />
+                </div>
+              )}
+            </Popover>
           </div>
-        )}
-      </header>
-
-      <main
-        className={`mx-auto px-3 pb-8 pt-4 ${view === "desk" || view === "print" || support ? "max-w-5xl" : "max-w-lg"}`}
-      >
-        {eventId ? (
-          <>
-            {supportDesk && (
+          {isAdmin && (
+            <div className="mx-auto max-w-5xl overflow-x-auto px-3 pb-2">
               <SegmentedControl
-                ariaLabel="Screen"
-                size="md"
-                className="mb-4"
-                value={pane}
-                onChange={setPane}
-                options={[
-                  { value: "role", label: ROLE_TITLE[view] },
-                  { value: "support", label: "Support desk" },
-                ]}
+                ariaLabel="Preview a volunteer screen"
+                value={view}
+                onChange={(next) => router.replace(`/v?as=${next}`)}
+                options={(Object.keys(ROLE_TITLE) as VolunteerRole[]).map(
+                  (r) => ({
+                    value: r,
+                    label:
+                      r === "handover"
+                        ? "Handover"
+                        : r === "print"
+                          ? "Print"
+                          : r === "tv"
+                            ? "TV"
+                          : ROLE_TITLE[r].replace("Collection desk", "Desk"),
+                  }),
+                )}
               />
-            )}
-            <p className="mb-4 text-14 text-ink-tertiary">
-              {support
-                ? "Desk remarks, kit changes, lost passes and kits handed over without a scan. Every change is logged with who made it."
-                : ROLE_HINT[view]}
-            </p>
-            {specialTasks && view !== "print" && <SpecialTasksPanel key="special" eventId={eventId} me={email} isAdmin={isAdmin} />}
-            {support && <ExceptionsDesk key="support" eventId={eventId} isAdmin={isAdmin} />}
-            {!support && view === "desk" && (
-              <DeskStation
-                key="desk"
-                eventId={eventId}
-                stations={stations}
-                canCancel={isAdmin}
-                assignedDesk={isAdmin ? undefined : assignedDesk}
-                onDeskChange={setDesk}
-              />
-            )}
-            {!support && view === "picker" && (
-              <PickerStation key="picker" eventId={eventId} />
-            )}
-            {!support && view === "handover" && (
-              <HandoverStation key="handover" eventId={eventId} />
-            )}
-            {!support && view === "restock" && (
-              <RestockStation key="restock" eventId={eventId} />
-            )}
-            {!support && view === "inbound" && (
-              <InboundStation key="inbound" eventId={eventId} isAdmin={isAdmin} />
-            )}
-            {!support && view === "print" && (
-              <PrintStation key="print" eventId={eventId} />
-            )}
-          </>
-        ) : (
-          <Card>
-            <EmptyState title="No active event found." />
-          </Card>
-        )}
-      </main>
+            </div>
+          )}
+        </header>
 
-      <InstallPrompt
-        variant="sheet"
-        appId="volunteer"
-        appName="TGCG Crew"
-        description="Add it to your home screen: it opens full screen, like an app."
-        iconSrc="/app-icons/volunteer-192.png"
-        snoozeDays={1}
-      />
-    </div>
+        <main
+          className={`mx-auto px-3 pb-8 pt-4 ${view === "desk" || view === "print" || support ? "max-w-5xl" : "max-w-lg"}`}
+        >
+          {eventId ? (
+            <>
+              {supportDesk && (
+                <SegmentedControl
+                  ariaLabel="Screen"
+                  size="md"
+                  className="mb-4"
+                  value={pane}
+                  onChange={setPane}
+                  options={[
+                    { value: "role", label: ROLE_TITLE[view] },
+                    { value: "support", label: "Support desk" },
+                  ]}
+                />
+              )}
+              <p className="mb-4 text-14 text-ink-tertiary">
+                {support
+                  ? "Desk remarks, kit changes, lost passes and kits handed over without a scan. Every change is logged with who made it."
+                  : ROLE_HINT[view]}
+              </p>
+              {specialTasks && view !== "print" && <SpecialTasksPanel key="special" eventId={eventId} me={email} isAdmin={isAdmin} />}
+              {support && <ExceptionsDesk key="support" eventId={eventId} isAdmin={isAdmin} />}
+              {!support && view === "desk" && (
+                <DeskStation
+                  key="desk"
+                  eventId={eventId}
+                  stations={stations}
+                  canCancel={isAdmin}
+                  assignedDesk={isAdmin ? undefined : assignedDesk}
+                  onDeskChange={setDesk}
+                />
+              )}
+              {!support && view === "picker" && (
+                <PickerStation key="picker" eventId={eventId} />
+              )}
+              {!support && view === "handover" && (
+                <HandoverStation key="handover" eventId={eventId} />
+              )}
+              {!support && view === "restock" && (
+                <RestockStation key="restock" eventId={eventId} />
+              )}
+              {!support && view === "inbound" && (
+                <InboundStation key="inbound" eventId={eventId} isAdmin={isAdmin} />
+              )}
+              {!support && view === "print" && (
+                <PrintStation key="print" eventId={eventId} />
+              )}
+            </>
+          ) : (
+            <Card>
+              <EmptyState title="No active event found." />
+            </Card>
+          )}
+        </main>
+
+        <InstallPrompt
+          variant="sheet"
+          appId="volunteer"
+          appName="TGCG Crew"
+          description="Add it to your home screen: it opens full screen, like an app."
+          iconSrc="/app-icons/volunteer-192.png"
+          snoozeDays={1}
+        />
+      </div>
+    </AppGate>
   );
 }

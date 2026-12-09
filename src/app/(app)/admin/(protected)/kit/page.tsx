@@ -76,7 +76,10 @@ export default async function KitPage() {
         </KpiRow>
       </div>
 
-      <CorporateOrders eventId={event.id} />
+      {/* The floor board's Pack first order and Make top-up land here (0053). */}
+      <div id="corporate-orders" className="scroll-mt-4">
+        <CorporateOrders eventId={event.id} />
+      </div>
 
       <Card title="Groups (by POC)">
         <p className="-mt-2 mb-4 text-14 text-ink-tertiary">

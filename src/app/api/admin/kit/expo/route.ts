@@ -18,6 +18,9 @@ import { lockMessage } from "@/lib/kit-lock";
 import { loadSupportRemarks, loadSupportRunner, loadSupportStock, searchSupport } from "@/lib/support";
 import { loadStockBox } from "@/lib/inventory";
 import { loadCorpOrders } from "@/lib/corporate";
+import { alertRefusal, loadOpenAlerts, pushSweep, seenLabel } from "@/lib/push";
+import { loadTvBoard } from "@/lib/tv-board";
+import { loadFloorExtra } from "@/lib/floor-board";
 
 export const runtime = "nodejs";
 
@@ -39,6 +42,10 @@ export const runtime = "nodejs";
  * kit_desk_order (a runner with an open desk remark goes to the support desk) and takes no item edits; restock refills
  * the floor from stock boxes (refill-box, refill-sources, refill-undo) and cartons are retired. The support desk
  * (support-*, corp-heroes): admins and super users; a super user sees mobiles masked.
+ * Alerts and screens (0053): every request with an event id runs the push sweep after its answer (offers ring,
+ * alerts ring; throttled in SQL). decline goes through kit_task_decline (the decline alert). alert-seen and
+ * alert-release: admins, and desk volunteers on their own desk's alerts; alert-settings: admins. The desk board
+ * carries its desk's open alerts. A desk refusal that sends a runner to the support desk is logged (sent-to-support).
  */
 
 const CARTONS_RETIRED = "Cartons are retired: refill from a stock box (SB-…)";
@@ -99,7 +106,13 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("cancel-order"), orderId: uuid, reason: z.string().trim().min(3, "A reason is required").max(200) }),
   // supervisor
   z.object({ action: z.literal("floor-board"), eventId }),
+  // 0053 (choice N, P): the TV by the desks. BIB numbers and desks only. The tv role and admins.
+  z.object({ action: z.literal("tv-board"), eventId }),
   z.object({ action: z.literal("release-task"), taskId: uuid }),
+  // alerts (0053)
+  z.object({ action: z.literal("alert-seen"), eventId, alertId: uuid }),
+  z.object({ action: z.literal("alert-release"), eventId, alertId: uuid }),
+  z.object({ action: z.literal("alert-settings"), eventId, seconds: z.number().int() }),
   // picker
   z.object({ action: z.literal("picker-state"), eventId }),
   z.object({ action: z.literal("set-active"), eventId, active: z.boolean(), specialties: z.array(kind).min(1).max(7).optional() }),
@@ -180,7 +193,16 @@ const bodySchema = z.discriminatedUnion("action", [
 ]);
 
 type Body = z.infer<typeof bodySchema>;
-const DESK_ACTIONS = new Set<Body["action"]>(["desk-board", "desk-lookup", "create-order", "order-preview", "fulfil"]);
+const DESK_ACTIONS = new Set<Body["action"]>([
+  "desk-board",
+  "desk-lookup",
+  "create-order",
+  "order-preview",
+  "fulfil",
+  // 0053: the desk's own alerts (checked again with alertRefusal)
+  "alert-seen",
+  "alert-release",
+]);
 const PICKER_ACTIONS = new Set<Body["action"]>([
   "picker-state",
   "set-active",
@@ -218,6 +240,8 @@ const SUPPORT_ACTIONS = new Set<Body["action"]>([
 
 function allowed(role: AdminRole | null, action: Body["action"], superUser: boolean): boolean {
   if (role === "admin") return true;
+  // The TV screen (0053): its board and nothing else, Super user or not.
+  if (role === "tv") return action === "tv-board";
   if (SPECIAL_ACTIONS.has(action) || SUPPORT_ACTIONS.has(action)) return superUser;
   if (role === "desk") return DESK_ACTIONS.has(action);
   if (role === "picker") return PICKER_ACTIONS.has(action);
@@ -237,6 +261,11 @@ export async function POST(request: Request) {
   }
   const body = parsed.data;
   if (!allowed(session.role, body.action, session.superUser)) return NextResponse.json({ error: "Not allowed for your role" }, { status: 403 });
+  // 0053 (choice C): offers and alerts ring from the polls, after the answer is sent.
+  if ("eventId" in body) {
+    const sweepEvent = body.eventId;
+    after(() => pushSweep(sweepEvent));
+  }
 
   const supabase = createServiceClient();
   const email = session.email.toLowerCase();
@@ -273,12 +302,19 @@ export async function POST(request: Request) {
     case "desk-board": {
       await dispatch(body.eventId);
       if (role !== "desk") {
-        return NextResponse.json({ ok: true, board: await loadDeskBoard(body.eventId, body.station) });
+        const [board, alerts] = await Promise.all([
+          loadDeskBoard(body.eventId, body.station),
+          body.station ? loadOpenAlerts(body.eventId, body.station) : null,
+        ]);
+        return NextResponse.json({ ok: true, board, alerts });
       }
       // The assigned desk, whatever the screen asked for. A desk that isn't one of this event's counts as none.
-      const board = await loadDeskBoard(body.eventId, myDesk);
+      const [board, alerts] = await Promise.all([
+        loadDeskBoard(body.eventId, myDesk),
+        myDesk ? loadOpenAlerts(body.eventId, myDesk) : null,
+      ]);
       const assignedDesk = myDesk && board.stations.includes(myDesk) ? myDesk : null;
-      return NextResponse.json({ ok: true, board, assignedDesk });
+      return NextResponse.json({ ok: true, board, assignedDesk, alerts: assignedDesk ? alerts : null });
     }
 
     case "desk-lookup": {
@@ -294,12 +330,30 @@ export async function POST(request: Request) {
       if (body.items && Object.keys(body.items).length > 0) {
         return NextResponse.json({ ok: false, message: "Item changes are made at the support desk" });
       }
-      return rpc("kit_desk_order", {
+      const sent = await rpc("kit_desk_order", {
         p_event_id: body.eventId,
         p_reg_ids: body.registrationIds,
         p_station: station,
         p_admin: email,
       });
+      // 0053 (choice U): a runner sent to the support desk counts on the floor board.
+      const answer = (await sent.clone().json().catch(() => null)) as { result?: string; registrationId?: string } | null;
+      if (answer?.result === "support" && answer.registrationId) {
+        const { data: reg } = await supabase
+          .from("registrations")
+          .select("registration_code")
+          .eq("id", answer.registrationId)
+          .maybeSingle();
+        const { error } = await supabase.from("kit_log").insert({
+          event_id: body.eventId,
+          box_code: station,
+          action: "sent-to-support",
+          detail: (reg?.registration_code as string | undefined) ?? answer.registrationId,
+          actor: email,
+        });
+        if (error) console.error("sent-to-support log failed", error);
+      }
+      return sent;
     }
 
     case "order-preview": {
@@ -360,9 +414,30 @@ export async function POST(request: Request) {
     case "cancel-order":
       return rpc("kit_cancel_order", { p_order: body.orderId, p_reason: body.reason, p_admin: email });
 
-    case "floor-board":
+    case "floor-board": {
       await dispatch(body.eventId);
-      return NextResponse.json({ ok: true, board: await loadFloorBoard(body.eventId), now: new Date().toISOString() });
+      // 0053 (choice Q): the board's desks, pickers, refills and last hour, and the declined and over-60 s alerts.
+      const [board, alerts] = await Promise.all([loadFloorBoard(body.eventId), loadOpenAlerts(body.eventId)]);
+      const extra = await loadFloorExtra(body.eventId, board);
+      return NextResponse.json({ ok: true, board, extra, alerts, now: new Date().toISOString() });
+    }
+
+    case "tv-board":
+      // The TV polls all day, so it keeps offers moving (and, after the answer, the sweep ringing) like the floor board.
+      await dispatch(body.eventId);
+      return NextResponse.json({ ok: true, board: await loadTvBoard(body.eventId) });
+
+    case "alert-seen":
+    case "alert-release": {
+      const refusal = await alertRefusal(body.alertId, role, myDesk);
+      if (refusal) return NextResponse.json({ ok: false, message: refusal });
+      return body.action === "alert-seen"
+        ? rpc("kit_alert_seen", { p_alert: body.alertId, p_actor: email, p_label: seenLabel(session) })
+        : rpc("kit_alert_release", { p_alert: body.alertId, p_actor: email });
+    }
+
+    case "alert-settings":
+      return rpc("kit_alert_settings", { p_event_id: body.eventId, p_seconds: body.seconds, p_admin: email });
 
     case "release-task":
       return rpc("kit_release_task", { p_task: body.taskId, p_admin: email });
@@ -397,8 +472,17 @@ export async function POST(request: Request) {
     case "accept":
       return rpc("kit_accept_task", { p_task: body.taskId, p_email: email });
 
-    case "decline":
-      return rpc("kit_decline_task", { p_task: body.taskId, p_email: email });
+    case "decline": {
+      // 0053: kit_decline_task, then the decline alert. Before 0053 is applied: the decline alone.
+      const args = { p_task: body.taskId, p_email: email };
+      const { data, error } = await supabase.rpc("kit_task_decline", args);
+      if (error?.code === "PGRST202") return rpc("kit_decline_task", args);
+      if (error) {
+        console.error("kit_task_decline failed", error);
+        return NextResponse.json({ ok: false, message: "Server error: try again" }, { status: 500 });
+      }
+      return NextResponse.json(data as RpcResult);
+    }
 
     case "pick-bin":
       // Returns the lines in that bin (size / BIB). The screen reloads state afterwards.

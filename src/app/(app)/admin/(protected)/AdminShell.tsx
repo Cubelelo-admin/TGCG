@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Icon, InstallPrompt, Popover, Sidebar, type IconName, type NavItemDef } from "@/components/ds";
 import EventSwitcher from "./EventSwitcher";
 import SignOutButton from "./SignOutButton";
+import AdminAlertsCard from "./AdminAlertsCard";
 
 type AdminEventOption = { slug: string; name: string; is_active: boolean };
 
@@ -165,6 +166,7 @@ export default function AdminShell({
             iconSrc="/app-icons/admin-192.png"
             className="mb-4 print:hidden"
           />
+          <AdminAlertsCard className="mb-4 print:hidden" />
           {children}
         </main>
       </div>

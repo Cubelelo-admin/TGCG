@@ -1,9 +1,9 @@
 # Inventory, corporate orders and zones
 
-Status: questions and open points answered by the user on 5 Dec 2026. Parts 1–3, child runners, Part 4a (Stock for
-17 Dec) and Part 4b (Expo for 18 Dec) are live (0046–0051). The user's flow update of 8 Dec added decisions 34–47 and
-split Part 4 into 0050–0052 (section 16). 0051 was applied to the database and checked in the browser on production
-data on 8 Dec. Part 4c, Alerts and screens (now 0053: 0052 went to the registration form's category switch), is next.
+Status: questions and open points answered by the user on 5 Dec 2026. Every part is live: Parts 1–3, child runners,
+Part 4a (Stock for 17 Dec), Part 4b (Expo for 18 Dec) and Part 4c, Alerts and screens (0046–0051 and 0053; 0052 went
+to the registration form's category switch). The user's flow update of 8 Dec added decisions 34–47 and split Part 4
+(section 16). 0053 was applied to the database and checked end to end on production data on 9 Dec, with real pushes.
 Replaces the corporate packing in 0025, 0040 and 0043–0044 (group boxes of 20 runners, packed one runner at a time).
 The "box overflow" design from 4 Dec is withdrawn. The handover desk from 0042 and 0045 stays.
 
@@ -386,7 +386,8 @@ All labels are set up and printed from the admin side.
 
 - New roles:
   - `inbound`: inbound screen, make kits, count corrections;
-  - `print`: print station only.
+  - `print`: print station only;
+  - `tv` (0053): the TV screen only, BIB numbers and no names.
 - Every role now in use stays.
 - **Pickers** see company names, quantities, BIB numbers and stock locations. **The handover desk** sees box
   codes, items, quantities and zones. Neither sees runner names or mobiles.
@@ -411,6 +412,9 @@ All labels are set up and printed from the admin side.
 | `kit_kit_builds` | Made kits (0050): code `MK-…`, N, who, open / done / cancelled, the box being counted from |
 | `kit_kit_build_lines` | Kit build × Retail stock box × item → quantity, with how it was counted and the grams (like `kit_box_lines`) |
 | `kit_refills` | Refills (0051): stock box → floor code (`TS-M`, `BAG-A`, `KID-A`), quantity, who and when, and who undid it and when |
+| `kit_push_subs` | Web push subscriptions (0053): endpoint and keys, the email, the app (`v` / `admin`), the device, last success and failures |
+| `kit_alerts` | Alerts (0053): declined and over-60 s, with the task, order and picker, when it rang, Seen by whom, and how it ended |
+| `kit_push_state` | The push sweep's throttle (0053): when each event was last swept |
 
 | Changed | How |
 |---|---|
@@ -424,6 +428,9 @@ All labels are set up and printed from the admin side.
 | `kit_orders` (0050) | adds `pack_first_at`: marked orders are offered first, in the order marked |
 | `registrations` (0051) | adds `kit_items` (the kit saved by the support desk; null = the usual kit from the ticks) and `desk_remark_done_by`, `desk_remark_done_at`, `desk_remark_done_note` (a closed desk remark; a changed remark clears them) |
 | `kit_order_needs` (0051) | `source` adds `edit`: a SUPERHERO BIB change on a corporate order |
+| `admin_allowlist` (0053) | role `tv` |
+| `kit_stock_settings` (0053) | adds `alert_after_s` (default 60, 20–600) |
+| `kit_tasks` (0053) | adds `offer_rung_at`, `offer_rung_to`, `offer_rung_until` (the last ring of the current offer) |
 | `kit_cartons` | kept for history; no new rows |
 
 Every expo screen, list and count that reads `kit_orders` (desk, floor board, counter, status counts) is limited
@@ -441,7 +448,7 @@ Each part works on its own and ships separately. The race is on 20 Dec.
 | Child runners | 0049 | A child gets a SUPERHERO BIB only: corporate SUPERHERO task packed like bottles, a counted `KID-` stack per expo desk scanned once per child, the child category in Other registrations. Its own spec: [child-runner-kit-design.md](child-runner-kit-design.md) |
 | 4a. Stock for 17 Dec | 0050 | Retail for every item, with the retail need per item and size; inbound marks boxes Retail until the need is met; an admin moves an unopened box between Retail and Corporate; last in, first out pick suggestions; Pack first; Make kits from Retail into the Kits location; packing list CSV upload. Plan: [stock-for-17-dec-plan.md](stock-for-17-dec-plan.md) |
 | 4b. Expo for 18 Dec | 0051 | T-shirt QR picking, refills from stock boxes (kit boxes and `KID-` stacks too), cartons retired, the support desk (the exceptions desk extended), SUPERHERO BIBs on any order. Plan: [expo-for-18-dec-plan.md](expo-for-18-dec-plan.md) |
-| 4c. Alerts and screens | 0053 | Push notifications with ringing and vibration, the install popup, decline and 60-second alerts, the TV screen (BIB numbers only), the floor board (mockup first) |
+| 4c. Alerts and screens | 0053 | Push notifications with ringing and vibration, the install popup, decline and 60-second alerts, the TV screen (BIB numbers only), the floor board (mockup first). Plan: [kit-alerts-and-screens-plan.md](kit-alerts-and-screens-plan.md) |
 
 Child runners (0049) were added on 7 Dec, between Parts 3 and 4, so Part 4 moved from 0049 to 0050. On 8 Dec the
 user's flow update (decisions 34–47) split Part 4 into 0050, 0051 and 0052, in the order the days need them. Later
@@ -460,7 +467,7 @@ follows. Alerts and screens help on both days but nothing waits on them, so 0053
 | Child runners | live 8 Dec | |
 | 4a. Stock for 17 Dec | 11 Dec (live 8 Dec) | Inbound, Retail, kit making and packing order are all used on 17 Dec |
 | 4b. Expo for 18 Dec | 13 Dec (live 8 Dec) | The desks, refills and the support desk open on 18 Dec |
-| 4c. Alerts and screens | 15 Dec | |
+| 4c. Alerts and screens | 15 Dec (live 9 Dec) | |
 | Rehearsal | 15–16 Dec | The whole flow end to end with test stock: inbound with a packing list, Retail marking, Pack first, packing, handover, make kits, expo pick, refill and the support desk, then alerts and the TV |
 
 Before 16 Dec, an admin sets up items, lot sizes, locations (Inbound and Kits among them), zones and BIB folder

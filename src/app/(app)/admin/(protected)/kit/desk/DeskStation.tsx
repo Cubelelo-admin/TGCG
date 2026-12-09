@@ -5,7 +5,10 @@ import { Banner, Button, Card, Checkbox, EmptyState, Icon, Modal, SegmentedContr
 import type { DeskBoard, DeskLookup, DeskOrder, DeskRunner } from "@/lib/expo";
 import { kitText } from "@/lib/support-shared";
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
-import { KIND_LABEL, buzz, chime, elapsed, postExpo, useLatestReply, usePoll } from "../expo-client";
+import { KIND_LABEL, buzz, chime, elapsed, postExpo, useLatestReply, usePoll, useRinging } from "../expo-client";
+import AlertCards from "../AlertCards";
+import type { KitAlert, KitAlerts } from "@/lib/alerts-shared";
+import { closeNotifications } from "@/lib/push-client";
 
 const MAX_RUNNERS = 10;
 const STATION_KEY = "tgcg.desk.station";
@@ -79,6 +82,8 @@ export default function DeskStation({
     saved && initialStations.includes(saved) ? saved : initialStations.length === 1 ? initialStations[0] : null;
   const station = fixed ? assigned : chosen;
   const [board, setBoard] = useState<DeskBoard | null>(null);
+  // This desk's declined and over-60 s alerts (0053).
+  const [alerts, setAlerts] = useState<KitAlert[]>([]);
   const [boardError, setBoardError] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [banner, setBanner] = useState<Alert | null>(null);
@@ -98,13 +103,18 @@ export default function DeskStation({
     latest.drop();
     readySeen.current = null;
     setBoard(null);
+    setAlerts([]);
     window.localStorage.setItem(STATION_KEY, s);
     window.dispatchEvent(new Event(STATION_EVENT));
   }
 
   async function refreshBoard() {
     const ticket = latest.begin();
-    const res = await postExpo<{ board?: DeskBoard; assignedDesk?: string | null }>({ action: "desk-board", eventId, station });
+    const res = await postExpo<{ board?: DeskBoard; assignedDesk?: string | null; alerts?: KitAlerts | null }>({
+      action: "desk-board",
+      eventId,
+      station,
+    });
     // Left before the last create / hand-over (or a station switch) and came back after it.
     if (latest.isStale(ticket)) return;
     setNow(Date.now());
@@ -140,9 +150,23 @@ export default function DeskStation({
     if (readySeen.current && ready.some((id) => !readySeen.current!.has(id))) chime();
     readySeen.current = new Set(ready);
     setBoard(res.board);
+    setAlerts(res.alerts?.alerts ?? []);
   }
   // A desk volunteer keeps polling with no desk, to notice when the admin assigns one.
   usePoll(refreshBoard, 3000, fixed || station !== null);
+  // 0053 (choice D, H): the desk rings while any of its alerts rings; "accepted it 1:24 ago" counts every second.
+  useRinging(alerts.some((a) => a.ringing));
+  usePoll(async () => setNow(Date.now()), 1000, alerts.some((a) => a.kind === "overdue" && !a.ended));
+
+  async function alertAction(a: KitAlert, action: "alert-seen" | "alert-release") {
+    setBusy(true);
+    const res = await postExpo({ action, eventId, alertId: a.id });
+    setBusy(false);
+    if (!res.ok) buzz();
+    setBanner(alertFrom(res.ok, res.message ?? (res.ok ? "Done" : "Try again")));
+    if (res.ok) void closeNotifications(window.location.pathname.startsWith("/admin") ? "/admin" : "/v", `alert-${a.id}`);
+    void refreshBoard();
+  }
 
   async function onScan(raw: string) {
     if (!station) return;
@@ -327,6 +351,16 @@ export default function DeskStation({
         )}
         {boardError && <StatusPill tone="expired">Connection problem: retrying</StatusPill>}
       </div>
+
+      {station && (
+        <AlertCards
+          alerts={alerts}
+          now={now}
+          busy={busy}
+          onSeen={(a) => void alertAction(a, "alert-seen")}
+          onRelease={(a) => void alertAction(a, "alert-release")}
+        />
+      )}
 
       {!station ? (
         <Card>
