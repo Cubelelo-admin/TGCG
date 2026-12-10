@@ -1187,8 +1187,8 @@ After the fixes `tsc` and eslint (`src/lib/expo-page.ts`, `v/VolunteerApp.tsx`) 
 
 ### Task 13: Commit and push (after the user's yes)
 
-- [ ] **Step 1:** Show `git status` and the diff summary; ask the user.
-- [ ] **Step 2:** Commit (the `git mv` and `git rm` are already staged):
+- [x] **Step 1:** Show `git status` and the diff summary; ask the user.
+- [x] **Step 2:** Commit (the `git mv` and `git rm` are already staged):
 
 ```bash
 git add docs/expo-page-design.md docs/expo-page-plan.md \
@@ -1204,6 +1204,8 @@ git commit -m "Expo page /admin/expo (Overview, Orders, Support) out of Kit; sup
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 git push
 ```
+
+**Result (10 Dec 2026):** committed on the user's yes, then the push was rejected: main had three Raipur race-ready commits (feab39d, dff027b, 6fcb3cd). Rebased onto them. One conflict, `src/lib/notify.ts`: both sides added `resendWhatsAppConfirmation`. Kept ours (shares `loadForNotify` with `notifyRegistrationPaid`, can return `"no-phone"`); the public `api/bib/resend/route.ts` now checks `sent !== true` (it already refuses a runner with no phone first). `next build --webpack`, tsc and eslint clean on the combined tree. Pushed as **0dcf556**.
 
 ---
 
@@ -1241,3 +1243,4 @@ git push
 | 10 Dec | Task 9 done (redirects, the Counter gone, sidebar, Kit page corporate only), tsc + eslint clean |
 | 10 Dec | Task 10 done: tsc, eslint (32 files) and next build clean; /admin/expo dynamic |
 | 10 Dec | Task 11 done (read only): 3 fixes (pre-0038 orders' runners and BIB search from their lines; /v support intro); not seen: Cancel order panel, paging, Remarks with data |
+| 10 Dec | Task 12 Step 1 (0057 on production, 0 failed); Task 13: pushed 0dcf556 (rebased onto the Raipur race-ready commits, `notify.ts` conflict resolved) |
