@@ -3484,6 +3484,33 @@ iframe {
   color: #15803d;
   font-weight: 600;
 }
+/* "How to pin your BIB with the clips" video (BibClipsVideo) */
+.bib-clips {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.bib-clips h4 {
+  margin: 0;
+  font-size: 1rem;
+}
+.bib-clips .hi {
+  margin: 0.15rem 0 0.6rem;
+}
+/* Corporate / HR registrations: BIB and kit come from their company, not the venue */
+.bib-search-corporate {
+  margin: 0.6rem 0 0;
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  border-left: 4px solid var(--accent);
+  background: rgba(249, 180, 78, 0.16);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.bib-search-corporate .hi {
+  display: block;
+  margin-top: 0.25rem;
+}
 .bib-search-bib {
   flex: none;
   font-size: 1.5rem;

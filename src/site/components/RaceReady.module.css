@@ -220,3 +220,37 @@
   padding-top: clamp(32px, 5vw, 48px);
   border-top: 1px solid var(--line);
 }
+
+/* BIB clips video under the BIB collection cards */
+.clips {
+  max-width: 640px;
+  margin: 1.5rem auto 0;
+}
+
+/* "Venue & timings" card in the race tools grid: not a link, so no hover lift */
+.toolStatic:hover {
+  transform: none;
+  box-shadow: var(--shadow);
+}
+.venueActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+.venueActions .toolCta {
+  margin-top: 0;
+  padding-top: 0;
+  text-decoration: none;
+}
+.venueActions :global(.btn) {
+  padding: 8px 16px;
+  font-size: 0.9rem;
+}
+.clips :global(.bib-clips) {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}

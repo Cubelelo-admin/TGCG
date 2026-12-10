@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from "react";
 
-type Runner = { id: string; name: string; race: string; bib: string | null; phoneMasked: string | null };
+type Runner = { id: string; name: string; race: string; bib: string | null; phoneMasked: string | null; corporate?: boolean };
 type ResendState = { busy?: boolean; sentTo?: string; error?: string };
 
 // "Find your BIB number" card (Race Info, Race ready). The runner enters the mobile number used at
 // registration, gets a 6-digit code on WhatsApp (/api/otp/send, same as the registration form), and
 // /api/bib/lookup checks the code and returns the BIBs on that number and its group booking.
 // Each runner can then get their confirmation WhatsApp again (/api/bib/resend), sent to their own number.
-export default function BibSearch({ event }: { event: string }) {
+export default function BibSearch({ event, corporateViaHr = false }: { event: string; corporateViaHr?: boolean }) {
   const [step, setStep] = useState<"phone" | "code" | "done">("phone");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
@@ -189,6 +189,13 @@ export default function BibSearch({ event }: { event: string }) {
                       </span>
                       <span className="bib-search-bib">{r.bib ?? "Not allotted yet"}</span>
                     </div>
+                    {r.corporate && (
+                      <p className="bib-search-corporate">
+                        🏢 <strong>Corporate registration:</strong> your BIB and race kit will be given by your company HR,
+                        not at the BIB collection venue.
+                        <span className="hi">आपका BIB और किट आपकी कंपनी HR देगी, BIB कलेक्शन स्थान पर नहीं।</span>
+                      </p>
+                    )}
                     {r.phoneMasked && (
                       <div className="bib-search-resend">
                         {rs.sentTo ? (
@@ -234,6 +241,17 @@ export default function BibSearch({ event }: { event: string }) {
         <br />
         <span className="hi">किट लेते समय BIB वाला ईमेल / SMS और फ़ोटो ID दिखाएँ।</span>
       </p>
+
+      {corporateViaHr && (
+        <p className="bib-search-corporate">
+          🏢 <strong>Registered through your company / corporate?</strong> Your BIB and race kit will be given by your
+          company HR, <strong>not</strong> at the BIB collection venue. Please contact your HR.
+          <span className="hi">
+            अगर आपका पंजीकरण कंपनी / corporate के द्वारा हुआ है, तो आपका BIB और किट आपकी कंपनी HR देगी, BIB कलेक्शन स्थान पर
+            नहीं। कृपया अपने HR से संपर्क करें।
+          </span>
+        </p>
+      )}
     </article>
   );
 }

@@ -6,6 +6,7 @@ import FacilityIcon from "@/site/components/FacilityIcon";
 import VenueMap,{ directionsUrl, hasVenueMap } from "@/site/components/VenueMap";
 import BibSearch from "@/site/components/BibSearch";
 import BibVenue from "@/site/components/BibVenue";
+import BibClipsVideo from "@/site/components/BibClipsVideo";
 import type { EventConfig } from "@/site/content/types";
 import { allDayCalendarUrl, googleCalendarUrl, isPlaceholderTime, SITE_URL } from "@/site/lib/event";
 
@@ -234,13 +235,14 @@ export default function RaceInfoView({ e }: { e: EventConfig }) {
                     Collecting for someone else? Read the rules →
                   </Link>
                 )}
+                {e.bibCollection.clipsVideo && <BibClipsVideo id={e.bibCollection.clipsVideo} />}
               </>
             ) : (
               <p className="muted">Dates and venue will be announced closer to race day.</p>
             )}
           </article>
 
-          <BibSearch event={e.slug} />
+          <BibSearch event={e.slug} corporateViaHr={e.bibCollection?.corporateViaHr} />
 
           <article className="info-card reveal">
             <h3>Before you register</h3>

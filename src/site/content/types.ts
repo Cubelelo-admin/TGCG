@@ -147,6 +147,8 @@ export type EventConfig = {
     slots: { day: string; time: string }[];
     note?: string;
     noteHi?: string;
+    corporateViaHr?: boolean; // company / HR registrations get BIB + kit from their HR, not the venue (shown in "Find your BIB")
+    clipsVideo?: string; // YouTube id of the "how to use the BIB clips" video (Race Info BIB card, Race ready page)
   };
   pastResults?: PastEdition[]; // newest first
   // Editions with no published results, shown as their own tab, e.g. { label: "2020–21", after: 2022, note: "..." }

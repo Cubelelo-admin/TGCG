@@ -240,6 +240,8 @@ export const raipur: EventConfig = {
     note: "If you registered through your company / HR / corporate, collect your BIB from them — not from the venue above.",
     noteHi:
       "अगर आप का पंजीकरण आपकी कंपनी / HR / corporate के द्वारा हुआ है तो BIB वहीं पे मिलेगा, ऊपर दिए हुए स्थान मे नहीं। कृपया वहाँ संपर्क करें।",
+    corporateViaHr: true,
+    clipsVideo: "abkvxg_-cPA",
   },
   raceDay: {
     // From the course map (course-map/data/config.js → places)

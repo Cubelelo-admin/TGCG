@@ -4,6 +4,8 @@ import Link from "next/link";
 import Bi from "@/site/components/Bi";
 import BibSearch from "@/site/components/BibSearch";
 import BibVenue from "@/site/components/BibVenue";
+import BibClipsVideo from "@/site/components/BibClipsVideo";
+import { directionsUrl, hasVenueMap } from "@/site/components/VenueMap";
 import Image from "next/image";
 import PageHero from "@/site/components/PageHero";
 import { raceReady, type Pacer } from "@/site/content/raipur/race-ready";
@@ -53,17 +55,9 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
   const bib = e.bibCollection;
   const timed = e.races.filter((r) => r.start);
   const p = e.basePath;
+  const hasMap = hasVenueMap(e);
 
   const tools = [
-    {
-      icon: "⏱️",
-      title: "Race timings",
-      titleHi: "दौड़ का समय",
-      text: "Assembly, flag-off and cut-off time for every race. Races start on the dot.",
-      href: `${p}/race-info#timings`,
-      cta: "See all timings",
-      times: true,
-    },
     {
       icon: "🗺️",
       title: "Course map",
@@ -127,13 +121,14 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
       <PageHero
         eyebrow={`${e.shortName} ${e.edition} · ${e.dateLabel}`}
         title="You're registered. Get race-ready."
-        subtitle="Your BIB number, where to collect it, your pacers and ambassadors, and the tools to plan your race. पंजीकरण के बाद की पूरी जानकारी।"
+        subtitle="Your BIB number, where to collect it, the race venue, your pacers and ambassadors, and the tools to plan your race. पंजीकरण के बाद की पूरी जानकारी।"
       >
         <nav className="jump-links" aria-label="On this page">
           <a href="#your-bib">Your BIB number</a>
           <a href="#collect">BIB collection</a>
           <a href="#pacers">Pacers</a>
           <a href="#ambassadors">Ambassadors</a>
+          <a href="#venue">Venue &amp; timings</a>
           <a href="#tools">Race tools</a>
         </nav>
       </PageHero>
@@ -173,7 +168,7 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
                 No confirmation? Message us on WhatsApp ↗
               </a>
             </article>
-            <BibSearch event={e.slug} />
+            <BibSearch event={e.slug} corporateViaHr={bib?.corporateViaHr} />
           </div>
         </div>
       </section>
@@ -237,6 +232,11 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
             </div>
           ) : (
             <p className="muted center">Dates and venue will be announced closer to race day.</p>
+          )}
+          {bib?.clipsVideo && (
+            <div className={`info-card ${s.clips} reveal`}>
+              <BibClipsVideo id={bib.clipsVideo} />
+            </div>
           )}
         </div>
       </section>
@@ -310,6 +310,42 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
             <p className="muted">Everything else you need before race day, in one place.</p>
           </div>
           <div className={s.tools}>
+            {/* Race venue + start times: a card, not a link, so it can hold the Directions button */}
+            <article className={`${s.tool} ${s.toolStatic} reveal`} id="venue">
+              <span className={s.toolIcon} aria-hidden="true">
+                📍
+              </span>
+              <h3>
+                <Bi en="Venue & timings" hi="स्थान और समय" />
+              </h3>
+              <p>
+                <strong>{e.venue.name}</strong>, {e.venue.detail}
+                <br />
+                <span className="muted">
+                  {e.dateLabel} · every race starts and finishes here. Races start on the dot.
+                </span>
+              </p>
+              {timed.length > 0 && (
+                <ul className={s.times}>
+                  {timed.map((r) => (
+                    <li key={r.slug}>
+                      <span>{r.distance}</span>
+                      <strong>{r.start}</strong>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className={s.venueActions}>
+                {hasMap && (
+                  <a href={directionsUrl(e)} target="_blank" rel="noopener noreferrer" className="btn btn-dark">
+                    Directions ↗
+                  </a>
+                )}
+                <Link href={`${p}/race-info#timings`} className={s.toolCta}>
+                  All timings →
+                </Link>
+              </div>
+            </article>
             {tools.map((t) => (
               <Link key={t.href} href={t.href} className={`${s.tool} reveal`}>
                 <span className={s.toolIcon} aria-hidden="true">
@@ -319,16 +355,6 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
                   <Bi en={t.title} hi={t.titleHi} />
                 </h3>
                 <p className="muted">{t.text}</p>
-                {"times" in t && t.times && timed.length > 0 && (
-                  <ul className={s.times}>
-                    {timed.map((r) => (
-                      <li key={r.slug}>
-                        <span>{r.distance}</span>
-                        <strong>{r.start}</strong>
-                      </li>
-                    ))}
-                  </ul>
-                )}
                 <span className={s.toolCta}>{t.cta} →</span>
               </Link>
             ))}

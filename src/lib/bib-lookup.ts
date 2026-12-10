@@ -82,6 +82,7 @@ export type BibRunner = {
   race: string;
   bib: string | null;
   phoneMasked: string | null; // where a resent confirmation goes, e.g. "••••••3210"
+  corporate: boolean; // company / HR registration: BIB and kit come from their HR, not the BIB collection venue
 };
 
 type Row = {
@@ -90,10 +91,11 @@ type Row = {
   bib_number: string | null;
   group_id: string | null;
   phone: string | null;
+  kit_channel: string | null;
   ticket_categories: { name: string } | { name: string }[] | null;
 };
 
-const SELECT = "id, full_name, bib_number, group_id, phone, ticket_categories(name), events!inner(slug)";
+const SELECT = "id, full_name, bib_number, group_id, phone, kit_channel, ticket_categories(name), events!inner(slug)";
 
 /** Paid registrations on this phone for the event, plus everyone in the same group booking. Null on a DB error. */
 export async function findRunners(supabase: Supabase, phone: string, eventSlug: string): Promise<BibRunner[] | null> {
@@ -131,6 +133,7 @@ export async function findRunners(supabase: Supabase, phone: string, eventSlug: 
         race: cat?.name ?? "",
         bib: r.bib_number,
         phoneMasked: r.phone ? `••••••${r.phone.slice(-4)}` : null,
+        corporate: r.kit_channel === "corporate",
       };
     })
     .sort((a, b) => (a.bib ?? "").localeCompare(b.bib ?? ""));
