@@ -94,6 +94,30 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
           },
         ]
       : []),
+    ...(e.facilities
+      ? [
+          {
+            icon: "🎽",
+            title: "Facilities for all participants",
+            titleHi: "सभी श्रेणी में प्रतिभागी को मिलने वाली सुविधा",
+            text: "Medal, timing chip, dry-fit T-shirt, breakfast and everything else every runner gets.",
+            href: `${p}/race-info#facilities`,
+            cta: "See all facilities",
+          },
+        ]
+      : []),
+    ...(e.prizes
+      ? [
+          {
+            icon: "💰",
+            title: "Prize money",
+            titleHi: "नकद पुरस्कार",
+            text: "Run fast, win big. Prize money for the competitive category, same amount for men and women.",
+            href: `${p}/races#prizes`,
+            cta: "See prize money",
+          },
+        ]
+      : []),
     ...(e.nav.some((n) => n.href === "/training")
       ? [
           {
