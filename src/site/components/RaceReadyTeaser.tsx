@@ -9,7 +9,7 @@ export default function RaceReadyTeaser({ e }: { e: EventConfig }) {
   const items = [
     { icon: "🔢", title: "Your BIB number", text: "When and how you get it", hash: "#your-bib" },
     { icon: "📍", title: "BIB collection", text: "Venue, dates & what to bring", hash: "#collect" },
-    { icon: "🎈", title: "Meet the pacers", text: "Run with your target time", hash: "#pacers" },
+    { icon: "🎈", title: "Pacers & ambassadors", text: "Run with your target time", hash: "#pacers" },
     { icon: "⏱️", title: "Timings, course & pace", text: "Plan your race", hash: "#tools" },
   ];
 

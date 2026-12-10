@@ -170,7 +170,8 @@ export default function HomeView({ e }: { e: EventConfig }) {
         </section>
       )}
 
-      {/* ---------- Training program (same spot as on tgcg.run) ---------- */}
+      {/* ---------- Training program (same spot as on tgcg.run); only for events with a Training page in the menu ---------- */}
+      {e.nav.some((n) => n.href === "/training") && (
       <section className="section">
         <div className={`container ${e.training?.video ? "split" : "narrow center"}`}>
           {e.training?.video && <YouTube id={e.training.video} title={`${e.shortName} training program`} vertical />}
@@ -187,6 +188,7 @@ export default function HomeView({ e }: { e: EventConfig }) {
           </div>
         </div>
       </section>
+      )}
 
       {/* "Previous editions / Memories from the road" photo strip removed on request; the gallery page is still in the menu. */}
 

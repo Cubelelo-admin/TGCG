@@ -82,7 +82,6 @@ export const raipur: EventConfig = {
     { href: "/pace-calculator", label: "Pace Calculator", labelHi: "पेस कैलकुलेटर" },
     { href: "/gallery", label: "Gallery", labelHi: "गैलरी" },
     { href: "/comrades-qualifier", label: "Comrades Qualifier", more: true },
-    { href: "/training", label: "Training", labelHi: "ट्रेनिंग", more: true },
     { href: "/rules", label: "Rules & FAQ", labelHi: "नियम", more: true },
     { href: "/results", label: "Results & Certificates", labelHi: "परिणाम", more: true },
     { href: "/contact", label: "Contact", labelHi: "संपर्क", more: true },
@@ -281,10 +280,6 @@ export const raipur: EventConfig = {
         hi: "ज़रूरत का सामान साथ लाएँ और अपना सामान सुरक्षित रखें। किसी भी नुकसान या चोरी के लिए आयोजक ज़िम्मेदार नहीं हैं।",
       },
     ],
-  },
-  training: {
-    video: "1HuNJn3iaGU",
-    intro: "Get race-ready with the LetsRun team before race day. It's free.",
   },
   facilities: [
     { en: "Finisher medal", hi: "मेडल" },

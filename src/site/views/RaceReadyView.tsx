@@ -1,15 +1,53 @@
-// "Race ready" page for registered runners (/raipur/race-ready): BIB number, BIB collection, pacers, race tools.
+// "Race ready" page for registered runners (/raipur/race-ready): BIB number, BIB collection, pacers, ambassadors, race tools.
 
 import Link from "next/link";
 import Bi from "@/site/components/Bi";
 import BibSearch from "@/site/components/BibSearch";
 import BibVenue from "@/site/components/BibVenue";
-import { InstagramPosts } from "@/site/components/Instagram";
+import Image from "next/image";
 import PageHero from "@/site/components/PageHero";
-import { raceReady } from "@/site/content/raipur/race-ready";
+import { raceReady, type Pacer } from "@/site/content/raipur/race-ready";
 import type { EventConfig } from "@/site/content/types";
 import { waLink } from "@/site/lib/event";
 import s from "@/site/components/RaceReady.module.css";
+
+const RACE_KM: Record<Pacer["race"], number> = { "42K": 42.195, "21K": 21.0975, "10K": 10 };
+const RACE_LABEL: Record<Pacer["race"], string> = { "42K": "Full marathon · 42 KM", "21K": "Half marathon · 21 KM", "10K": "10 KM" };
+
+// "4:30" → "6:24 /km"
+function pacePerKm(p: Pacer) {
+  const [h, m] = p.time.split(":").map(Number);
+  const secPerKm = Math.round(((h * 60 + m) * 60) / RACE_KM[p.race]);
+  return `${Math.floor(secPerKm / 60)}:${String(secPerKm % 60).padStart(2, "0")} /km`;
+}
+
+function PacerCards({ pacers }: { pacers: Pacer[] }) {
+  const order = ["42K", "21K", "10K"];
+  const sorted = [...pacers].sort((a, b) => order.indexOf(a.race) - order.indexOf(b.race) || a.time.localeCompare(b.time));
+  return (
+    <ul className={s.pacers}>
+      {sorted.map((p) => (
+        <li key={p.reel}>
+          <a href={p.reel} target="_blank" rel="noopener noreferrer" className={`${s.pacer} reveal`}>
+            <span className={s.pacerThumb}>
+              <Image src={p.thumb} alt={`${p.name}, pacer`} width={360} height={640} sizes="(max-width: 600px) 45vw, 220px" />
+              <span className={s.pacerPlay} aria-hidden="true">
+                ▶
+              </span>
+            </span>
+            <span className={s.pacerBody}>
+              <span className={s.pacerRace}>{RACE_LABEL[p.race]}</span>
+              <strong className={s.pacerTime}>{p.time} hrs</strong>
+              <span className={s.pacerName}>{p.name}</span>
+              <span className="muted">{pacePerKm(p)}</span>
+              <span className={s.pacerCta}>Watch reel ↗</span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default function RaceReadyView({ e }: { e: EventConfig }) {
   const bib = e.bibCollection;
@@ -62,14 +100,18 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
           },
         ]
       : []),
-    {
-      icon: "🏃",
-      title: "Free training",
-      titleHi: "ट्रेनिंग",
-      text: "Training sessions and videos by the LetsRun team for the weeks before the race.",
-      href: `${p}/training`,
-      cta: "Start training",
-    },
+    ...(e.nav.some((n) => n.href === "/training")
+      ? [
+          {
+            icon: "🏃",
+            title: "Free training",
+            titleHi: "ट्रेनिंग",
+            text: "Training sessions and videos by the LetsRun team for the weeks before the race.",
+            href: `${p}/training`,
+            cta: "Start training",
+          },
+        ]
+      : []),
     {
       icon: "🥇",
       title: "Results & certificate",
@@ -85,12 +127,13 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
       <PageHero
         eyebrow={`${e.shortName} ${e.edition} · ${e.dateLabel}`}
         title="You're registered. Get race-ready."
-        subtitle="Your BIB number, where to collect it, your pacers and the tools to plan your race. पंजीकरण के बाद की पूरी जानकारी।"
+        subtitle="Your BIB number, where to collect it, your pacers and ambassadors, and the tools to plan your race. पंजीकरण के बाद की पूरी जानकारी।"
       >
         <nav className="jump-links" aria-label="On this page">
           <a href="#your-bib">Your BIB number</a>
           <a href="#collect">BIB collection</a>
           <a href="#pacers">Pacers</a>
+          <a href="#ambassadors">Ambassadors</a>
           <a href="#tools">Race tools</a>
         </nav>
       </PageHero>
@@ -210,7 +253,7 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
               <span className="hi">अपने लक्ष्य समय वाले पेसर के साथ दौड़ें।</span>
             </p>
           </div>
-          <InstagramPosts posts={raceReady.pacerReels} />
+          <PacerCards pacers={raceReady.pacers} />
           <p className="center muted mt">
             More pacers are being announced on{" "}
             <a href={e.instagram?.url ?? "https://www.instagram.com/tgcg.run/"} target="_blank" rel="noopener noreferrer" className="link">
@@ -222,6 +265,39 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
             </Link>
             .
           </p>
+
+          {raceReady.ambassadors.length > 0 && (
+            <div className={s.subsection} id="ambassadors">
+              <div className="section-head reveal">
+                <p className="eyebrow">TGCG ambassadors · एंबेसडर</p>
+                <h2>Meet our race ambassadors</h2>
+                <p className="muted">
+                  Runners from Chhattisgarh&apos;s running community who&apos;ll be out on the course with you. Say hello on
+                  race day!{" "}
+                  <span className="hi">रेस डे पर हमारे एंबेसडर से ज़रूर मिलें।</span>
+                </p>
+              </div>
+              <ul className={s.pacers}>
+                {raceReady.ambassadors.map((a) => (
+                  <li key={a.reel}>
+                    <a href={a.reel} target="_blank" rel="noopener noreferrer" className={`${s.pacer} reveal`}>
+                      <span className={s.pacerThumb}>
+                        <Image src={a.thumb} alt={`${a.name}, TGCG ambassador`} width={360} height={640} sizes="(max-width: 600px) 45vw, 220px" />
+                        <span className={s.pacerPlay} aria-hidden="true">
+                          ▶
+                        </span>
+                      </span>
+                      <span className={s.pacerBody}>
+                        <span className={s.pacerRace}>TGCG Ambassador</span>
+                        <strong className={s.pacerName}>{a.name}</strong>
+                        <span className={s.pacerCta}>Watch reel ↗</span>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </section>
 

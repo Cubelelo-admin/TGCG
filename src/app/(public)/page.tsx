@@ -62,7 +62,7 @@ export default function ChooseEvent() {
         <div className="container chooser-ready-wrap reveal">
           <Link href="/raipur/race-ready" className="chooser-ready" data-event="raipur">
             <span className="chooser-ready-icon" aria-hidden="true">
-              🏃
+              <Image src="/LR_profile_pic.png" alt="" width={56} height={56} />
             </span>
             <span className="chooser-ready-text">
               <strong>

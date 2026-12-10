@@ -24,7 +24,7 @@ export default async function InstagramSection({ e, photos = [] }: { e: EventCon
               <p className="eyebrow">{feed.length ? "Latest on Instagram" : "Follow on Instagram"}</p>
               <h2 className="ig-handle">{ig.handle}</h2>
               <p className="muted">
-                Training tips, route reveals, race-day photos and reels from {e.shortName}.{" "}
+                Route reveals, race-day photos and reels from {e.shortName}.{" "}
                 <span className="hi">हमें इंस्टाग्राम पर फ़ॉलो करें।</span>
               </p>
             </div>

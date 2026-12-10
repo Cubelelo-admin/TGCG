@@ -125,6 +125,7 @@ async function GroupTicket({ group }: { group: GroupSummary }) {
       <ActionButtons
         waGroupLinks={waGroupLinks}
         raceBookletHref={profile.raceBookletHref}
+        raceReadyHref={profile.raceReadyHref}
         bibCollection={profile.bibCollection}
       />
 

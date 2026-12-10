@@ -45,3 +45,6 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# Raipur PDF guide intermediates (the PDF itself sits in scripts/raipur-guide/out/)
+scripts/raipur-guide/out/build/

@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 
-type Runner = { name: string; race: string; bib: string | null };
+type Runner = { id: string; name: string; race: string; bib: string | null; phoneMasked: string | null };
+type ResendState = { busy?: boolean; sentTo?: string; error?: string };
 
 // "Find your BIB number" card (Race Info, Race ready). The runner enters the mobile number used at
 // registration, gets a 6-digit code on WhatsApp (/api/otp/send, same as the registration form), and
 // /api/bib/lookup checks the code and returns the BIBs on that number and its group booking.
+// Each runner can then get their confirmation WhatsApp again (/api/bib/resend), sent to their own number.
 export default function BibSearch({ event }: { event: string }) {
   const [step, setStep] = useState<"phone" | "code" | "done">("phone");
   const [phone, setPhone] = useState("");
@@ -15,6 +17,7 @@ export default function BibSearch({ event }: { event: string }) {
   const [error, setError] = useState("");
   const [resendIn, setResendIn] = useState(0);
   const [runners, setRunners] = useState<Runner[]>([]);
+  const [resend, setResend] = useState<Record<string, ResendState>>({});
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -72,10 +75,29 @@ export default function BibSearch({ event }: { event: string }) {
     }
   }
 
+  async function resendConfirmation(id: string) {
+    setResend((r) => ({ ...r, [id]: { busy: true } }));
+    try {
+      const { ok, data } = await post("/api/bib/resend", { phone, code, event, registrationId: id });
+      if (!ok && data.expired) {
+        // The WhatsApp code is valid for 10 minutes; after that, start again with a new code.
+        reset();
+        return setError("Your code has expired. Get a new code to resend the confirmation.");
+      }
+      setResend((r) => ({
+        ...r,
+        [id]: ok ? { sentTo: data.sentTo } : { error: data.error ?? "Could not send. Please try again." },
+      }));
+    } catch {
+      setResend((r) => ({ ...r, [id]: { error: "No connection. Please try again." } }));
+    }
+  }
+
   function reset() {
     setStep("phone");
     setCode("");
     setRunners([]);
+    setResend({});
     setError("");
   }
 
@@ -156,15 +178,37 @@ export default function BibSearch({ event }: { event: string }) {
         <div aria-live="polite">
           {runners.length ? (
             <ul className="bib-search-results">
-              {runners.map((r, i) => (
-                <li key={`${r.bib}-${i}`}>
-                  <span>
-                    <strong>{r.name}</strong>
-                    <span className="muted">{r.race}</span>
-                  </span>
-                  <span className="bib-search-bib">{r.bib ?? "Not allotted yet"}</span>
-                </li>
-              ))}
+              {runners.map((r) => {
+                const rs = resend[r.id] ?? {};
+                return (
+                  <li key={r.id}>
+                    <div className="bib-search-row">
+                      <span>
+                        <strong>{r.name}</strong>
+                        <span className="muted">{r.race}</span>
+                      </span>
+                      <span className="bib-search-bib">{r.bib ?? "Not allotted yet"}</span>
+                    </div>
+                    {r.phoneMasked && (
+                      <div className="bib-search-resend">
+                        {rs.sentTo ? (
+                          <span className="bib-search-sent">✓ Confirmation sent on WhatsApp to {rs.sentTo}</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="bib-search-textbtn"
+                            onClick={() => resendConfirmation(r.id)}
+                            disabled={rs.busy}
+                          >
+                            {rs.busy ? "Sending…" : `Resend confirmation on WhatsApp (${r.phoneMasked})`}
+                          </button>
+                        )}
+                        {rs.error && <span className="bib-search-error">{rs.error}</span>}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <p className="note">

@@ -85,6 +85,39 @@ export async function notifyRegistrationPaid(registrationId: string) {
   ]);
 }
 
+/**
+ * WhatsApp-only resend of the registration confirmation, to the runner's own phone on file
+ * (same template, BIB and QR-ticket button as notifyRegistrationPaid). Used by the public
+ * "Find your BIB" card after the searcher has proved the number with a WhatsApp code.
+ * Returns false when there's no phone, no campaign, or the send failed (logged either way).
+ */
+export async function resendWhatsAppConfirmation(registrationId: string): Promise<boolean> {
+  const supabase = createServiceClient();
+
+  const { data } = await supabase
+    .from("registrations")
+    .select(
+      "id, full_name, email, phone, phone_country_code, amount_inr, registration_code, bib_number, ticket_categories(name), registration_groups(booking_code), events(slug)"
+    )
+    .eq("id", registrationId)
+    .maybeSingle();
+
+  const registration = data as unknown as
+    | (RegistrationForNotify & {
+        registration_groups?: { booking_code: string | null } | null;
+        events?: { slug: string } | null;
+      })
+    | null;
+  if (!registration) return false;
+
+  return sendWhatsAppConfirmation(
+    supabase,
+    registration,
+    registration.registration_groups?.booking_code ?? null,
+    getEventProfile(registration.events?.slug)
+  );
+}
+
 type GroupForNotify = {
   id: string;
   organizer_full_name: string | null;

@@ -39,6 +39,8 @@ export type EventProfile = {
    * Admin → Configuration → Race Assets), or null to hide the button.
    */
   raceBookletHref: string | null;
+  /** The ticket page's "Get Race Ready" button (public race-ready page: BIB number, BIB collection, pacers, timings). null keeps the BIB collection popup. */
+  raceReadyHref: string | null;
   /** Whether the ticket page shows the WhatsApp group picker (configured under Admin → Configuration, TGCG 2026 only for now). */
   showWaGroups: boolean;
   /**
@@ -86,6 +88,7 @@ const PROFILES: Record<string, EventProfile> = {
       mapsUrl: "https://maps.app.goo.gl/yWgNTQfqKScXoh917",
     },
     raceBookletHref: "/api/assets/race-information",
+    raceReadyHref: "/raipur/race-ready",
     showWaGroups: true,
     aisensyRegistrationCampaignEnv: "AISENSY_REGISTRATION_CAMPAIGN",
     aisensyBookingSummaryCampaignEnv: "AISENSY_BOOKING_SUMMARY_CAMPAIGN",
@@ -106,6 +109,7 @@ const PROFILES: Record<string, EventProfile> = {
     ticketDate: { day: "07", month: "FEB", year: "2027", weekday: "SUNDAY" },
     bibCollection: null, // TODO: schedule + venue + maps link once the organiser confirms them
     raceBookletHref: "/api/assets/raigarh-race-information", // the race-info page until its PDF is uploaded
+    raceReadyHref: null, // no race-ready page for Raigarh yet: the ticket page shows the BIB collection popup
     showWaGroups: false,
     aisensyRegistrationCampaignEnv: "AISENSY_REGISTRATION_CAMPAIGN_RAIGARH",
     aisensyBookingSummaryCampaignEnv: "AISENSY_BOOKING_SUMMARY_CAMPAIGN_RAIGARH",

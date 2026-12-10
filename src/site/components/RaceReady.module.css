@@ -128,3 +128,95 @@
   font-size: 0.88rem;
   opacity: 0.85;
 }
+
+/* Pacer cards: saved reel cover + name, race, target time, pace. Two per row on phones. */
+.pacers {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 45%), 1fr));
+  gap: 16px;
+}
+.pacer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--white);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  text-decoration: none;
+  color: inherit;
+  transition:
+    transform 0.2s var(--ease),
+    box-shadow 0.2s ease;
+}
+.pacer:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lg);
+}
+.pacerThumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: var(--sand);
+}
+.pacerThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.pacerPlay {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+}
+.pacerBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px 14px;
+  flex: 1;
+}
+.pacerRace {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--primary);
+}
+.pacerTime {
+  font-size: 1.5rem;
+  line-height: 1.15;
+}
+.pacerName {
+  font-weight: 600;
+}
+.pacerBody .muted {
+  font-size: 0.85rem;
+}
+.pacerCta {
+  margin-top: auto;
+  padding-top: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--brand-2);
+}
+
+/* Second block inside a section (ambassadors under pacers) */
+.subsection {
+  margin-top: clamp(48px, 7vw, 80px);
+  padding-top: clamp(32px, 5vw, 48px);
+  border-top: 1px solid var(--line);
+}

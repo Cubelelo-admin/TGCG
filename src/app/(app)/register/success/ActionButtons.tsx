@@ -56,10 +56,13 @@ export type WaGroupLinks = {
 export default function ActionButtons({
   waGroupLinks,
   raceBookletHref,
+  raceReadyHref,
   bibCollection,
 }: {
   waGroupLinks: WaGroupLinks;
   raceBookletHref: string | null;
+  /** Public race-ready page (BIB number, BIB collection, pacers, timings); replaces the BIB collection popup button. */
+  raceReadyHref: string | null;
   bibCollection: BibCollectionInfo | null;
 }) {
   const [bibOpen, setBibOpen] = useState(false);
@@ -91,7 +94,21 @@ export default function ActionButtons({
           Race Booklet &amp; FAQ
         </a>
       )}
-      {bibCollection && (
+      {raceReadyHref ? (
+        <a
+          href={raceReadyHref}
+          target="_blank"
+          rel="noopener"
+          className="flex min-h-[50px] w-full flex-col items-center justify-center rounded-full px-4 py-1.5 text-center text-white"
+          style={{ background: ACCENT }}
+        >
+          <span className="flex items-center gap-2 text-sm font-bold">
+            <PinIcon />
+            Get Race Ready
+          </span>
+          <span className="text-[11px] font-medium opacity-90">BIB number &amp; collection · pacers · race timings</span>
+        </a>
+      ) : bibCollection && (
         <button
           type="button"
           onClick={() => setBibOpen(true)}
