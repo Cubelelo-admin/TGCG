@@ -82,6 +82,49 @@
   font-weight: 600;
   color: var(--brand-2);
 }
+/* Main link + optional second link (Rules & FAQ / directions) at the bottom of a card */
+.tool {
+  position: relative;
+}
+.toolLinks {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.toolLinks .toolCta {
+  margin-top: 0;
+  padding-top: 0;
+  text-decoration: none;
+}
+/* The main link covers the whole card, so the card stays clickable */
+.toolMain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+}
+.toolMore {
+  position: relative;
+  z-index: 1;
+  font-size: 0.86rem;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.toolMore:hover {
+  color: var(--brand-2);
+}
+/* 4 columns on wide screens; when the last row would have only 2 cards, they span 2 columns each */
+@media (min-width: 1100px) {
+  .tools {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .toolWide {
+    grid-column: span 2;
+  }
+}
 .times {
   list-style: none;
   padding: 0;
@@ -231,6 +274,30 @@
 .toolStatic:hover {
   transform: none;
   box-shadow: var(--shadow);
+}
+.venueCard {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 18px 40px;
+  align-items: center;
+}
+.venueInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.venueTimes {
+  margin: 0;
+  font-size: 1rem;
+}
+.venueTimes li {
+  padding: 8px 0;
+}
+@media (max-width: 720px) {
+  .venueCard {
+    grid-template-columns: 1fr;
+  }
 }
 .venueActions {
   display: flex;

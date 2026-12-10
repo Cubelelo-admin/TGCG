@@ -13,6 +13,8 @@ export type Ambassador = { name: string; reel: string; thumb: string };
 export const raceReady = {
   // BIB confirmation message (see docs/after-registration-text-flow.md, step 3)
   bibMessageDay: "17 December 2026",
+  // Results & race photos card (from Rules: official photographer, photos 1 week after race day)
+  photos: "Race photos by Wedding Gatha, the official photographer, will be available to buy and download 1 week after race day.",
 
   // Pacers announced on @tgcg.run. To add one: save the reel cover as public/events/raipur/pacers/<reel id>.jpg
   // and add a line here. Cards are sorted by race, then by finish time.

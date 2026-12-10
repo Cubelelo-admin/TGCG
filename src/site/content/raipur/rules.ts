@@ -100,6 +100,22 @@ export const raipurRules: EventRules = {
       ],
     },
     {
+      id: "baggage-lost-found",
+      title: "Baggage counter & lost and found",
+      titleHi: "सामान काउंटर और खोया-पाया",
+      items: [
+        "The baggage counter and the lost & found desk are at the same spot, near the Start / Finish at CBD Square.",
+        "The baggage counter opens at 3:00 AM and closes at 11:00 AM. Bags not collected by closing time go to the lost & found desk.",
+        "Only registered runners can leave a bag. Show your BIB when you drop it; you get a tag with your BIB number.",
+        "Show the same BIB and tag to collect your bag. Bags are only given back to the runner whose BIB is on the tag.",
+        "One small bag per runner. Don't leave valuables, cash, jewellery, laptops or phones in the bag.",
+        "The organisers are not responsible for any loss of or damage to items left at the counter.",
+        "Not allowed: anything dangerous, liquids in open containers, or food that can spoil. Volunteers may check bags.",
+        "Lost & found: things found at the venue or on the course are handed in here on race day. After race day, message us on WhatsApp at 8305387786 within 3 days with a description. Unclaimed items are given away after 10 days.",
+      ],
+      link: { href: "https://www.google.com/maps/dir/?api=1&destination=21.16655,81.77291", label: "Directions to the baggage counter ↗" },
+    },
+    {
       id: "protests",
       title: "Protests & appeals",
       titleHi: "आपत्ति",

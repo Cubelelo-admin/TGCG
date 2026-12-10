@@ -220,6 +220,26 @@ export default function RaceDayView({ e }: { e: EventConfig }) {
                   )}
                 </p>
               )}
+              {e.raceDay?.baggageCounter && (
+                <p>
+                  <a
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${e.raceDay.baggageCounter.lat},${e.raceDay.baggageCounter.lng}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="link"
+                  >
+                    Baggage counter directions ↗
+                  </a>
+                  {e.rules?.sections.some((s) => s.id === "baggage-lost-found") && (
+                    <>
+                      {" · "}
+                      <Link href={`${e.basePath}/rules#baggage-lost-found`} className="link">
+                        Baggage &amp; lost and found rules →
+                      </Link>
+                    </>
+                  )}
+                </p>
+              )}
               {e.raceDay?.parking?.length || e.raceDay?.bagDrop ? null : (
                 <p className="muted">Parking and bag-drop details will be shared on WhatsApp before race day.</p>
               )}
@@ -233,8 +253,42 @@ export default function RaceDayView({ e }: { e: EventConfig }) {
         </div>
       </section>
 
+      {/* What to wear and bring */}
+      {e.raceDay?.wearBring && (
+        <section className="section" id="wear">
+          <div className="container">
+            <div className="section-head reveal">
+              <p className="eyebrow">Wear &amp; bring · क्या पहनें, क्या लाएँ</p>
+              <h2>What to wear and bring</h2>
+            </div>
+            <div className="info-grid">
+              {e.raceDay.wearBring.map((g) => (
+                <article key={g.title} className="info-card reveal">
+                  <h3>
+                    {g.icon} {g.title}
+                  </h3>
+                  {g.titleHi && <p className="hi">{g.titleHi}</p>}
+                  <ul className="plain">
+                    {g.items.map((it) => (
+                      <li key={it.en}>{it.hi ? <Bi en={it.en} hi={it.hi} stack /> : it.en}</li>
+                    ))}
+                  </ul>
+                </article>
+              ))}
+            </div>
+            {e.bibCollection?.clipsVideo && (
+              <p className="center mt">
+                <Link href={`${e.basePath}/race-info#bib`} className="link">
+                  📌 Watch: how to pin your BIB with the clips →
+                </Link>
+              </p>
+            )}
+          </div>
+        </section>
+      )}
+
       {/* Venue + weather */}
-      <section className="section">
+      <section className={`section ${e.raceDay?.wearBring ? "section-sand" : ""}`}>
         <div className={`container ${hasMap ? "split split-top" : ""}`}>
           <div className="reveal">
             <p className="eyebrow">Venue</p>

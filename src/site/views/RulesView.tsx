@@ -81,6 +81,16 @@ export default function RulesView({ e }: { e: EventConfig }) {
                   See the prize amounts →
                 </Link>
               )}
+              {s.link &&
+                (/^https?:/.test(s.link.href) ? (
+                  <a href={s.link.href} target="_blank" rel="noopener noreferrer" className="link">
+                    {s.link.label}
+                  </a>
+                ) : (
+                  <Link href={`${e.basePath}${s.link.href}`} className="link">
+                    {s.link.label}
+                  </Link>
+                ))}
               {s.id === "bib-collection" && (
                 <Link href={`${e.basePath}/race-info#bib`} className="link">
                   BIB collection dates &amp; venue →

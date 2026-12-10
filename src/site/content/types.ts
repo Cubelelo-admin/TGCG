@@ -83,6 +83,7 @@ export type RulesSection = {
   titleHi?: string;
   intro?: string;
   items: string[];
+  link?: { href: string; label: string }; // shown under the list; http(s) links open in a new tab, others are relative to the event
 };
 export type FaqItem = { q: string; a: string | string[]; link?: { href: string; label: string } }; // link href is relative to the event (e.g. "/races#fees")
 export type FaqGroup = { title: string; titleHi?: string; items: FaqItem[] };
@@ -166,6 +167,9 @@ export type EventConfig = {
     // The start-location line is added automatically from venue; the course lines come from each race's courseNote.
     points?: { en: string; hi?: string; strong?: boolean }[];
     tracksIntro?: { en: string; hi?: string }[]; // e.g. "2 different tracks this year", shown above the per-race course lines
+    baggageCounter?: { lat: number; lng: number; hours?: string }; // baggage counter + lost & found pin and opening hours (Race day, Race ready, Rules)
+    // "What to wear and bring" on the race-day page (#wear), one card per group
+    wearBring?: { icon: string; title: string; titleHi?: string; items: { en: string; hi?: string }[] }[];
   };
   training?: {
     video?: string;

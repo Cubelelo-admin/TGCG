@@ -51,13 +51,70 @@ function PacerCards({ pacers }: { pacers: Pacer[] }) {
   );
 }
 
+type ToolLink = { href: string; label: string; external?: boolean };
+type Tool = {
+  icon: string;
+  title: string;
+  titleHi: string;
+  text: string;
+  href: string;
+  cta: string;
+  external?: boolean; // opens in a new tab (PDF)
+  more?: ToolLink; // small second link (Rules & FAQ, directions) under the main one
+};
+
+// The card's main link covers the whole card (s.toolMain::after); the "more" link sits above it.
+function ToolCard({ t, wide }: { t: Tool; wide?: boolean }) {
+  const more = t.more;
+  return (
+    <article className={`${s.tool} ${wide ? s.toolWide : ""} reveal`}>
+      <span className={s.toolIcon} aria-hidden="true">
+        {t.icon}
+      </span>
+      <h3>
+        <Bi en={t.title} hi={t.titleHi} />
+      </h3>
+      <p className="muted">{t.text}</p>
+      <div className={s.toolLinks}>
+        {t.external ? (
+          <a href={t.href} target="_blank" rel="noopener noreferrer" className={`${s.toolCta} ${s.toolMain}`}>
+            {t.cta} ↗
+          </a>
+        ) : (
+          <Link href={t.href} className={`${s.toolCta} ${s.toolMain}`}>
+            {t.cta} →
+          </Link>
+        )}
+        {more &&
+          (more.external ? (
+            <a href={more.href} target="_blank" rel="noopener noreferrer" className={s.toolMore}>
+              {more.label} ↗
+            </a>
+          ) : (
+            <Link href={more.href} className={s.toolMore}>
+              {more.label} →
+            </Link>
+          ))}
+      </div>
+    </article>
+  );
+}
+
 export default function RaceReadyView({ e }: { e: EventConfig }) {
   const bib = e.bibCollection;
   const timed = e.races.filter((r) => r.start);
   const p = e.basePath;
   const hasMap = hasVenueMap(e);
 
-  const tools = [
+  // Extra links to the Rules & FAQ page, only when that section / the FAQ exists
+  const hasRule = (id: string) => !!e.rules?.sections.some((r) => r.id === id);
+  const hasFaq = !!e.rules?.faq.length;
+  const faqLink = (label: string): ToolLink | undefined => (hasFaq ? { href: `${p}/rules#faq`, label } : undefined);
+  const ruleLink = (id: string, label: string): ToolLink | undefined =>
+    hasRule(id) ? { href: `${p}/rules#${id}`, label } : undefined;
+  const baggage = e.raceDay?.baggageCounter;
+
+  const tools: Tool[] = [
     {
       icon: "🗺️",
       title: "Course map",
@@ -65,6 +122,7 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
       text: "Interactive route for your race: water stations, U-turns, medical points and toilets.",
       href: `${p}/course-map`,
       cta: "Open the course map",
+      more: faqLink("Toilets, water & medical FAQ"),
     },
     {
       icon: "📈",
@@ -81,7 +139,37 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
       text: "Report times, parking, bag drop and the morning timeline, step by step.",
       href: `${p}/race-day`,
       cta: "Read the guide",
+      more: ruleLink("general", "Race rules"),
     },
+    ...(e.raceDay?.wearBring
+      ? [
+          {
+            icon: "👟",
+            title: "What to wear and bring",
+            titleHi: "क्या पहनें, क्या लाएँ",
+            text: "Shoes, BIB and timing chip, a layer for the morning chill, and what to leave at home.",
+            href: `${p}/race-day#wear`,
+            cta: "See the list",
+          },
+        ]
+      : []),
+    ...(baggage
+      ? [
+          {
+            icon: "🎒",
+            title: "Baggage counter & lost and found",
+            titleHi: "सामान काउंटर और खोया-पाया",
+            text: `${baggage.hours ? `Open ${baggage.hours}. ` : ""}Leave your bag before your race and collect it after. Lost something? Check here.`,
+            href: hasRule("baggage-lost-found") ? `${p}/rules#baggage-lost-found` : `${p}/race-day`,
+            cta: "Read the rules",
+            more: {
+              href: `https://www.google.com/maps/dir/?api=1&destination=${baggage.lat},${baggage.lng}`,
+              label: "Directions",
+              external: true,
+            },
+          },
+        ]
+      : []),
     ...(e.rules
       ? [
           {
@@ -103,6 +191,7 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
             text: "Medal, timing chip, dry-fit T-shirt, breakfast and everything else every runner gets.",
             href: `${p}/race-info#facilities`,
             cta: "See all facilities",
+            more: faqLink("Medal & certificate FAQ"),
           },
         ]
       : []),
@@ -115,6 +204,7 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
             text: "Run fast, win big. Prize money for the competitive category, same amount for men and women.",
             href: `${p}/races#prizes`,
             cta: "See prize money",
+            more: ruleLink("prize-money", "Prize money rules"),
           },
         ]
       : []),
@@ -131,13 +221,27 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
         ]
       : []),
     {
-      icon: "🥇",
-      title: "Results & certificate",
-      titleHi: "परिणाम",
-      text: "After the run, find your timing and download your e-certificate with your BIB number.",
+      icon: "📸",
+      title: "Results & race photos",
+      titleHi: "परिणाम और फ़ोटो",
+      text: `Results and your e-certificate go live on the Results page after the race. ${raceReady.photos}`,
       href: `${p}/results`,
-      cta: "Go to results",
+      cta: "See results",
+      more: ruleLink("protests", "Result disputes / protests"),
     },
+    ...(e.links.raceInfoPdf
+      ? [
+          {
+            icon: "📄",
+            title: "Race-day guide (PDF)",
+            titleHi: "गाइड डाउनलोड करें",
+            text: "All race information in one file. Save it on your phone in case the signal at the venue is weak.",
+            href: e.links.raceInfoPdf,
+            cta: "Download PDF",
+            external: true,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -334,23 +438,40 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
             <p className="muted">Everything else you need before race day, in one place.</p>
           </div>
           <div className={s.tools}>
-            {/* Race venue + start times: a card, not a link, so it can hold the Directions button */}
-            <article className={`${s.tool} ${s.toolStatic} reveal`} id="venue">
-              <span className={s.toolIcon} aria-hidden="true">
-                📍
-              </span>
-              <h3>
-                <Bi en="Venue & timings" hi="स्थान और समय" />
-              </h3>
-              <p>
-                <strong>{e.venue.name}</strong>, {e.venue.detail}
-                <br />
-                <span className="muted">
-                  {e.dateLabel} · every race starts and finishes here. Races start on the dot.
+            {/* Full-width card: venue on the left, start times on the right (stacks on phones) */}
+            <article className={`${s.tool} ${s.toolStatic} ${s.venueCard} reveal`} id="venue">
+              <div className={s.venueInfo}>
+                <span className={s.toolIcon} aria-hidden="true">
+                  📍
                 </span>
-              </p>
+                <h3>
+                  <Bi en="Venue & timings" hi="स्थान और समय" />
+                </h3>
+                <p>
+                  <strong>{e.venue.name}</strong>, {e.venue.detail}
+                  <br />
+                  <span className="muted">
+                    {e.dateLabel} · every race starts and finishes here. Races start on the dot.
+                  </span>
+                </p>
+                <div className={s.venueActions}>
+                  {hasMap && (
+                    <a href={directionsUrl(e)} target="_blank" rel="noopener noreferrer" className="btn btn-dark">
+                      Directions ↗
+                    </a>
+                  )}
+                  <Link href={`${p}/race-info#timings`} className={s.toolCta}>
+                    All timings →
+                  </Link>
+                  {hasFaq && (
+                    <Link href={`${p}/rules#faq`} className={s.toolMore}>
+                      Parking &amp; cut-off FAQ →
+                    </Link>
+                  )}
+                </div>
+              </div>
               {timed.length > 0 && (
-                <ul className={s.times}>
+                <ul className={`${s.times} ${s.venueTimes}`}>
                   {timed.map((r) => (
                     <li key={r.slug}>
                       <span>{r.distance}</span>
@@ -359,28 +480,9 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
                   ))}
                 </ul>
               )}
-              <div className={s.venueActions}>
-                {hasMap && (
-                  <a href={directionsUrl(e)} target="_blank" rel="noopener noreferrer" className="btn btn-dark">
-                    Directions ↗
-                  </a>
-                )}
-                <Link href={`${p}/race-info#timings`} className={s.toolCta}>
-                  All timings →
-                </Link>
-              </div>
             </article>
-            {tools.map((t) => (
-              <Link key={t.href} href={t.href} className={`${s.tool} reveal`}>
-                <span className={s.toolIcon} aria-hidden="true">
-                  {t.icon}
-                </span>
-                <h3>
-                  <Bi en={t.title} hi={t.titleHi} />
-                </h3>
-                <p className="muted">{t.text}</p>
-                <span className={s.toolCta}>{t.cta} →</span>
-              </Link>
+            {tools.map((t, i) => (
+              <ToolCard key={t.href} t={t} wide={tools.length % 4 === 2 && i >= tools.length - 2} />
             ))}
           </div>
         </div>

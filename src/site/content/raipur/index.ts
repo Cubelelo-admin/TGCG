@@ -247,7 +247,8 @@ export const raipur: EventConfig = {
     // From the course map (course-map/data/config.js → places)
     parking: ["Car, bike & bus parking next to the Start / Finish at CBD Square"],
     parkingMap: "https://maps.app.goo.gl/Zj2QNejofLHAUkP16",
-    // bagDrop: "Where the bag drop is",
+    bagDrop: "Baggage counter & lost and found near the Start / Finish at CBD Square, open 3:00 AM – 11:00 AM",
+    baggageCounter: { lat: 21.16655, lng: 81.77291, hours: "3:00 AM – 11:00 AM" },
     tracksIntro: [
       { en: "There are 2 different tracks this year", hi: "इस साल 2 अलग-अलग ट्रैक हैं" },
       {
@@ -280,6 +281,55 @@ export const raipur: EventConfig = {
       {
         en: "Bring everything you need and keep your belongings safe. The organisers are not responsible for any loss or theft.",
         hi: "ज़रूरत का सामान साथ लाएँ और अपना सामान सुरक्षित रखें। किसी भी नुकसान या चोरी के लिए आयोजक ज़िम्मेदार नहीं हैं।",
+      },
+    ],
+    wearBring: [
+      {
+        icon: "👟",
+        title: "Wear",
+        titleHi: "क्या पहनें",
+        items: [
+          {
+            en: "Shoes and clothes you've already trained in. Race day isn't the day to try new ones.",
+            hi: "वही जूते और कपड़े पहनें जिनमें आपने अभ्यास किया है। रेस डे पर नई चीज़ें न आज़माएँ।",
+          },
+          {
+            en: "Your BIB on the front, fully visible, pinned with the BIB clips.",
+            hi: "BIB टी-शर्ट के सामने, साफ़ दिखता हुआ, BIB क्लिप से लगाएँ।",
+          },
+          { en: "Don't fold or cover the timing chip. No chip, no timing.", hi: "टाइमिंग चिप को मोड़ें या ढकें नहीं। चिप नहीं तो टाइमिंग नहीं।" },
+          {
+            en: "A light layer for the early-morning December chill that you can drop at the baggage counter.",
+            hi: "दिसंबर की सुबह की ठंड के लिए हल्की परत पहनें, जिसे सामान काउंटर पर जमा कर सकें।",
+          },
+          { en: "Any sports jersey; you don't need a club kit.", hi: "कोई भी स्पोर्ट्स जर्सी पहन सकते हैं; क्लब किट ज़रूरी नहीं।" },
+        ],
+      },
+      {
+        icon: "🎒",
+        title: "Bring",
+        titleHi: "क्या लाएँ",
+        items: [
+          { en: "Your BIB (collected at the Expo; no BIBs on race day)", hi: "अपना BIB (एक्सपो से लिया हुआ; रेस डे पर BIB नहीं मिलेगा)" },
+          { en: "Photo ID", hi: "फ़ोटो ID" },
+          { en: "A small bag for the baggage counter, if you need it", hi: "ज़रूरत हो तो सामान काउंटर के लिए एक छोटा बैग" },
+          { en: "Energy gels or snacks if you use them on long runs (42 / 21 KM)", hi: "लंबी दौड़ (42 / 21 KM) में लेते हों तो एनर्जी जेल या स्नैक्स" },
+          {
+            en: "Any personal medicines. If you have a medical condition, mark a cross on the front of your BIB and write the details on the back.",
+            hi: "अपनी दवाइयाँ। कोई बीमारी हो तो BIB के सामने क्रॉस बनाएँ और पीछे उसकी जानकारी लिखें।",
+          },
+          { en: "Your emergency contact filled in on the back of your BIB", hi: "BIB के पीछे आपातकालीन संपर्क नंबर भरा हुआ" },
+        ],
+      },
+      {
+        icon: "🚫",
+        title: "Don't bring",
+        titleHi: "क्या न लाएँ",
+        items: [
+          { en: "Valuables and big bags", hi: "कीमती सामान और बड़े बैग" },
+          { en: "Headphones (strongly discouraged on the course)", hi: "हेडफ़ोन (कोर्स पर बिल्कुल न लगाएँ)" },
+          { en: "Prams, pets or cycles on the course", hi: "कोर्स पर प्राम, पालतू जानवर या साइकिल" },
+        ],
       },
     ],
   },
