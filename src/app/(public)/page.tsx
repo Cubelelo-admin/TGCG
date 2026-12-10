@@ -58,6 +58,28 @@ export default function ChooseEvent() {
           </p>
         </header>
 
+        {/* Already registered for Raipur → race-ready guide */}
+        <div className="container chooser-ready-wrap reveal">
+          <Link href="/raipur/race-ready" className="chooser-ready" data-event="raipur">
+            <span className="chooser-ready-icon" aria-hidden="true">
+              🏃
+            </span>
+            <span className="chooser-ready-text">
+              <strong>
+                Registered for TGCG Raipur? Get race-ready
+                <span className="hi">रायपुर के लिए पंजीकरण हो गया? रेस की तैयारी करें</span>
+              </strong>
+              <span className="chooser-ready-sub">
+                Your BIB number, BIB collection, pacers, timings, course map and pace calculator.
+                <span className="hi">बिब नंबर, बिब कलेक्शन, पेसर, समय, कोर्स मैप और पेस कैलकुलेटर।</span>
+              </span>
+            </span>
+            <span className="chooser-ready-go" aria-hidden="true">
+              →
+            </span>
+          </Link>
+        </div>
+
         <div className="container chooser-grid">
           {events.map((e, i) => {
             const status = registrationStatus(e);

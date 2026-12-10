@@ -2757,6 +2757,65 @@ html .race-card {
   gap: 28px;
   max-width: 1000px;
 }
+/* "Registered for Raipur? Get race-ready" banner above the event cards */
+.chooser-ready-wrap {
+  max-width: 1000px;
+  margin-bottom: 28px;
+}
+.chooser-ready {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 22px;
+  border-radius: 20px;
+  background: #093556;
+  color: #fff;
+  text-decoration: none;
+  box-shadow: var(--shadow);
+  border-left: 6px solid var(--accent);
+  transition:
+    transform 0.2s var(--ease),
+    box-shadow 0.2s ease;
+}
+.chooser-ready:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lg);
+}
+.chooser-ready-icon {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+  background: var(--accent);
+}
+.chooser-ready-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.chooser-ready-text strong {
+  font-size: 1.1rem;
+}
+.chooser-ready-text .hi {
+  display: block;
+  opacity: 0.85;
+  font-weight: 500;
+}
+.chooser-ready-sub {
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+.chooser-ready-go {
+  flex: none;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--accent);
+}
 .event-card {
   background: var(--white);
   border-radius: 24px;
