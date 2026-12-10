@@ -1,5 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { z } from "zod";
+import QRCode from "qrcode";
 import { getAdminSession, type AdminRole } from "@/lib/admin-auth";
 import { createServiceClient } from "@/lib/supabase/server";
 import {
@@ -13,9 +14,10 @@ import {
   loadRestockBoard,
   loadSpecialTasks,
 } from "@/lib/expo";
-import { notifyKitCollected } from "@/lib/notify";
+import { notifyKitCollected, resendWhatsAppConfirmation } from "@/lib/notify";
 import { lockMessage } from "@/lib/kit-lock";
 import { loadSupportRemarks, loadSupportRunner, loadSupportStock, searchSupport } from "@/lib/support";
+import type { QrSheet } from "@/lib/support-shared";
 import { loadStockBox } from "@/lib/inventory";
 import { loadCorpOrders } from "@/lib/corporate";
 import { alertRefusal, loadOpenAlerts, pushSweep, seenLabel } from "@/lib/push";
@@ -42,6 +44,9 @@ export const runtime = "nodejs";
  * kit_desk_order (a runner with an open desk remark goes to the support desk) and takes no item edits; restock refills
  * the floor from stock boxes (refill-box, refill-sources, refill-undo) and cartons are retired. The support desk
  * (support-*, corp-heroes): admins and super users; a super user sees mobiles masked.
+ * Expo page (10 Dec, docs/expo-page-design.md section 6): the support desk never hands a kit over (support-collect went;
+ * every runner goes through a desk). It resends the QR link on WhatsApp to the registered mobile (support-resend-qr) or
+ * prints the QR with a reason (support-print-qr: the log line first, then the sheet; no name or mobile on the sheet).
  * Alerts and screens (0053): every request with an event id runs the push sweep after its answer (offers ring,
  * alerts ring; throttled in SQL). decline goes through kit_task_decline (the decline alert). alert-seen and
  * alert-release: admins, and desk volunteers on their own desk's alerts; alert-settings: admins. The desk board
@@ -151,11 +156,13 @@ const bodySchema = z.discriminatedUnion("action", [
     orderId: uuid,
     reason: z.string().trim().min(3, "A reason is required").max(200),
   }),
+  // 10 Dec (docs/expo-page-design.md section 6): the support desk never hands a kit over; it resends or prints the QR.
+  z.object({ action: z.literal("support-resend-qr"), eventId, registrationId: uuid }),
   z.object({
-    action: z.literal("support-collect"),
+    action: z.literal("support-print-qr"),
     eventId,
     registrationId: uuid,
-    reason: z.string().trim().min(3, "A reason is required").max(200),
+    reason: z.string().trim().min(3, "A reason is required").max(200, "At most 200 characters"),
   }),
   z.object({ action: z.literal("corp-heroes"), eventId, orderId: uuid, qty: z.number().int().min(0).max(1000) }),
   z.object({ action: z.literal("corp-hero-orders"), eventId, term: z.string().trim().min(2, "Type at least 2 characters").max(100) }),
@@ -233,7 +240,9 @@ const SUPPORT_ACTIONS = new Set<Body["action"]>([
   "support-kit",
   "support-remark-close",
   "support-cancel-order",
-  "support-collect",
+  // 10 Dec: admins and super users (docs/expo-page-design.md section 8, question 1)
+  "support-resend-qr",
+  "support-print-qr",
   "corp-heroes",
   "corp-hero-orders",
 ]);
@@ -250,6 +259,88 @@ function allowed(role: AdminRole | null, action: Body["action"], superUser: bool
 }
 
 type RpcResult = { ok: boolean; message?: string } & Record<string, unknown>;
+
+type SupportTargetRow = {
+  id: string;
+  full_name: string;
+  bib_number: string | null;
+  registration_code: string | null;
+  payment_status: string;
+  kit_channel: string | null;
+  ticket_categories: { name: string } | null;
+};
+
+/**
+ * The runner Resend QR link and Print QR act on (docs/expo-page-design.md section 6.4): of this event, paid, expo, and
+ * not collected. Answers the refusal, or the row.
+ */
+async function supportTarget(
+  event: string,
+  registrationId: string
+): Promise<{ ok: false; message: string } | { ok: true; row: SupportTargetRow }> {
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from("registrations")
+    .select("id, full_name, bib_number, registration_code, payment_status, kit_channel, ticket_categories(name)")
+    .eq("id", registrationId)
+    .eq("event_id", event)
+    .maybeSingle();
+  if (error) console.error("support target failed", error);
+  const row = data as unknown as SupportTargetRow | null;
+  if (!row) return { ok: false, message: "Runner not found" };
+  if (row.payment_status !== "paid") return { ok: false, message: `${row.full_name}: not paid` };
+  if (row.kit_channel === "corporate") {
+    return { ok: false, message: `${row.full_name} is a corporate runner: the kit goes with the company order` };
+  }
+  const { data: done, error: rpcError } = await supabase.rpc("kit_reg_collected", { p_reg: row.id });
+  if (rpcError) {
+    console.error("kit_reg_collected failed", rpcError);
+    return { ok: false, message: "Server error: try again" };
+  }
+  if (done) return { ok: false, message: `${row.full_name}: kit already collected` };
+  return { ok: true, row };
+}
+
+/** A support-desk line in kit_log (shown on Recent changes). Answers whether it was written. */
+async function supportLog(event: string, detail: string, actor: string): Promise<boolean> {
+  const { error } = await createServiceClient()
+    .from("kit_log")
+    .insert({ event_id: event, action: "support", detail, actor });
+  if (error) console.error("support log failed", error);
+  return !error;
+}
+
+/** Print QR's sheet: the pass code's QR, BIB, category, event name and date, when it was printed. No name or mobile. */
+async function qrSheet(event: string, row: SupportTargetRow & { registration_code: string }): Promise<QrSheet> {
+  const { data: ev } = await createServiceClient().from("events").select("name, event_date").eq("id", event).maybeSingle();
+  const eventDate = ev?.event_date
+    ? // A date without a time: read and shown in UTC so the day never shifts.
+      new Date(`${ev.event_date as string}T00:00:00Z`).toLocaleDateString("en-GB", {
+        timeZone: "UTC",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : "";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const part = (t: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === t)?.value ?? "";
+  return {
+    qr: await QRCode.toDataURL(row.registration_code, { margin: 1, width: 600, errorCorrectionLevel: "M" }),
+    passCode: row.registration_code,
+    bib: row.bib_number,
+    category: row.ticket_categories?.name ?? null,
+    event: (ev?.name as string | undefined) ?? "",
+    eventDate,
+    printedAt: `${part("day")} ${part("month")}, ${part("hour")}:${part("minute")}`,
+  };
+}
 
 export async function POST(request: Request) {
   const session = await getAdminSession();
@@ -590,9 +681,35 @@ export async function POST(request: Request) {
       return rpc("kit_cancel_order", { p_order: body.orderId, p_reason: body.reason, p_admin: email });
     }
 
-    case "support-collect":
-      if (!(await inEvent(body.eventId, body.registrationId))) return NextResponse.json({ ok: false, message: "Runner not found" });
-      return rpc("kit_desk_collect", { p_reg_id: body.registrationId, p_reason: body.reason, p_admin: email });
+    case "support-resend-qr": {
+      const t = await supportTarget(body.eventId, body.registrationId);
+      if (!t.ok) return NextResponse.json(t);
+      const sent = await resendWhatsAppConfirmation(t.row.id);
+      if (sent === "no-phone") return NextResponse.json({ ok: false, message: "No mobile on the registration: nothing sent" });
+      if (!sent) return NextResponse.json({ ok: false, message: "WhatsApp didn't send: try again in a minute" });
+      await supportLog(
+        body.eventId,
+        `QR link resent to the registered mobile: ${t.row.full_name} (BIB ${t.row.bib_number ?? "none"})`,
+        email
+      );
+      return NextResponse.json({ ok: true, message: `QR link sent on WhatsApp to ${t.row.full_name}'s registered mobile` });
+    }
+
+    case "support-print-qr": {
+      const t = await supportTarget(body.eventId, body.registrationId);
+      if (!t.ok) return NextResponse.json(t);
+      const passCode = t.row.registration_code;
+      if (!passCode) return NextResponse.json({ ok: false, message: "No pass code yet: nothing to print" });
+      // The log first: no pass prints without its line (section 6.3).
+      const logged = await supportLog(
+        body.eventId,
+        `QR printed: ${t.row.full_name} (BIB ${t.row.bib_number ?? "none"}) · ${body.reason}`,
+        email
+      );
+      if (!logged) return NextResponse.json({ ok: false, message: "Could not log the print: nothing printed. Try again." });
+      const sheet = await qrSheet(body.eventId, { ...t.row, registration_code: passCode });
+      return NextResponse.json({ ok: true, message: "Logged. Print the sheet.", sheet });
+    }
 
     case "corp-heroes": {
       const { data: order } = await supabase

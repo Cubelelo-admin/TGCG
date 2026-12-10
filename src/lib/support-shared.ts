@@ -63,6 +63,8 @@ export interface SupportRunner extends DeskRunner {
   /** The support desk saved this kit (registrations.kit_items). */
   savedKit: boolean;
   openOrder: SupportOrder | null;
+  /** The usual kit's BIB (kit_bib, a BIB number, not a child): Change kit keeps it as it is (0057, spec 5.2). */
+  usualBib: 0 | 1;
 }
 
 /** One row of the remarks list (kit_support_remarks, choice P). No mobiles. */
@@ -90,11 +92,16 @@ export interface RemarkList {
   rows: RemarkRow[];
 }
 
-/** One item's numbers for the kit editor (kit_expo_stock): floor + boxes that may refill − open expo orders = free. */
+/**
+ * One item's numbers for the kit editor (kit_expo_stock): floor + boxes that may refill − open expo orders − held by
+ * saved kits = free.
+ */
 export interface StockNumbers {
   floor: number;
   boxes: number;
   open: number;
+  /** Held by saved Change kits (0057); missing before 0057 = 0. */
+  held?: number;
   free: number;
 }
 
@@ -104,6 +111,17 @@ export interface SupportStock {
   kit: StockNumbers;
   superhero: StockNumbers;
   corporateBoxes: boolean;
+}
+
+/** Print QR's sheet (support-print-qr): no name, no mobile (spec section 8). */
+export interface QrSheet {
+  qr: string; // data URL of the pass code
+  passCode: string;
+  bib: string | null;
+  category: string | null;
+  event: string;
+  eventDate: string; // "20 Dec 2026"
+  printedAt: string; // "18 Dec, 13:42"
 }
 
 /** "asha" from "asha@…": who set or closed a remark. */

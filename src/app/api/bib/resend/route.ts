@@ -50,7 +50,7 @@ export async function POST(request: Request) {
   }
 
   const sent = await resendWhatsAppConfirmation(registrationId);
-  if (!sent) {
+  if (sent !== true) {
     return NextResponse.json(
       { error: "Could not send on WhatsApp right now. Please try again, or message us on WhatsApp." },
       { status: 502 },

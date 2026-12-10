@@ -32,58 +32,6 @@ export interface KitRunnerLookup {
   corporate: CorpRunnerStatus | null;
 }
 
-/** Runner by pass (registration code) or BIB number, within an event. */
-export async function lookupRunner(eventId: string, scan: string): Promise<KitRunnerLookup | null> {
-  const supabase = createServiceClient();
-  const term = scan.trim();
-  if (!term) return null;
-
-  const cols =
-    "id, full_name, registration_code, bib_number, tshirt_size, aadhar_number, kit_channel, kit_group, ticket_categories(name), kit_boxes(code, status, shelf_address, kind)";
-  const byCode = await supabase
-    .from("registrations")
-    .select(cols)
-    .eq("event_id", eventId)
-    .eq("payment_status", "paid")
-    .ilike("registration_code", term)
-    .maybeSingle();
-  const row =
-    byCode.data ??
-    (
-      await supabase
-        .from("registrations")
-        .select(cols)
-        .eq("event_id", eventId)
-        .eq("payment_status", "paid")
-        .eq("bib_number", term)
-        .neq("bib_number", "SUPERHERO")
-        .maybeSingle()
-    ).data;
-  if (!row) return null;
-
-  const boxes = (row.kit_boxes ?? []) as unknown as { code: string; status: KitBoxStatus; shelf_address: string | null; kind: string }[];
-  const bag = boxes.find((b) => b.kind === "expo_bag") ?? null;
-  const cat = row.ticket_categories as unknown as { name: string } | null;
-  const aadhar = (row.aadhar_number as string | null)?.replace(/\D/g, "") ?? "";
-  const corporate = (await corporateStatusFor([row.id as string])).get(row.id as string) ?? null;
-
-  return {
-    registrationId: row.id,
-    name: row.full_name,
-    registrationCode: row.registration_code,
-    bib: row.bib_number,
-    category: cat?.name ?? null,
-    tshirt: row.tshirt_size,
-    idLast4: aadhar.length >= 4 ? aadhar.slice(-4) : null,
-    channel: row.kit_channel,
-    kitGroup: row.kit_group,
-    bagCode: bag?.code ?? null,
-    bagStatus: bag?.status ?? null,
-    shelfAddress: bag?.shelf_address ?? null,
-    corporate,
-  };
-}
-
 export interface DeskRunner extends KitRunnerLookup {
   paymentStatus: string;
   phone: string | null;
@@ -220,14 +168,17 @@ export interface KitLogEntry {
   createdAt: string;
 }
 
-/** Latest desk exceptions + rejected scans, newest first. */
+/**
+ * Latest desk exceptions, support desk changes and rejected scans, newest first. The support desk's own lines
+ * (action 'support': Change kit, Close remark, Resend QR link, Print QR) show here too (docs/expo-page-plan.md choice F).
+ */
 export async function getRecentExceptions(eventId: string): Promise<KitLogEntry[]> {
   const supabase = createServiceClient();
   const { data } = await supabase
     .from("kit_log")
     .select("id, action, ok, detail, actor, created_at")
     .eq("event_id", eventId)
-    .or("action.eq.exception,ok.eq.false")
+    .or("action.in.(exception,support),ok.eq.false")
     .order("id", { ascending: false })
     .limit(20);
   return (data ?? []).map((r) => ({

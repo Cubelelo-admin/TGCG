@@ -16,7 +16,7 @@ const COLUMNS: ColumnDef<ExceptionLogRow>[] = [
     key: "when",
     header: "When (IST)",
     width: 130,
-    render: (e) => <span className="whitespace-nowrap font-mono text-ink-muted">{e.when}</span>,
+    render: (e) => <span className="whitespace-nowrap text-ink-muted">{e.when}</span>,
   },
   {
     key: "status",

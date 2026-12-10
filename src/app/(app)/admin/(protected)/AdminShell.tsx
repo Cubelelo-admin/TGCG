@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Icon, InstallPrompt, Popover, Sidebar, type IconName, type NavItemDef } from "@/components/ds";
 import EventSwitcher from "./EventSwitcher";
 import SignOutButton from "./SignOutButton";
@@ -12,27 +12,34 @@ type AdminEventOption = { slug: string; name: string; is_active: boolean };
 
 type NavEntry = { key: string; label: string; href: string; icon: IconName; sub?: boolean };
 
-// Kit's stations sit under Kit (indented in the expanded sidebar). Configuration goes below the divider.
+// Expo's and Kit's stations sit under them (indented in the expanded sidebar). The Desk is Expo's (corporate kits go
+// through Handover); Picker, Floor board, Handover and Labels serve both flows and stay under Kit. Configuration goes
+// below the divider.
 const NAV: NavEntry[] = [
   { key: "dashboard", label: "Dashboard", href: "/admin", icon: "dashboard" },
   { key: "registrations", label: "Registrations", href: "/admin/registrations", icon: "registrations" },
   { key: "inventory", label: "Inventory", href: "/admin/inventory", icon: "package" },
+  { key: "expo", label: "Expo", href: "/admin/expo", icon: "userCheck" },
+  { key: "expo-desk", label: "Desk", href: "/admin/kit/desk", icon: "qr", sub: true },
+  { key: "expo-support", label: "Support desk", href: "/admin/expo?tab=support", icon: "warning", sub: true },
   { key: "kit", label: "Kit", href: "/admin/kit", icon: "kit" },
-  { key: "kit-desk", label: "Desk", href: "/admin/kit/desk", icon: "qr", sub: true },
   { key: "kit-picker", label: "Picker", href: "/admin/kit/picker", icon: "package", sub: true },
   { key: "kit-floor", label: "Floor board", href: "/admin/kit/floor", icon: "eye", sub: true },
   { key: "kit-handover", label: "Handover", href: "/admin/kit/handover", icon: "handover", sub: true },
-  { key: "kit-counter", label: "Counter", href: "/admin/kit/counter", icon: "userCheck", sub: true },
-  { key: "kit-exceptions", label: "Support desk", href: "/admin/kit/exceptions", icon: "warning", sub: true },
   { key: "kit-labels", label: "Labels", href: "/admin/kit/labels", icon: "label", sub: true },
 ];
 const BOTTOM_NAV: NavEntry[] = [{ key: "configuration", label: "Configuration", href: "/admin/assets", icon: "configuration" }];
 
-/** The sidebar item for a path: the longest nav href that is the path or a parent of it. */
-function activeKeyFor(pathname: string): string {
+/**
+ * The sidebar item for a path: the longest nav href that is the path or a parent of it. An href with a query
+ * (Support desk: ?tab=support) matches only on that tab, and then wins over its page's own item.
+ */
+function activeKeyFor(pathname: string, tab: string | null): string {
   let best: NavEntry | undefined;
   for (const item of [...NAV, ...BOTTOM_NAV]) {
-    const match = pathname === item.href || pathname.startsWith(`${item.href}/`);
+    const [path, query] = item.href.split("?");
+    const wantTab = query ? new URLSearchParams(query).get("tab") : null;
+    const match = (pathname === path || pathname.startsWith(`${path}/`)) && (!wantTab || wantTab === tab);
     if (match && (!best || item.href.length > best.href.length)) best = item;
   }
   return best?.key ?? "";
@@ -43,7 +50,7 @@ function toNavItems(entries: NavEntry[], collapsed: boolean): NavItemDef[] {
     key: e.key,
     label: e.label,
     href: e.href,
-    // Sub-pages are indented under Kit; the 54px rail has no room for indentation.
+    // Sub-pages are indented under Expo or Kit; the 54px rail has no room for indentation.
     icon: e.sub && !collapsed ? (
       <span className="flex pl-4">
         <Icon name={e.icon} size={18} />
@@ -90,7 +97,8 @@ export default function AdminShell({
   const nav = { top: NAV, bottom: BOTTOM_NAV };
   const brandName = "TGCG Admin";
   const pathname = usePathname();
-  const activeKey = activeKeyFor(pathname);
+  // The admin layout reads the session (cookies), so it is dynamic: no Suspense needed around useSearchParams.
+  const activeKey = activeKeyFor(pathname, useSearchParams().get("tab"));
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 

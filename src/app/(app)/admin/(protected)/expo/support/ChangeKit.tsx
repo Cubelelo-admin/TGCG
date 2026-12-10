@@ -4,27 +4,34 @@ import { useEffect, useState } from "react";
 import { Banner, Button, TextField } from "@/components/ds";
 import type { RunnerItems } from "@/lib/expo";
 import type { SupportRunner, SupportStock } from "@/lib/support-shared";
-import ItemEditor, { cleanItems } from "../ItemEditor";
-import { postExpo } from "../expo-client";
+import ItemEditor, { cleanItems } from "../../kit/ItemEditor";
+import { postExpo } from "../../kit/expo-client";
 
 /**
- * Change kit (0051, choice I): the support desk sets what one expo runner collects, on the runner (not on an order).
- * The item editor in support mode: BIB, T-shirts per size (up to 5), kits (up to 5), SUPERHERO BIBs (0–5), each with
- * its free count. kit_support_kit_save checks the stock, writes the change into the desk remark's close note and logs
- * it. Back to the usual kit clears the saved kit. A runner in an open order: the order is cancelled first.
+ * Change kit (0051, choice I; the rules of docs/expo-page-design.md section 5): the support desk sets what one expo
+ * runner collects, on the runner (not on an order). The item editor in support mode: the BIB as it is in the usual kit
+ * (set in Edit registration), kits and SUPERHERO BIBs (up to 5 each), T-shirts per size (up to 5 in all), each with
+ * what is free as the change stands. kit_support_kit_save checks the stock again under the lock, holds the extras
+ * (0057), writes the change into the desk remark's close note and logs it. Back to the usual kit clears the saved kit.
+ * A runner in an open order: the order is cancelled first (Cancel order opens the card's cancel panel).
  */
 export default function ChangeKit({
   eventId,
   runner: r,
   onDone,
   onClose,
+  onCancelOrder,
 }: {
   eventId: string;
   runner: SupportRunner;
   onDone: (ok: boolean, message: string) => void;
   onClose: () => void;
+  /** The runner is in an open order: the card's Cancel order panel. */
+  onCancelOrder: () => void;
 }) {
-  const [items, setItems] = useState<Record<string, RunnerItems>>({ [r.registrationId]: r.kit });
+  // The BIB stays as the usual kit has it (a kit saved before 0057 with another BIB is saved back with the usual one).
+  const [base] = useState<Record<string, RunnerItems>>(() => ({ [r.registrationId]: { ...r.kit, bib: r.usualBib } }));
+  const [items, setItems] = useState<Record<string, RunnerItems>>(base);
   const [stock, setStock] = useState<SupportStock | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,11 +52,16 @@ export default function ChangeKit({
       <div className="rounded-8 border border-line-secondary p-3">
         <p className="text-14 font-semibold text-ink">Cancel {r.openOrder.code} first</p>
         <p className="mt-1 text-14 text-ink-tertiary">
-          The runner is in an open order. Cancel it below (picked items go back to the floor), then change the kit.
+          The runner is in an open order. Cancel it (picked items go back to the floor), then change the kit.
         </p>
-        <Button size="sm" className="mt-3" onClick={onClose}>
-          Back
-        </Button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="dark" size="sm" onClick={onCancelOrder}>
+            Cancel order
+          </Button>
+          <Button size="sm" onClick={onClose}>
+            Back
+          </Button>
+        </div>
       </div>
     );
   }
@@ -74,18 +86,22 @@ export default function ChangeKit({
 
   return (
     <div className="rounded-8 border border-line-secondary p-3">
-      <p className="text-14 font-semibold text-ink">Change kit</p>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-14 font-semibold text-ink">Change kit</p>
+        <span className="text-12 text-ink-tertiary">Up to 5 T-shirts · 5 kits · 5 SUPERHERO BIBs</span>
+      </div>
       {stock?.corporateBoxes && (
         <p className="mt-1 text-12 text-ink-tertiary">Free counts include Corporate boxes: every corporate order is packed.</p>
       )}
       <div className="mt-3">
         <ItemEditor
-          runners={[{ id: r.registrationId, name: r.name, bib: r.bib, note: r.deskRemark?.open ? r.deskRemark.text : null }]}
+          runners={[{ id: r.registrationId, name: r.name, bib: r.bib, usualBib: r.usualBib }]}
           value={items}
           editable={() => true}
           onChange={setItems}
           support
           stock={stock}
+          base={base}
         />
       </div>
       <TextField
@@ -102,9 +118,15 @@ export default function ChangeKit({
           <Banner tone="danger">{error}</Banner>
         </div>
       )}
+      <p className="mt-3 text-12 text-ink-tertiary">
+        Free = floor + boxes held for the expo, less what open orders still have to pick and what saved kits hold. It
+        moves as you press + / −: + stops at 0 free, and anything lowered goes back to stock. Save checks again, so if
+        another desk took the last one meanwhile, Save says Not enough and nothing changes. The extras are held from the
+        moment you save, until the runner&apos;s order is made at a desk.
+      </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button variant="dark" size="sm" disabled={busy} onClick={() => void save(items[r.registrationId])}>
-          {busy ? "Saving…" : "Save"}
+          {busy ? "Saving…" : "Save kit"}
         </Button>
         {r.savedKit && (
           <Button size="sm" disabled={busy} onClick={() => void save(null)}>
@@ -112,7 +134,7 @@ export default function ChangeKit({
           </Button>
         )}
         <Button size="sm" disabled={busy} onClick={onClose}>
-          Cancel
+          Back
         </Button>
       </div>
     </div>

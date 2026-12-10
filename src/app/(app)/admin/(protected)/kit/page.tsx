@@ -7,13 +7,12 @@ import { loadCorpOrderCodes } from "@/lib/corporate";
 import { Card, EmptyState, Icon, KpiCard, KpiRow, PageHeader, buttonClass, type IconName } from "@/components/ds";
 import { PocTable } from "./KitControls";
 import CorporateOrders from "./CorporateOrders";
+import CorpHeroesCard from "./CorpHeroesCard";
 
+// Kit is corporate only since 10 Dec: the expo's desk, support desk and special tasks are on Expo.
 const STATIONS: { href: string; label: string; icon: IconName }[] = [
   { href: "/admin/kit/floor", label: "Floor board", icon: "eye" },
-  { href: "/admin/kit/special", label: "Special tasks", icon: "sparkle" },
   { href: "/admin/kit/handover", label: "Corporate handover", icon: "handover" },
-  { href: "/admin/kit/counter", label: "Expo counter", icon: "userCheck" },
-  { href: "/admin/kit/exceptions", label: "Support desk", icon: "warning" },
 ];
 
 // Order box labels and manifests print from the picker's screen (0047); the rest are on the Labels page.
@@ -43,7 +42,11 @@ export default async function KitPage() {
         subtitle={
           <>
             {event.name}. Each corporate company gets one order, packed into boxes by the pickers and handed to its rep on
-            day 0; everyone else collects at the expo.
+            day 0. Runners without a company collect at the expo: see{" "}
+            <Link href="/admin/expo" className="text-link underline decoration-dashed underline-offset-4">
+              Expo
+            </Link>
+            .
           </>
         }
       />
@@ -66,10 +69,7 @@ export default async function KitPage() {
 
       <div className="mb-6">
         <KpiRow>
-          <div className="flex min-w-[220px] flex-1">
-            <KpiCard tone="bordered" label="Expo runners (paid)" value={paid("expo")} />
-          </div>
-          <div className="flex min-w-[220px] flex-1">
+          <div className="flex min-w-[220px] max-w-[360px] flex-1">
             <KpiCard tone="bordered" label="Corporate runners (paid)" value={paid("corporate")} />
           </div>
         </KpiRow>
@@ -78,6 +78,10 @@ export default async function KitPage() {
       {/* The floor board's Pack first order and Make top-up land here (0053). */}
       <div id="corporate-orders" className="scroll-mt-4">
         <CorporateOrders eventId={event.id} />
+      </div>
+
+      <div className="mb-6">
+        <CorpHeroesCard eventId={event.id} />
       </div>
 
       <Card title="Groups (by POC)">

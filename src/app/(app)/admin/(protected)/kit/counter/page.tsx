@@ -1,20 +1,9 @@
-import { requireAdmin } from "@/lib/admin-auth";
-import { getAdminEvent } from "@/lib/admin-event";
-import { EmptyState, PageHeader } from "@/components/ds";
-import CounterStation from "./CounterStation";
+import { redirect } from "next/navigation";
 
-export default async function KitCounterPage() {
-  await requireAdmin();
-  const { event } = await getAdminEvent();
-  if (!event) return <EmptyState title="No event found." />;
-
-  return (
-    <div className="mx-auto max-w-2xl">
-      <PageHeader
-        title="Expo counter"
-        subtitle={`${event.name}. Scan the runner's pass, check their ID against the last 4 digits, fetch the bag from the shelf shown, scan the bag to confirm.`}
-      />
-      <CounterStation eventId={event.id} />
-    </div>
-  );
+/**
+ * The Expo counter was dropped: there are no pre-packed expo bags since 0030 (10 Dec, docs/expo-page-design.md
+ * section 2.5). Old links land on Expo.
+ */
+export default function KitCounterPage() {
+  redirect("/admin/expo");
 }

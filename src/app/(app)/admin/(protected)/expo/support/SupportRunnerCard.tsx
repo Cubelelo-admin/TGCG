@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Banner, Button, Card, Icon, Modal, StatusPill, TextField, buttonClass, type StatusTone } from "@/components/ds";
+import { Banner, Button, Card, Icon, StatusPill, TextField, buttonClass, type StatusTone } from "@/components/ds";
 import type { CorpRunnerStatus } from "@/lib/corporate-shared";
-import { kitText, orderText, stamp, who, type SupportRunner } from "@/lib/support-shared";
-import { HandoverPhotoButton } from "../ReceiverControls";
-import { postExpo } from "../expo-client";
+import { kitText, orderText, stamp, who, type QrSheet as QrSheetData, type SupportRunner } from "@/lib/support-shared";
+import { HandoverPhotoButton } from "../../kit/ReceiverControls";
+import { postExpo } from "../../kit/expo-client";
 import ChangeKit from "./ChangeKit";
+import QrSheet from "./QrSheet";
 
 /** The corporate pill (0048, choice R): where the runner's company order is. */
 function corpText(kitGroup: string | null, c: CorpRunnerStatus | null): string {
@@ -29,13 +30,14 @@ function corpText(kitGroup: string | null, c: CorpRunnerStatus | null): string {
   }
 }
 
-type Panel = "kit" | "close" | "cancel" | null;
+type Panel = "kit" | "close" | "cancel" | "resend" | "print" | null;
 
 /**
- * One runner on the support desk (0051, plan Task 7 Step 3): the desk remark and how it was closed, the kit the runner
- * collects, an open expo order. Change kit, Close remark (a note, inline confirm), Cancel order (a reason, inline
- * confirm), Mark collected. isAdmin false (a super user): the mobile is masked by the server and there is no
- * Registrations link.
+ * One runner on the support desk (0051; docs/expo-page-design.md sections 4.3 and 6): the desk remark and how it was
+ * closed, the kit the runner collects, an open expo order. Change kit, Close remark (a note, inline confirm), Cancel
+ * order (a reason, inline confirm), Resend QR link (WhatsApp to the registered mobile only), Print QR (a reason, logged
+ * before the sheet comes back). The support desk never hands a kit over: every runner goes through a desk.
+ * isAdmin false (a super user): the mobile is masked by the server and there is no Registrations link.
  */
 export default function SupportRunnerCard({
   eventId,
@@ -52,8 +54,8 @@ export default function SupportRunnerCard({
   const [panel, setPanelState] = useState<Panel>(null);
   const [note, setNote] = useState("");
   const [reason, setReason] = useState("");
-  const [collectOpen, setCollectOpen] = useState(false);
-  const [collectReason, setCollectReason] = useState("");
+  const [printReason, setPrintReason] = useState("");
+  const [sheet, setSheet] = useState<QrSheetData | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,7 +75,9 @@ export default function SupportRunnerCard({
   const canKit = paid && !corporate && !collected;
   const canClose = !!remark?.open;
   const canCancel = !!order;
-  const canCollect = paid && !corporate && !collected;
+  // Spec 6.4: the same rule as Change kit.
+  const canResend = paid && !corporate && !collected;
+  const canPrint = canResend;
 
   async function run(body: Record<string, unknown>, after?: () => void) {
     setBusy(true);
@@ -89,6 +93,27 @@ export default function SupportRunnerCard({
     onDone(true, res.message ?? `Done: ${r.name}`);
   }
 
+  // The server logs the print first and only then answers the sheet (section 6.3).
+  async function print() {
+    setBusy(true);
+    setError(null);
+    const res = await postExpo<{ sheet?: QrSheetData }>({
+      eventId,
+      action: "support-print-qr",
+      registrationId: r.registrationId,
+      reason: printReason.trim(),
+    });
+    setBusy(false);
+    if (!res.ok || !res.sheet) {
+      setError(res.message ?? "Could not print: try again");
+      return;
+    }
+    setSheet(res.sheet);
+    setPrintReason("");
+    setPanelState(null);
+    onDone(true, res.message ?? "Logged. Print the sheet.");
+  }
+
   const bagTone: StatusTone = collected || r.bagStatus === "ready" ? "active" : "warning";
 
   return (
@@ -97,15 +122,15 @@ export default function SupportRunnerCard({
         <div className="min-w-0">
           <h2 className="flex flex-wrap items-baseline gap-2 text-18 font-semibold text-ink">
             {r.name}
-            <span className="font-mono text-14 font-normal text-ink-muted">{r.bib ?? ""}</span>
+            {r.bib && <span className="text-14 font-normal text-ink-muted">BIB {r.bib}</span>}
           </h2>
           <p className="mt-1 text-14 text-ink-tertiary">
             {r.category}
-            {r.child ? "" : ` · T-shirt ${r.tshirt ?? "-"}`} · {r.phone ?? "no phone"}
-            {r.idLast4 ? ` · ID last 4: ${r.idLast4}` : ""}
+            {r.child ? "" : ` · T-shirt ${r.tshirt ?? "-"}`} · {r.phone ?? "no mobile"}
+            {r.idLast4 ? ` · ID last 4 ${r.idLast4}` : ""}
           </p>
         </div>
-        <p className="font-mono text-14 text-ink-muted">{r.registrationCode ?? "no pass yet"}</p>
+        <p className="text-14 text-ink-muted">{r.registrationCode ?? "no pass yet"}</p>
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
@@ -189,7 +214,7 @@ export default function SupportRunnerCard({
         )}
       </div>
 
-      {(canKit || canClose || canCancel || canCollect) && (
+      {(canKit || canClose || canCancel || canResend || canPrint) && (
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line-secondary pt-4">
           {canKit && (
             <Button disabled={busy} onClick={() => setPanel(panel === "kit" ? null : "kit")}>
@@ -209,10 +234,16 @@ export default function SupportRunnerCard({
               Cancel order
             </Button>
           )}
-          {canCollect && (
-            <Button disabled={busy} onClick={() => setCollectOpen(true)}>
-              <Icon name="handover" size={16} />
-              Mark collected
+          {canResend && (
+            <Button disabled={busy} onClick={() => setPanel(panel === "resend" ? null : "resend")}>
+              <Icon name="whatsapp" size={16} />
+              Resend QR link
+            </Button>
+          )}
+          {canPrint && (
+            <Button disabled={busy} onClick={() => setPanel(panel === "print" ? null : "print")}>
+              <Icon name="print" size={16} />
+              Print QR
             </Button>
           )}
         </div>
@@ -230,6 +261,7 @@ export default function SupportRunnerCard({
             eventId={eventId}
             runner={r}
             onClose={() => setPanel(null)}
+            onCancelOrder={() => setPanel("cancel")}
             onDone={(ok, message) => {
               setPanelState(null);
               onDone(ok, message);
@@ -298,48 +330,57 @@ export default function SupportRunnerCard({
         </div>
       )}
 
-      {canCollect && (
-        <Modal
-          open={collectOpen}
-          title="Hand over at the desk"
-          subtitle="No scan"
-          icon="handover"
-          onClose={() => setCollectOpen(false)}
-          footer={
-            <>
-              <Button size="sm" onClick={() => setCollectOpen(false)}>
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                variant="dark"
-                disabled={busy || collectReason.trim().length < 3}
-                onClick={() =>
-                  void run({ action: "support-collect", registrationId: r.registrationId, reason: collectReason.trim() }, () => {
-                    setCollectOpen(false);
-                    setCollectReason("");
-                  })
-                }
-              >
-                Mark collected
-              </Button>
-            </>
-          }
-        >
-          <div className="space-y-3 pt-4">
-            {error && <Banner tone="danger">{error}</Banner>}
-            <p className="text-14 text-ink-tertiary">Mark {r.name}&apos;s kit as collected without a scan.</p>
-            <TextField
-              id={`collect-reason-${r.registrationId}`}
-              label="Reason"
-              required
-              value={collectReason}
-              onChange={(e) => setCollectReason(e.target.value)}
-              placeholder="Reason, e.g. pass lost, ID checked"
-            />
+      {panel === "resend" && (
+        <div className="mt-3 rounded-8 border border-line-secondary p-3">
+          <p className="text-14 text-ink">
+            Sent on WhatsApp to the mobile on the registration only, never to another number, so nobody else can collect
+            the BIB. The runner then shows the QR at a desk as usual.
+          </p>
+          <div className="mt-2 flex gap-2">
+            <Button
+              variant="dark"
+              size="sm"
+              disabled={busy}
+              onClick={() => void run({ action: "support-resend-qr", registrationId: r.registrationId })}
+            >
+              Yes, resend
+            </Button>
+            <Button size="sm" disabled={busy} onClick={() => setPanel(null)}>
+              Back
+            </Button>
           </div>
-        </Modal>
+        </div>
       )}
+
+      {panel === "print" && (
+        <div className="mt-3 rounded-8 border border-line-secondary p-3">
+          <p className="text-14 text-ink">
+            Only when there is a genuine need, e.g. the runner&apos;s phone is dead or lost. Check a photo ID against the
+            registration first. Logged with your name and the reason; the runner then goes to a desk as usual.
+          </p>
+          <TextField
+            id={`print-reason-${r.registrationId}`}
+            label="Reason"
+            required
+            className="mt-3"
+            value={printReason}
+            maxLength={200}
+            onChange={(e) => setPrintReason(e.target.value)}
+            placeholder="e.g. phone dead, ID checked"
+          />
+          <div className="mt-3 flex gap-2">
+            <Button variant="dark" size="sm" disabled={busy || printReason.trim().length < 3} onClick={() => void print()}>
+              <Icon name="print" size={16} />
+              Print QR
+            </Button>
+            <Button size="sm" disabled={busy} onClick={() => setPanel(null)}>
+              Back
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {sheet && <QrSheet sheet={sheet} onClose={() => setSheet(null)} />}
     </Card>
   );
 }

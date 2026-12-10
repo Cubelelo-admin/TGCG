@@ -16,7 +16,7 @@ import { SIZES } from "@/lib/inventory-shared";
 import { postCorp } from "./corporate-client";
 import { chime, useLatestReply, usePoll } from "./expo-client";
 import ShortForm, { type ShortInput } from "./handover/ShortForm";
-import { HeroesControl } from "./exceptions/CorpHeroes";
+import { HeroesControl } from "./CorpHeroes";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
 

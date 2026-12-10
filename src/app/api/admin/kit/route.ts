@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/admin-auth";
 import { createServiceClient } from "@/lib/supabase/server";
-import { HANDOVER_PHOTO_BUCKET, lookupRunner, searchDeskRunners } from "@/lib/kit";
+import { HANDOVER_PHOTO_BUCKET, searchDeskRunners } from "@/lib/kit";
 import { loadHandoverOrder, loadHandoverOrders } from "@/lib/corporate-handover";
 import { lockMessage } from "@/lib/kit-lock";
 import { createOverrideCode, sendHandoverCode, verifyAdminCode, verifyHandoverCode } from "@/lib/kit-handover-codes";
@@ -16,6 +16,10 @@ const group = z.string().trim().min(1).max(200);
 const orderId = z.string().uuid();
 const sixDigits = z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code");
 
+/*
+ * The Expo counter (lookup, collect) and desk-collect went on 10 Dec: every runner goes through a desk
+ * (docs/expo-page-design.md sections 2.5, 6.1). kit_collect and kit_desk_collect stay in the database (frozen tests).
+ */
 const bodySchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("set-channel"),
@@ -66,19 +70,12 @@ const bodySchema = z.discriminatedUnion("action", [
     reason: z.string().trim().min(3, "Enter a reason (at least 3 characters)").max(200),
   }),
   z.object({ action: z.literal("handover-photo-url"), handoverId: z.string().uuid() }),
-  z.object({ action: z.literal("lookup"), eventId, code }),
-  z.object({ action: z.literal("collect"), bagCode: code, registrationId: z.string().uuid() }),
   z.object({ action: z.literal("desk-search"), eventId, term: z.string().trim().min(2, "Type at least 2 characters").max(100) }),
   z.object({
     action: z.literal("swap-size"),
     registrationId: z.string().uuid(),
     size: z.enum(TSHIRT_SIZES),
     reason: z.string().trim().max(200).optional(),
-  }),
-  z.object({
-    action: z.literal("desk-collect"),
-    registrationId: z.string().uuid(),
-    reason: z.string().trim().min(3, "A reason is required").max(200),
   }),
 ]);
 
@@ -268,12 +265,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, url: signed.signedUrl });
     }
 
-    case "lookup": {
-      const runner = await lookupRunner(body.eventId, body.code);
-      if (!runner) return NextResponse.json({ ok: false, message: "No paid runner found for that pass or BIB" });
-      return NextResponse.json({ ok: true, runner });
-    }
-
     case "desk-search":
       return NextResponse.json({ ok: true, runners: await searchDeskRunners(body.eventId, body.term) });
 
@@ -281,15 +272,5 @@ export async function POST(request: Request) {
       // 0051 (choice I): a size swap is a kit change, stock-checked, on the runner. kit_swap_size stays in the
       // database (frozen tests); a screen open from before the update gets the words.
       return NextResponse.json({ ok: false, message: "Size swaps are made with Change kit on the support desk" });
-
-    case "desk-collect":
-      return rpc("kit_desk_collect", {
-        p_reg_id: body.registrationId,
-        p_reason: body.reason,
-        p_admin: session.email,
-      });
-
-    case "collect":
-      return rpc("kit_collect", { p_bag_code: body.bagCode, p_reg_id: body.registrationId, p_admin: session.email });
   }
 }

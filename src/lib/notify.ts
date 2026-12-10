@@ -59,21 +59,7 @@ function buildUrlButton(text: string): Record<string, unknown>[] {
  */
 export async function notifyRegistrationPaid(registrationId: string) {
   const supabase = createServiceClient();
-
-  const { data } = await supabase
-    .from("registrations")
-    .select(
-      "id, full_name, email, phone, phone_country_code, amount_inr, registration_code, bib_number, ticket_categories(name), registration_groups(booking_code), events(slug)"
-    )
-    .eq("id", registrationId)
-    .maybeSingle();
-
-  const registration = data as unknown as
-    | (RegistrationForNotify & {
-        registration_groups?: { booking_code: string | null } | null;
-        events?: { slug: string } | null;
-      })
-    | null;
+  const registration = await loadForNotify(supabase, registrationId);
   if (!registration) return;
 
   const bookingCode = registration.registration_groups?.booking_code ?? null;
@@ -86,14 +72,24 @@ export async function notifyRegistrationPaid(registrationId: string) {
 }
 
 /**
- * WhatsApp-only resend of the registration confirmation, to the runner's own phone on file
- * (same template, BIB and QR-ticket button as notifyRegistrationPaid). Used by the public
- * "Find your BIB" card after the searcher has proved the number with a WhatsApp code.
- * Returns false when there's no phone, no campaign, or the send failed (logged either way).
+ * The support desk's Resend QR link (docs/expo-page-design.md section 6): the WhatsApp half of notifyRegistrationPaid,
+ * to the mobile on the registration only. "no-phone" when there is none; false when the send failed.
  */
-export async function resendWhatsAppConfirmation(registrationId: string): Promise<boolean> {
+export async function resendWhatsAppConfirmation(registrationId: string): Promise<boolean | "no-phone"> {
   const supabase = createServiceClient();
+  const registration = await loadForNotify(supabase, registrationId);
+  if (!registration) return false;
+  if (!registration.phone) return "no-phone";
+  return sendWhatsAppConfirmation(
+    supabase,
+    registration,
+    registration.registration_groups?.booking_code ?? null,
+    getEventProfile(registration.events?.slug)
+  );
+}
 
+/** One registration with what the confirmation needs: shared by notifyRegistrationPaid and its WhatsApp resend. */
+async function loadForNotify(supabase: ReturnType<typeof createServiceClient>, registrationId: string) {
   const { data } = await supabase
     .from("registrations")
     .select(
@@ -102,20 +98,12 @@ export async function resendWhatsAppConfirmation(registrationId: string): Promis
     .eq("id", registrationId)
     .maybeSingle();
 
-  const registration = data as unknown as
+  return data as unknown as
     | (RegistrationForNotify & {
         registration_groups?: { booking_code: string | null } | null;
         events?: { slug: string } | null;
       })
     | null;
-  if (!registration) return false;
-
-  return sendWhatsAppConfirmation(
-    supabase,
-    registration,
-    registration.registration_groups?.booking_code ?? null,
-    getEventProfile(registration.events?.slug)
-  );
 }
 
 type GroupForNotify = {

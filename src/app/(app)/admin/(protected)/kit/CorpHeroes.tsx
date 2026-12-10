@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button, Card, EmptyState, Icon, SearchInput, StatusPill } from "@/components/ds";
-import { postExpo } from "../expo-client";
+import { postExpo } from "./expo-client";
 
 /** A corporate order's SUPERHERO BIBs: due (what the support desk set) and packed. */
 export interface HeroOrder {
@@ -15,8 +15,8 @@ export interface HeroOrder {
 
 /**
  * The SUPERHERO BIBs on one corporate order (0051, choice L): a number and Save. Adding makes a task like a top-up;
- * the number never goes below what is packed (kit_corp_heroes says so). Used on the support desk and, for admins, on
- * the Kit page's corporate orders.
+ * the number never goes below what is packed (kit_corp_heroes says so). Used on the Kit page: in its Corporate
+ * SUPERHERO BIBs card (CorpHeroesCard) and in its corporate orders.
  */
 export function HeroesControl({
   eventId,
@@ -115,7 +115,7 @@ export default function CorpHeroes({ eventId, onBanner }: { eventId: string; onB
           {orders.map((o) => (
             <li key={`${o.id}:${o.heroes.due}:${o.heroes.packed}`} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <span className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-14 font-semibold text-ink">{o.code}</span>
+                <span className="text-14 font-semibold text-ink">{o.code}</span>
                 <span className="text-14 text-ink">{o.company}</span>
                 <StatusPill tone={o.status === "ready" ? "active" : "pending"}>{o.status === "ready" ? "Ready" : "Packing"}</StatusPill>
               </span>

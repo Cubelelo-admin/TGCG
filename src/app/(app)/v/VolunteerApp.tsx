@@ -20,7 +20,7 @@ import RestockStation from "../admin/(protected)/kit/restock/RestockStation";
 import InboundStation from "../admin/(protected)/kit/inbound/InboundStation";
 import PrintStation from "../admin/(protected)/kit/print/PrintStation";
 import SpecialTasksPanel from "../admin/(protected)/kit/SpecialTasksPanel";
-import ExceptionsDesk from "../admin/(protected)/kit/exceptions/ExceptionsDesk";
+import SupportDesk from "../admin/(protected)/expo/support/SupportDesk";
 import SignOutButton from "../admin/(protected)/SignOutButton";
 import { usePoll } from "../admin/(protected)/kit/expo-client";
 import AppGate from "./AppGate";
@@ -217,11 +217,11 @@ export default function VolunteerApp({
               )}
               <p className="mb-4 text-14 text-ink-tertiary">
                 {support
-                  ? "Desk remarks, kit changes, lost passes and kits handed over without a scan. Every change is logged with who made it."
+                  ? "Desk remarks, kit changes and lost passes (resend or print the QR). Every runner still collects at a desk. Every change is logged with who made it."
                   : ROLE_HINT[view]}
               </p>
               {specialTasks && view !== "print" && <SpecialTasksPanel key="special" eventId={eventId} me={email} isAdmin={isAdmin} />}
-              {support && <ExceptionsDesk key="support" eventId={eventId} isAdmin={isAdmin} />}
+              {support && <SupportDesk key="support" eventId={eventId} isAdmin={isAdmin} surface="volunteer" />}
               {!support && view === "desk" && (
                 <DeskStation
                   key="desk"

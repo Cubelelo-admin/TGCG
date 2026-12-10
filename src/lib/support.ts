@@ -95,6 +95,7 @@ async function toSupportRunners(eventId: string, runners: DeskRunner[], isAdmin:
       openOrder: order
         ? { id: order.id, code: order.code, status: order.status, station: order.station }
         : (corpOrder.get(r.registrationId) ?? null),
+      usualBib: x && x.kit_bib && x.bib_number && x.bib_number !== "SUPERHERO" ? 1 : 0,
     };
   });
 }

@@ -93,7 +93,7 @@ export default function ScanInput({
   );
 }
 
-/** The older result shape: the counter, pick & pack, handover, restock, floor and exceptions screens still use it. */
+/** The older result shape: the pick & pack, handover, restock, floor and support desk screens still use it. */
 export type Banner = { ok: boolean; text: string } | null;
 
 export type AlertTone = "error" | "warn" | "note" | "done";
