@@ -240,7 +240,7 @@ export default function RaceInfoView({ e }: { e: EventConfig }) {
             )}
           </article>
 
-          <BibSearch />
+          <BibSearch event={e.slug} />
 
           <article className="info-card reveal">
             <h3>Before you register</h3>

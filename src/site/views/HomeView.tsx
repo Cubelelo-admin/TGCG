@@ -15,6 +15,7 @@ import type { EventConfig } from "@/site/content/types";
 import { raceWindow, racePrices, registrationStatus, waLink } from "@/site/lib/event";
 import CoursePreview from "@/site/components/CoursePreview";
 import EventJsonLd from "@/site/components/EventJsonLd";
+import RaceReadyTeaser from "@/site/components/RaceReadyTeaser";
 
 export default function HomeView({ e }: { e: EventConfig }) {
   const gallery = e.galleryImages ?? [];
@@ -105,6 +106,8 @@ export default function HomeView({ e }: { e: EventConfig }) {
         </div>
         <div className="waves waves-bottom" aria-hidden="true" />
       </section>
+
+      {e.slug === "raipur" && <RaceReadyTeaser e={e} />}
 
       {/* ---------- Races ---------- */}
       <section className="section">

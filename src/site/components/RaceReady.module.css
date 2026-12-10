@@ -1,0 +1,130 @@
+/* Race ready page and its home-page teaser. */
+
+.steps {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 14px;
+  counter-reset: step;
+}
+.steps li {
+  counter-increment: step;
+  position: relative;
+  padding: 8px 0 8px 40px;
+  border-bottom: 1px solid var(--line);
+}
+.steps li:last-child {
+  border-bottom: 0;
+}
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: #fff;
+  background: var(--primary);
+}
+
+.warn {
+  margin-top: 16px;
+  border-left: 4px solid var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, var(--white));
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 0.92rem;
+}
+
+.tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 18px;
+}
+.tool {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--white);
+  border-radius: var(--radius);
+  padding: 22px;
+  box-shadow: var(--shadow);
+  text-decoration: none;
+  color: inherit;
+  border-top: 4px solid var(--accent);
+  transition:
+    transform 0.2s var(--ease),
+    box-shadow 0.2s ease;
+}
+.tool:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lg);
+}
+.tool h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.tool p {
+  margin: 0;
+  font-size: 0.93rem;
+}
+.toolIcon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.toolCta {
+  margin-top: auto;
+  padding-top: 8px;
+  font-weight: 600;
+  color: var(--brand-2);
+}
+.times {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+}
+.times li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.times li:last-child {
+  border-bottom: 0;
+}
+
+/* Home-page teaser */
+.teaserGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+  margin: 26px 0;
+}
+.teaserItem {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px;
+  border-radius: 14px;
+  text-decoration: none;
+  color: inherit;
+  background: color-mix(in srgb, #fff 8%, transparent);
+  border: 1px solid color-mix(in srgb, #fff 18%, transparent);
+  transition: background 0.2s ease;
+}
+.teaserItem:hover {
+  background: color-mix(in srgb, #fff 16%, transparent);
+}
+.teaserItem strong {
+  display: block;
+}
+.teaserItem span {
+  font-size: 0.88rem;
+  opacity: 0.85;
+}
