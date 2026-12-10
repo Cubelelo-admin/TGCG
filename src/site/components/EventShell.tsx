@@ -13,9 +13,11 @@ export default function EventShell({ e, children }: { e: EventConfig; children: 
   const headerCta =
     status === "open"
       ? { label: "Register", href: `${e.basePath}/register` }
-      : status === "closed"
-        ? { label: "Race day guide", href: `${e.basePath}/race-day` }
-        : { label: "Get notified", href: `${e.basePath}/register` };
+      : status === "paused"
+        ? { label: "Join waitlist", href: `${e.basePath}/register` }
+        : status === "closed"
+          ? { label: "Race day guide", href: `${e.basePath}/race-day` }
+          : { label: "Get notified", href: `${e.basePath}/register` };
 
   return (
     <div className="event-shell" data-event={e.slug}>
@@ -32,6 +34,7 @@ export default function EventShell({ e, children }: { e: EventConfig; children: 
         priceLabel={fee !== null ? `From ${inr(fee)}${e.fees.find((f) => f.price === fee)?.tax ? ` ${e.fees.find((f) => f.price === fee)!.tax}` : ""}` : undefined}
         dateLabel={e.dateLabel.replace(/^\w+, /, "")}
         status={status}
+        waitlistHref={e.registrationHalt?.waitlistHref}
       />
       <BackToTop />
       <RevealObserver />

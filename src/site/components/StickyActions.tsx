@@ -17,17 +17,26 @@ export default function StickyActions({
   dateLabel,
   status,
   notifyHref,
+  waitlistHref,
 }: {
   basePath: string;
   whatsappHref: string;
   priceLabel?: string;
   dateLabel: string;
-  status: "soon" | "open" | "closed";
+  status: "soon" | "open" | "paused" | "closed";
   notifyHref: string;
+  waitlistHref?: string;
 }) {
   const pathname = usePathname();
   const onRegister = pathname.startsWith(`${basePath}/register`);
-  const subLabel = status === "closed" ? "Registration closed" : priceLabel ? dateLabel : "Registration opening soon";
+  const subLabel =
+    status === "paused"
+      ? "Registration paused · पंजीकरण रुका"
+      : status === "closed"
+        ? "Registration closed"
+        : priceLabel
+          ? dateLabel
+          : "Registration opening soon";
 
   return (
     <>
@@ -39,7 +48,7 @@ export default function StickyActions({
       {!onRegister && (
         <div className="mobile-bar" role="region" aria-label="Quick actions">
           <div className="mobile-bar-info">
-            <strong>{status === "closed" ? dateLabel : (priceLabel ?? dateLabel)}</strong>
+            <strong>{status === "closed" || status === "paused" ? dateLabel : (priceLabel ?? dateLabel)}</strong>
             <span>{subLabel}</span>
           </div>
           <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className="mobile-bar-wa" aria-label="WhatsApp helpline">
@@ -49,6 +58,10 @@ export default function StickyActions({
             <Link href={`${basePath}/register`} className="btn btn-primary">
               Register
             </Link>
+          ) : status === "paused" && waitlistHref ? (
+            <a href={waitlistHref} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
+              Join waitlist
+            </a>
           ) : status === "closed" ? (
             <Link href={`${basePath}/race-day`} className="btn btn-primary">
               Race day

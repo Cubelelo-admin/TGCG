@@ -143,12 +143,29 @@ export default function ChooseEvent() {
                       )}
                     </dd>
                   </div>
+                  {status === "paused" && e.registrationHalt && (
+                    <div className="event-fact-paused">
+                      <dt>
+                        <Bi en="Registration" hi="पंजीकरण" stack />
+                      </dt>
+                      <dd>
+                        <Bi en={e.registrationHalt.title} hi={e.registrationHalt.titleHi} stack />
+                        <small>
+                          <Bi en={e.registrationHalt.short} hi={e.registrationHalt.shortHi} stack />
+                        </small>
+                      </dd>
+                    </div>
+                  )}
                 </dl>
                 <div className="event-actions">
                   {canRegister ? (
                     <Link href={`${e.basePath}/register`} className="btn btn-primary">
                       <Bi en={`Register for ${e.city}`} hi="पंजीकरण करें" stack />
                     </Link>
+                  ) : status === "paused" && e.registrationHalt ? (
+                    <a href={e.registrationHalt.waitlistHref} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
+                      <Bi en="Paused · Join the waitlist" hi="पंजीकरण रुका · वेटलिस्ट से जुड़ें" stack />
+                    </a>
                   ) : status === "closed" ? (
                     <Link href={`${e.basePath}/race-day`} className="btn btn-primary">
                       <Bi en="Race day guide" hi="रेस डे गाइड" stack />

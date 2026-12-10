@@ -219,10 +219,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Registration is not open for this event" }, { status: 400 });
   }
 
+  // Registration paused (src/lib/registration-halt.ts): no new bookings, even from a form opened before the halt.
+  const { gstPercent, registrationHalt } = getEventProfile(openEvent.slug);
+  if (registrationHalt) {
+    return NextResponse.json(
+      { error: `${registrationHalt.title}. ${registrationHalt.message} / ${registrationHalt.titleHi}। ${registrationHalt.messageHi}` },
+      { status: 403 }
+    );
+  }
+
   // GST on top of the category/add-on prices (e.g. Raigarh: ₹500 + 18% = ₹590).
   // Applied per registration so each row's amount_inr is what was actually
   // charged, and the rows still sum exactly to the Razorpay order amount.
-  const { gstPercent } = getEventProfile(openEvent.slug);
   for (const p of priced) p.amountInr = addGst(p.amountInr, gstPercent);
 
   // Child runner: looked up server-side by name, never trust a client-sent

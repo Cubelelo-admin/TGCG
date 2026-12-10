@@ -1,5 +1,7 @@
 // Shape every event config follows. Optional fields simply hide their section (or show "announcing soon") until filled in.
 
+import type { RegistrationHalt } from "@/lib/registration-halt";
+
 export type Race = {
   slug: string;
   name: string;
@@ -106,6 +108,8 @@ export type EventConfig = {
   registrationDeadline?: string;
   registrationDeadlineHi?: string;
   registrationDeadlineDate?: string; // ISO, drives the "closes in N days" chip
+  // Registration paused with a waitlist (src/lib/registration-halt.ts); wins over the deadline while set
+  registrationHalt?: RegistrationHalt | null;
   logo?: { src: string; width: number; height: number };
   venue: {
     name: string;

@@ -3,6 +3,7 @@ import Bi from "@/site/components/Bi";
 import DaysChip from "@/site/components/DaysChip";
 import PageHero from "@/site/components/PageHero";
 import RegisterFrame from "@/site/components/RegisterFrame";
+import RegistrationHaltNotice from "@/site/components/RegistrationHaltNotice";
 import type { EventConfig } from "@/site/content/types";
 import { inr, registrationStatus, waLink } from "@/site/lib/event";
 
@@ -17,13 +18,13 @@ export default function RegisterView({ e, extraLinks = [] }: { e: EventConfig; e
         title="Registration / पंजीकरण"
         subtitle={url ? "Fill in the form below to register. पंजीकरण के लिए नीचे प्रपत्र भरें।" : undefined}
       >
-        {e.registrationDeadline && (
+        {status !== "paused" && e.registrationDeadline && (
           <p className="deadline">
             Last day to register: <strong>{e.registrationDeadline}</strong>
             {e.registrationDeadlineHi && <span className="hi"> · {e.registrationDeadlineHi}</span>}
           </p>
         )}
-        {e.registrationDeadlineDate && (
+        {status !== "paused" && e.registrationDeadlineDate && (
           <div className="hero-chip">
             <DaysChip to={e.registrationDeadlineDate} mode="deadline" />
           </div>
@@ -69,6 +70,8 @@ export default function RegisterView({ e, extraLinks = [] }: { e: EventConfig; e
                 ))}
               </div>
             </>
+          ) : status === "paused" && e.registrationHalt ? (
+            <RegistrationHaltNotice halt={e.registrationHalt} raceDayHref={`${e.basePath}/race-day`} />
           ) : status === "closed" ? (
             <div className="coming-soon">
               <span className="coming-soon-icon" aria-hidden="true">🏁</span>

@@ -12,7 +12,14 @@ export default function RegisterCta({ e }: { e: EventConfig }) {
         <div>
           <h2>See you at the start line in {e.city}.</h2>
           <p>
-            {status === "closed" ? (
+            {status === "paused" && e.registrationHalt ? (
+              <>
+                <strong>{e.registrationHalt.title}.</strong> {e.registrationHalt.short}{" "}
+                <span className="hi">
+                  {e.registrationHalt.titleHi}। {e.registrationHalt.shortHi}
+                </span>
+              </>
+            ) : status === "closed" ? (
               <>
                 Registration is closed. {e.shortName} · {e.dateLabel}
               </>
@@ -32,6 +39,10 @@ export default function RegisterCta({ e }: { e: EventConfig }) {
           <Link href={`${e.basePath}/register`} className="btn btn-light btn-lg">
             <Bi en="Register now" hi="पंजीकरण" />
           </Link>
+        ) : status === "paused" && e.registrationHalt ? (
+          <a href={e.registrationHalt.waitlistHref} target="_blank" rel="noopener noreferrer" className="btn btn-light btn-lg">
+            <Bi en="Join the waitlist" hi="वेटलिस्ट से जुड़ें" />
+          </a>
         ) : status === "closed" ? (
           <Link href={`${e.basePath}/race-day`} className="btn btn-light btn-lg">
             <Bi en="Race day guide" hi="रेस डे गाइड" />

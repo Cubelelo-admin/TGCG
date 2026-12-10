@@ -6,6 +6,7 @@ import { raceWindow, registrationStatus, SITE_URL } from "@/site/lib/event";
 const AVAILABILITY = {
   open: "https://schema.org/InStock",
   soon: "https://schema.org/PreOrder", // registration not open yet
+  paused: "https://schema.org/SoldOut", // paused, waitlist only
   closed: "https://schema.org/SoldOut", // deadline has passed
 } as const;
 

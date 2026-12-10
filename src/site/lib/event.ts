@@ -54,12 +54,14 @@ export function racePrices(e: EventConfig) {
 // ---------- Registration status ----------
 // "soon":   no registration form yet  → "Notify me" buttons
 // "open":   form exists and the deadline (if any) hasn't passed
+// "paused": registrationHalt is set   → halt notice and "Join the waitlist" WhatsApp buttons
 // "closed": the deadline has passed   → no register buttons, no embedded form
 // Pages are re-rendered hourly (revalidate in app/layout.tsx), so this flips within an hour of the deadline.
-export type RegistrationStatus = "soon" | "open" | "closed";
+export type RegistrationStatus = "soon" | "open" | "paused" | "closed";
 
 export function registrationStatus(e: EventConfig, now = Date.now()): RegistrationStatus {
   if (!e.links.register) return "soon";
+  if (e.registrationHalt) return "paused";
   if (e.registrationDeadlineDate && now > new Date(e.registrationDeadlineDate).getTime()) return "closed";
   return "open";
 }

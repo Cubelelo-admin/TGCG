@@ -2980,6 +2980,17 @@ html .event-card {
 .event-facts dd .bi-stack {
   align-items: flex-end;
 }
+/* "Registration is paused" row on the chooser card (src/lib/registration-halt.ts) */
+.event-fact-paused dd {
+  color: #d93a3a;
+}
+.event-fact-paused dd small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.82rem;
+}
 
 /* ---------- Mobile optimisation ---------- */
 html {

@@ -1,5 +1,5 @@
 import { getAddons, getChildRunnerCategory, getEvent, getTicketCategories } from "@/lib/catalog";
-import { getEventProfile } from "@/lib/event-profiles";
+import { DEFAULT_EVENT_SLUG, getEventProfile } from "@/lib/event-profiles";
 import RegisterFlow from "./RegisterFlow";
 
 /**
@@ -14,6 +14,41 @@ export default async function RegisterPageContent({
   eventSlug?: string;
   initialCategoryId?: string;
 }) {
+  // Paused (src/lib/registration-halt.ts): the notice and waitlist button instead of the form, before any DB call.
+  const halt = getEventProfile(eventSlug ?? DEFAULT_EVENT_SLUG).registrationHalt;
+  if (halt) {
+    return (
+      <main className="flex items-center justify-center bg-white px-6 py-16">
+        <div className="w-full max-w-xl text-center">
+          <p className="text-3xl" aria-hidden="true">
+            ⏸️
+          </p>
+          <h1 className="mt-3 text-xl font-bold text-[#111827]">{halt.title}</h1>
+          <p className="mt-1 text-lg font-semibold text-[#111827]" lang="hi">
+            {halt.titleHi}
+          </p>
+          <p className="mt-4 text-sm leading-relaxed text-[#374151]">{halt.message}</p>
+          <p className="mt-3 text-sm leading-relaxed text-[#374151]" lang="hi">
+            {halt.messageHi}
+          </p>
+          <a
+            href={halt.waitlistHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-6 inline-flex items-center justify-center rounded-lg bg-[#25D366] px-5 py-3 text-sm font-bold text-white hover:bg-[#1ebe5b]"
+          >
+            Join the waitlist on WhatsApp / वेटलिस्ट से जुड़ें
+          </a>
+          <p className="mt-4 text-xs text-[#6b7280]">
+            Already registered? Your ticket and BIB details are in your WhatsApp and email.
+            <br />
+            <span lang="hi">पहले से पंजीकृत हैं? आपका टिकट और BIB की जानकारी WhatsApp और ईमेल पर है।</span>
+          </p>
+        </div>
+      </main>
+    );
+  }
+
   const event = await getEvent(eventSlug);
 
   if (!event) {

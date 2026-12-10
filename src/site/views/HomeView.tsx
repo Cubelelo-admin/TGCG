@@ -16,6 +16,7 @@ import { raceWindow, racePrices, registrationStatus, waLink } from "@/site/lib/e
 import CoursePreview from "@/site/components/CoursePreview";
 import EventJsonLd from "@/site/components/EventJsonLd";
 import RaceReadyTeaser from "@/site/components/RaceReadyTeaser";
+import RegistrationHaltNotice from "@/site/components/RegistrationHaltNotice";
 
 export default function HomeView({ e }: { e: EventConfig }) {
   const gallery = e.galleryImages ?? [];
@@ -64,6 +65,17 @@ export default function HomeView({ e }: { e: EventConfig }) {
               </div>
             </div>
             <Countdown to={e.date} end={raceEnd} resultsHref={`${e.basePath}/results`} />
+            {status === "paused" && e.registrationHalt && (
+              <p className="reg-closes">
+                <span aria-hidden="true">⏸️</span>
+                <span>
+                  <strong>{e.registrationHalt.title}.</strong> {e.registrationHalt.short}
+                  <span className="hi">
+                    {e.registrationHalt.titleHi}। {e.registrationHalt.shortHi}
+                  </span>
+                </span>
+              </p>
+            )}
             {canRegister && e.registrationDeadline && (
               <p className="reg-closes">
                 <span aria-hidden="true">📅</span>
@@ -83,6 +95,10 @@ export default function HomeView({ e }: { e: EventConfig }) {
                 <Link href={`${e.basePath}/register`} className="btn btn-primary btn-lg">
                   <Bi en="Register now" hi="पंजीकरण" />
                 </Link>
+              ) : status === "paused" && e.registrationHalt ? (
+                <a href={e.registrationHalt.waitlistHref} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-lg">
+                  <Bi en="Join the waitlist" hi="वेटलिस्ट से जुड़ें" />
+                </a>
               ) : status === "closed" ? (
                 <Link href={`${e.basePath}/race-day`} className="btn btn-primary btn-lg">
                   <Bi en="Race day guide" hi="रेस डे गाइड" />
@@ -106,6 +122,14 @@ export default function HomeView({ e }: { e: EventConfig }) {
         </div>
         <div className="waves waves-bottom" aria-hidden="true" />
       </section>
+
+      {status === "paused" && e.registrationHalt && (
+        <section className="section section-sand">
+          <div className="container narrow center">
+            <RegistrationHaltNotice halt={e.registrationHalt} raceDayHref={`${e.basePath}/race-day`} />
+          </div>
+        </section>
+      )}
 
       {e.slug === "raipur" && <RaceReadyTeaser e={e} />}
 

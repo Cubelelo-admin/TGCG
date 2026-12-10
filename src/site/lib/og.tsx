@@ -61,7 +61,7 @@ export async function renderEventOg(e: EventConfig) {
             <div style={{ display: "flex", fontSize: 28, opacity: 0.85, marginTop: 6 }}>{e.venue.name}</div>
             <div style={{ display: "flex", marginTop: 34 }}>
               <div style={{ display: "flex", background: t.primary, padding: "14px 30px", borderRadius: 999, fontSize: 30, fontFamily: "Display" }}>
-                {{ open: "REGISTER AT TGCG.RUN", soon: "COMING SOON · TGCG.RUN", closed: "SEE YOU ON RACE DAY · TGCG.RUN" }[registrationStatus(e)]}
+                {{ open: "REGISTER AT TGCG.RUN", soon: "COMING SOON · TGCG.RUN", paused: "JOIN THE WAITLIST · TGCG.RUN", closed: "SEE YOU ON RACE DAY · TGCG.RUN" }[registrationStatus(e)]}
               </div>
             </div>
           </div>
