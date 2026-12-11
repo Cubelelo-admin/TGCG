@@ -43,7 +43,7 @@ export const runtime = "nodejs";
  * Expo for 18 Dec (0051): a T-shirt task's scans go to kit_expo_scan (each shirt's QR); the desk's create-order calls
  * kit_desk_order (a runner with an open desk remark goes to the support desk) and takes no item edits; restock refills
  * the floor from stock boxes (refill-box, refill-sources, refill-undo) and cartons are retired. The support desk
- * (support-*, corp-heroes): admins and super users; a super user sees mobiles masked.
+ * (support-*, corp-heroes): admins only since 11 Dec (the /v Support desk tab went; super users keep Special tasks).
  * Expo page (10 Dec, docs/expo-page-design.md section 6): the support desk never hands a kit over (support-collect went;
  * every runner goes through a desk). It resends the QR link on WhatsApp to the registered mobile (support-resend-qr) or
  * prints the QR with a reason (support-print-qr: the log line first, then the sheet; no name or mobile on the sheet).
@@ -231,7 +231,7 @@ const RESTOCK_ACTIONS = new Set<Body["action"]>([
   "refill-undo",
 ]);
 const SPECIAL_ACTIONS = new Set<Body["action"]>(["special-list", "special-take", "special-release", "special-done", "order-edit"]);
-/** The support desk (0051, choice M): admins and super users, whatever their role. */
+/** The support desk (0051): admins only since 11 Dec, no volunteer (super user or not); staff by ACTION_PAGE. */
 const SUPPORT_ACTIONS = new Set<Body["action"]>([
   "support-search",
   "support-runner",
@@ -240,7 +240,7 @@ const SUPPORT_ACTIONS = new Set<Body["action"]>([
   "support-kit",
   "support-remark-close",
   "support-cancel-order",
-  // 10 Dec: admins and super users (docs/expo-page-design.md section 8, question 1)
+  // 10 Dec (docs/expo-page-design.md section 8, question 1)
   "support-resend-qr",
   "support-print-qr",
   "corp-heroes",
@@ -308,7 +308,8 @@ function allowed(role: AdminRole | null, action: Body["action"], superUser: bool
   if (role === "admin") return true;
   // The TV screen (0053): its board and nothing else, Super user or not.
   if (role === "tv") return action === "tv-board";
-  if (SPECIAL_ACTIONS.has(action) || SUPPORT_ACTIONS.has(action)) return superUser;
+  if (SUPPORT_ACTIONS.has(action)) return false;
+  if (SPECIAL_ACTIONS.has(action)) return superUser;
   if (role === "desk") return DESK_ACTIONS.has(action);
   if (role === "picker") return PICKER_ACTIONS.has(action);
   if (role === "restock") return RESTOCK_ACTIONS.has(action);

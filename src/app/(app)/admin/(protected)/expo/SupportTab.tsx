@@ -48,7 +48,6 @@ export default async function SupportTab({
   return (
     <SupportDesk
       eventId={eventId}
-      surface="admin"
       view={view}
       counts={{ remarks: remarks.open, special: special.length }}
       log={log}

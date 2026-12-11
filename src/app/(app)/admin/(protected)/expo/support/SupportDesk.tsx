@@ -19,14 +19,13 @@ export type SupportView = ViewKey;
  * The support desk (0051; Expo → Support since 10 Dec, docs/expo-page-design.md section 4.3). Search first: a runner by
  * name, mobile or BIB number (a pass code still finds them), the card on the right. Remarks: the desk remarks, set by
  * admins in Registrations and closed here. On the admin page also Special tasks and Recent changes, the view in the URL
- * (?tab=support&view=…); on /v (super users) Search and Remarks only, in state, the card under the list.
+ * (?tab=support&view=…).
  * isAdmin false: mobiles masked by the server, no Registrations link. The support desk never hands a kit over: every
  * runner goes through a desk (Resend QR link, Print QR instead).
  */
 export default function SupportDesk({
   eventId,
   isAdmin = true,
-  surface = "admin",
   view,
   counts,
   log,
@@ -40,8 +39,6 @@ export default function SupportDesk({
   readOnly?: boolean;
   /** The runner card's "Open in Registrations" (the level opens Registrations). */
   registrationsLink?: boolean;
-  /** "admin": four views, the view in the URL (?tab=support&view=…). "volunteer" (/v): Search and Remarks, in state. */
-  surface?: "admin" | "volunteer";
   /** Admin: the view from the URL. */
   view?: SupportView;
   counts?: { remarks: number; special: number };
@@ -51,7 +48,6 @@ export default function SupportDesk({
   me?: string;
 }) {
   const router = useRouter();
-  const admin = surface === "admin";
   // The view shows at once on a click; the URL follows (router.replace), and a link that changes the URL's view wins.
   const [current, setCurrent] = useState<SupportView>(view ?? "search");
   const [urlView, setUrlView] = useState(view);
@@ -64,66 +60,54 @@ export default function SupportDesk({
   function show(ok: boolean, text: string) {
     setBanner({ ok, text });
     // The switch's counts and Recent changes come from the server.
-    if (ok && admin) router.refresh();
+    if (ok) router.refresh();
   }
 
   function pick(v: SupportView) {
     setCurrent(v);
     setBanner(null);
-    if (admin) router.replace(expoHref("support", { view: v }), { scroll: false });
+    router.replace(expoHref("support", { view: v }), { scroll: false });
   }
 
   const n = (k: number | undefined) => (k ? ` · ${k}` : "");
-  const options: SegmentOption<SupportView>[] = admin
-    ? [
-        { value: "search", label: "Search" },
-        { value: "remarks", label: `Remarks${n(counts?.remarks)}` },
-        { value: "special", label: `Special tasks${n(counts?.special)}` },
-        { value: "log", label: "Recent changes" },
-      ]
-    : [
-        { value: "search", label: "Search" },
-        { value: "remarks", label: "Remarks" },
-      ];
-  const shown: SupportView = admin || current === "search" || current === "remarks" ? current : "search";
+  const options: SegmentOption<SupportView>[] = [
+    { value: "search", label: "Search" },
+    { value: "remarks", label: `Remarks${n(counts?.remarks)}` },
+    { value: "special", label: `Special tasks${n(counts?.special)}` },
+    { value: "log", label: "Recent changes" },
+  ];
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="max-w-full overflow-x-auto">
-          <SegmentedControl ariaLabel="Support desk" size="md" options={options} value={shown} onChange={pick} />
+          <SegmentedControl ariaLabel="Support desk" size="md" options={options} value={current} onChange={pick} />
         </div>
-        {admin && (
-          <p className="text-14 text-ink-tertiary">
-            Admins and super users. Super users see mobiles masked. Every change is logged with who made it.
-          </p>
-        )}
+        <p className="text-14 text-ink-tertiary">Every change is logged with who made it.</p>
       </div>
 
       <ResultBanner banner={banner} />
 
-      {shown === "search" && (
+      {current === "search" && (
         <SearchView
           eventId={eventId}
           isAdmin={isAdmin}
-          stacked={!admin}
           onBanner={show}
           readOnly={readOnly}
           registrationsLink={registrationsLink}
         />
       )}
-      {shown === "remarks" && (
+      {current === "remarks" && (
         <RemarksList
           eventId={eventId}
           isAdmin={isAdmin}
-          stacked={!admin}
           onBanner={show}
           readOnly={readOnly}
           registrationsLink={registrationsLink}
         />
       )}
-      {shown === "special" && <SpecialTasksPanel eventId={eventId} me={me} isAdmin={isAdmin} readOnly={readOnly} />}
-      {shown === "log" && (
+      {current === "special" && <SpecialTasksPanel eventId={eventId} me={me} isAdmin={isAdmin} readOnly={readOnly} />}
+      {current === "log" && (
         <Card title="Recent changes and rejected scans">
           <ExceptionLog rows={log ?? []} />
         </Card>
@@ -132,18 +116,18 @@ export default function SupportDesk({
   );
 }
 
-/** Search: rows on the left, the picked runner's card on the right (stacked under the list on /v and phones). */
+/** Search: rows on the left, the picked runner's card on the right (stacked: the card under the list). */
 function SearchView({
   eventId,
   isAdmin,
-  stacked,
+  stacked = false,
   onBanner,
   readOnly,
   registrationsLink,
 }: {
   eventId: string;
   isAdmin: boolean;
-  stacked: boolean;
+  stacked?: boolean;
   onBanner: (ok: boolean, message: string) => void;
   readOnly: boolean;
   registrationsLink: boolean;
