@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Banner, Button, Icon, inputClass } from "@/components/ds";
+import { Banner, Button, Icon, Select, inputClass } from "@/components/ds";
 import InlineConfirm from "@/components/InlineConfirm";
 import { ADMIN_LEVEL, PAGE_KEYS, PAGES, type LevelMode, type PageKey, type PageMode } from "@/lib/access";
 import type { AccessLevelRow } from "@/lib/access-admin";
@@ -189,11 +189,11 @@ export default function LevelsGrid({ levels, admins }: { levels: AccessLevelRow[
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-line-secondary px-4 py-3.5">
           <div>
             <h2 className="text-16 font-semibold text-ink">What each level can open</h2>
-            <p className="mt-0.5 text-12 text-ink-tertiary">Admin is fixed: Edit everywhere, contact details on. Changes wait for Save.</p>
+            <p className="mt-0.5 text-12 text-ink-tertiary">Changes wait for Save changes, at the bottom.</p>
           </div>
           {adding ? (
             <form onSubmit={addLevel} className="flex flex-wrap items-end gap-2">
-              <label className="flex flex-col gap-1 text-12 font-medium text-ink-secondary">
+              <label className="flex flex-col gap-1.5 text-12 font-medium text-ink-secondary">
                 Name
                 <input
                   autoFocus
@@ -205,25 +205,18 @@ export default function LevelsGrid({ levels, admins }: { levels: AccessLevelRow[
                   className={`${inputClass} w-[180px]!`}
                 />
               </label>
-              <label className="flex flex-col gap-1 text-12 font-medium text-ink-secondary">
-                Start from
-                <select
-                  value={adding.from}
-                  onChange={(e) => setAdding({ ...adding, from: e.target.value as typeof adding.from })}
-                  className={`${inputClass} w-[170px]!`}
-                >
-                  {START_FROM.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Button type="submit" variant="dark">
-                Add
-              </Button>
+              <Select
+                label="Start from"
+                width={190}
+                options={START_FROM.map((s) => ({ value: s.id, label: s.label }))}
+                value={adding.from}
+                onChange={(v) => setAdding({ ...adding, from: v as typeof adding.from })}
+              />
               <Button type="button" onClick={() => setAdding(null)}>
                 Cancel
+              </Button>
+              <Button type="submit" variant="dark">
+                Add
               </Button>
               {adding.error && (
                 <p role="alert" className="basis-full text-12 text-on-tint-red">
@@ -244,16 +237,19 @@ export default function LevelsGrid({ levels, admins }: { levels: AccessLevelRow[
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-left" style={{ minWidth: 300 + 186 * cols.length }}>
+          <table className="w-full table-fixed border-separate border-spacing-0 text-left" style={{ minWidth: 260 + 120 + 236 * cols.length }}>
             <thead>
               <tr>
-                <th scope="col" className={`${headCell} sticky left-0 z-10 w-[190px] pl-4 text-12 text-ink-muted`}>
+                <th scope="col" className={`${headCell} sticky left-0 z-10 pl-4 text-12 text-ink-muted`}>
                   Page
                 </th>
-                <th scope="col" className={`${headCell} w-[110px]`}>
-                  <span className="block text-14 font-semibold text-ink">{ADMIN_LEVEL}</span>
+                <th scope="col" className={`${headCell} w-[120px] text-center`}>
+                  <span className="inline-flex items-center gap-1 text-14 font-semibold text-ink">
+                    <Icon name="lock" size={12} />
+                    {ADMIN_LEVEL}
+                  </span>
                   <span className="block text-12 font-normal text-ink-tertiary">
-                    {admins} user{admins === 1 ? "" : "s"} · locked
+                    {admins} user{admins === 1 ? "" : "s"} · fixed
                   </span>
                 </th>
                 {cols.map((c) => {
@@ -264,10 +260,10 @@ export default function LevelsGrid({ levels, admins }: { levels: AccessLevelRow[
                     <th
                       key={c.key}
                       scope="col"
-                      className={`${headCell} min-w-[186px] ${isNew || (c.id && saved.get(c.id)?.name !== c.name.trim()) ? DIRTY : ""}`}
+                      className={`${headCell} w-[236px] text-center ${isNew || (c.id && saved.get(c.id)?.name !== c.name.trim()) ? DIRTY : ""}`}
                     >
                       {renamingThis ? (
-                        <span className="flex flex-col gap-1">
+                        <span className="flex flex-col items-center gap-1">
                           <span className="flex items-center gap-1.5">
                             <input
                               autoFocus
@@ -296,7 +292,7 @@ export default function LevelsGrid({ levels, admins }: { levels: AccessLevelRow[
                         <span className="block text-14 font-semibold text-ink">{c.name}</span>
                       )}
                       <span className="block text-12 font-normal text-ink-tertiary">
-                        {isNew ? "New: not saved yet" : c.users === 0 ? "No users" : `${c.users} user${c.users === 1 ? "" : "s"}`}
+                        {isNew ? "New, not saved yet" : c.users === 0 ? "No users" : `${c.users} user${c.users === 1 ? "" : "s"}`}
                       </span>
                       {asking ? (
                         <InlineConfirm
@@ -306,31 +302,42 @@ export default function LevelsGrid({ levels, admins }: { levels: AccessLevelRow[
                           busy={busy}
                           onConfirm={() => void del(c)}
                           onCancel={() => setConfirmDelete(null)}
-                          className="mt-1.5 px-2 py-2 font-normal"
+                          className="mt-1.5 justify-center px-2 py-2 font-normal"
                         >
                           <span className="text-12 text-on-tint-red">Delete {c.name}?</span>
                         </InlineConfirm>
                       ) : (
                         !renamingThis && (
-                          <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-normal">
+                          <span className="mt-1 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 font-normal">
                             <button
                               type="button"
                               onClick={() => {
                                 setRenaming({ key: c.key, draft: c.name, error: null });
                                 setConfirmDelete(null);
                               }}
-                              className="text-12 text-link"
+                              className="text-12 text-ink-tertiary hover:text-ink hover:underline"
                             >
                               Rename
                             </button>
+                            <span aria-hidden="true" className="text-12 text-ink-disabled">
+                              ·
+                            </span>
                             {isNew ? (
-                              <button type="button" onClick={() => void del(c)} className="text-12 text-on-tint-red">
+                              <button
+                                type="button"
+                                onClick={() => void del(c)}
+                                className="text-12 text-ink-tertiary hover:text-on-tint-red hover:underline"
+                              >
                                 Delete
                               </button>
                             ) : c.users > 0 ? (
-                              <span className="text-12 text-ink-tertiary">Delete: move its users first</span>
+                              <span className="text-12 text-ink-tertiary" title="Move its users to another level first">
+                                Delete: has users
+                              </span>
                             ) : total > 0 ? (
-                              <span className="text-12 text-ink-tertiary">Delete: save or discard your changes first</span>
+                              <span className="text-12 text-ink-tertiary" title="Save or discard your changes first">
+                                Delete: save first
+                              </span>
                             ) : (
                               <button
                                 type="button"
@@ -340,7 +347,7 @@ export default function LevelsGrid({ levels, admins }: { levels: AccessLevelRow[
                                   setRenaming(null);
                                   setBanner(null);
                                 }}
-                                className="text-12 text-on-tint-red"
+                                className="text-12 text-ink-tertiary hover:text-on-tint-red hover:underline"
                               >
                                 Delete
                               </button>
@@ -360,14 +367,11 @@ export default function LevelsGrid({ levels, admins }: { levels: AccessLevelRow[
                     <span className="block text-14 font-medium text-ink">{PAGES[p].label}</span>
                     {PAGES[p].covers && <span className="block text-12 font-normal text-ink-tertiary">{PAGES[p].covers}</span>}
                   </th>
-                  <td className={`${bodyCell} ${line}`}>
-                    <span className="inline-flex items-center gap-1 text-12 font-medium text-ink-muted">
-                      <Icon name="lock" size={12} />
-                      Edit
-                    </span>
+                  <td className={`${bodyCell} ${line} text-center`}>
+                    <span className="text-12 text-ink-muted">Edit</span>
                   </td>
                   {cols.map((c) => (
-                    <td key={c.key} className={`${bodyCell} ${line} ${cellDirty(c, p) ? DIRTY : ""}`}>
+                    <td key={c.key} className={`${bodyCell} ${line} text-center ${cellDirty(c, p) ? DIRTY : ""}`}>
                       <ModePicker
                         label={`${c.name} on ${PAGES[p].label}`}
                         value={modeOf(c, p)}
@@ -382,8 +386,8 @@ export default function LevelsGrid({ levels, admins }: { levels: AccessLevelRow[
                   <span className="block text-14 font-medium text-ink">Runner contact details</span>
                   <span className="block text-12 font-normal text-ink-tertiary">Names, emails, phone numbers, export</span>
                 </th>
-                <td className={`${bodyCell} bg-surface-secondary`}>
-                  <span className="text-12 font-medium text-ink-muted">Always on</span>
+                <td className={`${bodyCell} bg-surface-secondary text-center`}>
+                  <span className="text-12 text-ink-muted">On</span>
                 </td>
                 {cols.map((c) => {
                   const on = contactOn(c);
@@ -391,7 +395,7 @@ export default function LevelsGrid({ levels, admins }: { levels: AccessLevelRow[
                   const o = c.id ? saved.get(c.id) : undefined;
                   return (
                     <td key={c.key} className={`${bodyCell} ${!o || contactOn(o) !== on ? DIRTY : ""}`}>
-                      <span className="flex items-center gap-2">
+                      <span className="flex items-center justify-center gap-2">
                         <button
                           type="button"
                           role="switch"
@@ -405,8 +409,8 @@ export default function LevelsGrid({ levels, admins }: { levels: AccessLevelRow[
                         >
                           <span className="size-4 rounded-full bg-white shadow-card" />
                         </button>
-                        <span className="text-12 text-ink-secondary">
-                          {forced ? "On: needed for Edit on Registrations" : on ? "On" : "Off: hidden, no export"}
+                        <span className="w-[150px] text-left text-12 text-ink-secondary">
+                          {forced ? "On (Edit on Registrations)" : on ? "On" : "Off: hidden, no export"}
                         </span>
                       </span>
                     </td>
@@ -439,8 +443,8 @@ export default function LevelsGrid({ levels, admins }: { levels: AccessLevelRow[
       </section>
 
       <p className="text-12 text-ink-tertiary">
-        Pages without a sidebar item follow their parent. The Access tab inside Configuration is admins only, whatever the
-        Configuration row says. Edit on Registrations needs contact details, so it turns them on.
+        Admin is fixed: Edit on every page and contact details on. The Access tab is admins only, whatever the Configuration
+        row says. Edit on Registrations needs contact details, so it turns them on.
       </p>
     </div>
   );
@@ -454,7 +458,7 @@ const bodyCell = "px-2 py-2.5 align-middle";
 /** No access · View · Edit for one level on one page (Edit dark, View white, No access grey). */
 function ModePicker({ label, value, onPick }: { label: string; value: PageMode; onPick: (m: PageMode) => void }) {
   return (
-    <span role="radiogroup" aria-label={label} className="inline-flex gap-0.5 rounded-8 bg-surface-tertiary p-0.5">
+    <span role="radiogroup" aria-label={label} className="inline-grid grid-cols-[repeat(3,68px)] gap-0.5 rounded-8 bg-surface-tertiary p-0.5">
       {MODES.map(({ mode, label: text }) => {
         const on = value === mode;
         const look = !on
@@ -471,7 +475,7 @@ function ModePicker({ label, value, onPick }: { label: string; value: PageMode; 
             role="radio"
             aria-checked={on}
             onClick={() => onPick(mode)}
-            className={`h-7 whitespace-nowrap rounded-6 px-2 text-12 ${look}`}
+            className={`h-7 whitespace-nowrap rounded-6 px-0 text-12 ${look}`}
           >
             {text}
           </button>

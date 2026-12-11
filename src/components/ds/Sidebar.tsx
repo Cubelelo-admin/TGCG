@@ -25,12 +25,17 @@ interface SidebarProps {
   onToggleCollapse?: () => void;
 }
 
-/** 255px nav (54px icon rail when collapsed). The logo row is 53px so it lines up with the topbar. */
+/**
+ * 255px nav (54px icon rail when collapsed). The logo row is 53px so it lines up with the topbar.
+ * z-40: sticky makes the nav its own stacking context, so the collapsed rail's tooltips (z-50 inside it) would sit
+ * under a page's own sticky layers (z-10 to z-30, e.g. the Access grid's columns) without it. Below the phone menu
+ * overlay (z-50), Modal (z-[200]) and Popover (z-[300]).
+ */
 export function Sidebar({ items, activeKey, onSelect, bottomItems, logo, brandName, collapsed = false, onToggleCollapse }: SidebarProps) {
   return (
     <nav
       aria-label="Main navigation"
-      className={`sticky top-0 flex h-screen shrink-0 flex-col border-r border-line-secondary bg-white transition-[width] ${
+      className={`sticky top-0 z-40 flex h-screen shrink-0 flex-col border-r border-line-secondary bg-white transition-[width] ${
         collapsed ? 'w-[54px]' : 'w-[255px]'
       }`}
     >

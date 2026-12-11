@@ -1,18 +1,19 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Banner, Button, Card, StatusPill, inputClass } from "@/components/ds";
+import { Banner, Button, Icon, Select, inputClass, type SelectOption } from "@/components/ds";
 import InlineConfirm from "@/components/InlineConfirm";
-import { ADMIN_LEVEL, levelSummary } from "@/lib/access";
+import { ADMIN_LEVEL, levelLine } from "@/lib/access";
 import type { AccessLevelRow, AccessUser } from "@/lib/access-admin";
 import { postAccess, shortWhen } from "./access-client";
 
 /**
- * Configuration → Access → Users (spec 4.1, choice Q): add a Google sign-in with a level, change a level (saves at
- * once), remove inline. Nobody can change or remove themselves, and the last admin can't be changed or removed: the
- * screen shows those rows locked, and the 0058 functions refuse them anyway.
+ * Configuration → Access → Users (spec 4.1, choice Q; polished 11 Dec, docs/access-polish-design.md section 3): add a
+ * Google sign-in with a level, change a level (Dock Select, saves at once), remove after an inline confirm in its own
+ * row. Nobody can change or remove themselves, and the last admin can't be changed or removed: the screen shows those
+ * rows locked, and the 0058 functions refuse them anyway.
  */
 export default function UsersPanel({ users, levels, me }: { users: AccessUser[]; levels: AccessLevelRow[]; me: string }) {
   const router = useRouter();
@@ -45,22 +46,19 @@ export default function UsersPanel({ users, levels, me }: { users: AccessUser[];
     });
   }
 
-  const levelOptions = (
-    <>
-      <option value="admin">{ADMIN_LEVEL}</option>
-      {levels.map((l) => (
-        <option key={l.id} value={l.id}>
-          {l.name}
-        </option>
-      ))}
-    </>
-  );
+  const levelOptions: SelectOption[] = [
+    { value: "admin", label: ADMIN_LEVEL },
+    ...levels.map((l) => ({ value: l.id, label: l.name })),
+  ];
+  /** An email as the table shows it: "you", or the part before the @. null = a row from before Access. */
+  const who = (address: string | null) =>
+    address === null ? "First admin" : address.toLowerCase() === me ? "you" : address.split("@")[0];
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="max-w-[760px] text-14 text-ink-tertiary">
-        People who sign in to this dashboard with Google. Each has one level, and the level decides which pages they see
-        and whether they can change things there. A change reaches them on their next click.
+      <p className="max-w-[720px] text-14 text-ink-tertiary">
+        People who sign in here with Google. Their level sets which pages they see and whether they can change things. A
+        change applies on their next click.
       </p>
 
       {banner && (
@@ -69,10 +67,13 @@ export default function UsersPanel({ users, levels, me }: { users: AccessUser[];
         </div>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-12">
-        <section aria-label="Users" className="min-w-0 overflow-hidden rounded-8 bg-white shadow-card lg:col-span-8">
-          <form onSubmit={add} className="flex flex-wrap items-end gap-2.5 border-b border-line-secondary px-4 py-3.5">
-            <label className="flex min-w-0 flex-[1_1_260px] flex-col gap-1 text-12 font-medium text-ink-secondary">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <section aria-label="Users" className="min-w-0 overflow-hidden rounded-8 bg-white shadow-card">
+          <form
+            onSubmit={add}
+            className="grid items-end gap-3 border-b border-line-secondary p-4 sm:grid-cols-[minmax(0,1fr)_180px_auto]"
+          >
+            <label className="flex min-w-0 flex-col gap-1.5 text-12 font-medium text-ink-secondary">
               Email they sign in with (Google)
               <input
                 type="email"
@@ -84,12 +85,7 @@ export default function UsersPanel({ users, levels, me }: { users: AccessUser[];
                 className={inputClass}
               />
             </label>
-            <label className="flex flex-col gap-1 text-12 font-medium text-ink-secondary">
-              Level
-              <select value={levelChoice} onChange={(e) => setLevelChoice(e.target.value)} className={`${inputClass} w-40!`}>
-                {levelOptions}
-              </select>
-            </label>
+            <Select label="Level" options={levelOptions} value={levelChoice} onChange={setLevelChoice} disabled={busy} />
             <Button type="submit" variant="dark" disabled={busy}>
               Add user
             </Button>
@@ -97,14 +93,14 @@ export default function UsersPanel({ users, levels, me }: { users: AccessUser[];
 
           {/* relative: the header's sr-only "Actions" (absolute) is clipped here, not widening the page on a phone. */}
           <div className="relative overflow-x-auto">
-            <table className="w-full min-w-[720px] border-separate border-spacing-0 text-left">
+            <table className="w-full min-w-[720px] table-fixed border-separate border-spacing-0 text-left">
               <thead>
                 <tr className="text-12 text-ink-muted">
                   <Th className="w-[30%] pl-4">Email</Th>
-                  <Th className="w-[17%]">Level</Th>
-                  <Th className="w-[18%]">Added by</Th>
-                  <Th className="w-[22%]">Last change</Th>
-                  <Th className="w-[13%] pr-4 text-right">
+                  <Th className="w-[196px]">Level</Th>
+                  <Th className="w-[120px]">Added</Th>
+                  <Th>Last change</Th>
+                  <Th className="w-[88px] pr-4 text-right">
                     <span className="sr-only">Actions</span>
                   </Th>
                 </tr>
@@ -115,75 +111,96 @@ export default function UsersPanel({ users, levels, me }: { users: AccessUser[];
                   const lastAdmin = u.levelId === null && admins === 1;
                   const locked = self || lastAdmin;
                   const asking = confirming === u.email;
-                  const td = `px-3 py-2.5 align-middle ${i < users.length - 1 ? "border-b border-line-secondary" : ""}`;
+                  const current = u.levelId ?? "admin";
+                  const line = i < users.length - 1 || asking ? "border-b border-line-secondary" : "";
+                  const td = `h-14 px-3 align-middle ${line}`;
                   return (
-                    <tr key={u.email} className={asking ? "bg-tint-red" : undefined}>
-                      <td className={`${td} pl-4 text-14`}>
-                        <span className="break-all font-medium text-ink">{u.email}</span>
-                        {self && (
-                          <span className="ml-1.5 rounded-full bg-surface-tertiary px-[7px] py-px text-[11px] font-semibold text-ink-secondary">
-                            You
+                    <Fragment key={u.email}>
+                      <tr className={asking ? "bg-tint-red" : undefined}>
+                        <td className={`${td} pl-4 text-14`}>
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <span className="truncate font-medium text-ink" title={u.email}>
+                              {u.email}
+                            </span>
+                            {self && (
+                              <span className="shrink-0 rounded-full bg-surface-tertiary px-[7px] py-px text-[11px] font-semibold text-ink-secondary">
+                                You
+                              </span>
+                            )}
                           </span>
-                        )}
-                      </td>
-                      <td className={td}>
-                        {locked ? (
-                          <span className="flex flex-col items-start gap-0.5">
-                            <StatusPill tone="info">{u.levelName}</StatusPill>
-                            <span className="text-12 text-ink-tertiary">{self ? "Your own level" : "The last admin"}</span>
-                          </span>
-                        ) : (
-                          <select
-                            aria-label={`Level for ${u.email}`}
-                            value={u.levelId ?? "admin"}
-                            disabled={busy}
-                            onChange={(e) =>
-                              void send({ action: "user-set", email: u.email, level: e.target.value === "admin" ? null : e.target.value })
-                            }
-                            className={`${inputClass} h-8! w-[140px]! text-[13px]!`}
-                          >
-                            {levelOptions}
-                          </select>
-                        )}
-                      </td>
-                      <td className={`${td} text-14 text-ink`}>
-                        <span className="break-all">{u.addedBy ?? "Set up in SQL"}</span>
-                        <span className="block text-12 text-ink-tertiary">{shortWhen(u.addedAt)}</span>
-                      </td>
-                      <td className={`${td} text-[13px] text-ink-secondary`}>
-                        {u.lastChange
-                          ? `${u.lastChange.from} → ${u.lastChange.to} · ${shortWhen(u.lastChange.at, true)} · ${
-                              u.lastChange.actor.toLowerCase() === me ? "you" : u.lastChange.actor.split("@")[0]
-                            }`
-                          : "—"}
-                      </td>
-                      <td className={`${td} pr-4 text-right`}>
-                        {locked ? null : asking ? (
-                          <InlineConfirm
-                            danger
-                            confirmLabel="Remove"
-                            busy={busy}
-                            onConfirm={() => void send({ action: "user-remove", email: u.email }, () => setConfirming(null))}
-                            onCancel={() => setConfirming(null)}
-                            className="ml-auto max-w-[260px] text-left"
-                          >
-                            <span className="text-12 text-on-tint-red">Remove access? Applies on their next click.</span>
-                          </InlineConfirm>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="red"
-                            disabled={busy}
-                            onClick={() => {
-                              setConfirming(u.email);
-                              setBanner(null);
-                            }}
-                          >
-                            Remove
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
+                        </td>
+                        <td className={td}>
+                          {locked ? (
+                            <span className="flex items-center gap-1.5 whitespace-nowrap text-14 text-ink">
+                              <Icon name="lock" size={14} className="shrink-0 text-ink-tertiary" />
+                              {u.levelName}
+                              <span className="text-12 text-ink-tertiary">· {self ? "your own level" : "the last admin"}</span>
+                            </span>
+                          ) : (
+                            <Select
+                              width={168}
+                              ariaLabel={`Level for ${u.email}`}
+                              options={levelOptions}
+                              value={current}
+                              disabled={busy}
+                              onChange={(v) => {
+                                // Dock's Select answers every pick, the native one only a change.
+                                if (v !== current) void send({ action: "user-set", email: u.email, level: v === "admin" ? null : v });
+                              }}
+                            />
+                          )}
+                        </td>
+                        <td className={`${td} text-14`}>
+                          <span className="block truncate text-ink">{who(u.addedBy)}</span>
+                          <span className="block text-12 text-ink-tertiary">{shortWhen(u.addedAt)}</span>
+                        </td>
+                        <td className={`${td} text-14`}>
+                          {u.lastChange ? (
+                            <>
+                              <span className="block truncate text-ink">
+                                {u.lastChange.from} → {u.lastChange.to}
+                              </span>
+                              <span className="block truncate text-12 text-ink-tertiary">
+                                {shortWhen(u.lastChange.at, true)} · {who(u.lastChange.actor)}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-ink-tertiary">—</span>
+                          )}
+                        </td>
+                        <td className={`${td} pr-4 text-right`}>
+                          {!locked && !asking && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              aria-label={`Remove ${u.email}`}
+                              onClick={() => {
+                                setConfirming(u.email);
+                                setBanner(null);
+                              }}
+                              className="h-7 rounded-6 px-2 text-[13px] text-ink-tertiary hover:bg-tint-red hover:text-on-tint-red disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                      {asking && (
+                        <tr className="bg-tint-red">
+                          <td colSpan={5} className={`px-4 py-2.5 ${i < users.length - 1 ? "border-b border-line-secondary" : ""}`}>
+                            <InlineConfirm
+                              danger
+                              confirmLabel="Remove access"
+                              busy={busy}
+                              onConfirm={() => void send({ action: "user-remove", email: u.email }, () => setConfirming(null))}
+                              onCancel={() => setConfirming(null)}
+                            >
+                              <span className="text-on-tint-red">Remove {u.email}? Their next click goes to Access denied.</span>
+                            </InlineConfirm>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -195,34 +212,26 @@ export default function UsersPanel({ users, levels, me }: { users: AccessUser[];
           </p>
         </section>
 
-        <div className="min-w-0 lg:col-span-4">
-          <Card
-            title="Levels"
-            actions={
-              <Link href="/admin/assets?tab=access&view=levels" className="text-14 text-link">
-                Edit page grid
-              </Link>
-            }
-          >
-            <div className="flex flex-col">
-              <LevelBlock
-                name={ADMIN_LEVEL}
-                users={admins}
-                lines={["Edit: every page, and this Access tab", "Contact details: always on", "Locked: can't be changed"]}
-              />
-              {levels.map((l) => {
-                const s = levelSummary(l);
-                return <LevelBlock key={l.id} name={l.name} users={l.users} lines={[s.edit, s.view, s.none]} />;
-              })}
-            </div>
-          </Card>
-        </div>
+        <section aria-label="Levels" className="min-w-0 rounded-8 bg-white p-4 shadow-card">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="text-16 font-semibold text-ink">Levels</h2>
+            <Link href="/admin/assets?tab=access&view=levels" className="text-14 text-link">
+              Edit levels
+            </Link>
+          </div>
+          <div>
+            <LevelLine name={ADMIN_LEVEL} users={admins} line="Edits everything, this tab too · contact on · locked" />
+            {levels.map((l) => (
+              <LevelLine key={l.id} name={l.name} users={l.users} line={levelLine(l)} />
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );
 }
 
-function Th({ children, className = "" }: { children: ReactNode; className?: string }) {
+function Th({ children, className = "" }: { children?: ReactNode; className?: string }) {
   return (
     <th scope="col" className={`border-b border-line-secondary bg-surface-secondary px-3 py-2 font-medium ${className}`}>
       {children}
@@ -230,18 +239,16 @@ function Th({ children, className = "" }: { children: ReactNode; className?: str
   );
 }
 
-function LevelBlock({ name, users, lines }: { name: string; users: number; lines: [string, string, string] }) {
+function LevelLine({ name, users, line }: { name: string; users: number; line: string }) {
   return (
     <div className="flex flex-col gap-0.5 border-t border-line-secondary py-2.5 first:border-t-0 first:pt-0 last:pb-0">
-      <div className="flex justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <span className="text-14 font-medium text-ink">{name}</span>
-        <span className="text-12 text-ink-tertiary">
-          {users} user{users === 1 ? "" : "s"}
+        <span className="rounded-full bg-surface-tertiary px-[7px] py-px text-[11px] font-semibold tabular-nums text-ink-secondary">
+          {users}
         </span>
       </div>
-      <span className="text-12 text-ink-secondary">{lines[0]}</span>
-      <span className="text-12 text-ink-secondary">{lines[1]}</span>
-      <span className="text-12 text-ink-tertiary">{lines[2]}</span>
+      <span className="text-12 text-ink-secondary">{line}</span>
     </div>
   );
 }

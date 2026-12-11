@@ -23,17 +23,17 @@ export type PageMode = "none" | LevelMode;
 
 export const PAGES: Record<PageKey, { label: string; href: string; covers: string }> = {
   dashboard: { label: "Dashboard", href: "/admin", covers: "" },
-  registrations: { label: "Registrations", href: "/admin/registrations", covers: "Deleted registrations, Collections" },
+  registrations: { label: "Registrations", href: "/admin/registrations", covers: "Also Deleted registrations and Collections" },
   inventory: { label: "Inventory", href: "/admin/inventory", covers: "" },
-  corporate: { label: "Corporate", href: "/admin/corporate", covers: "Handover desk" },
-  expo: { label: "Expo", href: "/admin/expo", covers: "Desk station, Expo TV" },
-  support: { label: "Support desk", href: "/admin/expo?tab=support", covers: "Special tasks and remarks" },
+  corporate: { label: "Corporate", href: "/admin/corporate", covers: "Also the Handover desk" },
+  expo: { label: "Expo", href: "/admin/expo", covers: "Also the Desk station and Expo TV" },
+  support: { label: "Support desk", href: "/admin/expo?tab=support", covers: "Also Special tasks and Remarks" },
   floor: { label: "Floor board", href: "/admin/kit/floor", covers: "" },
   labels: { label: "Labels", href: "/admin/labels", covers: "" },
   configuration: {
     label: "Configuration",
     href: "/admin/assets",
-    covers: "Race Assets, Race categories, WA Group, Volunteers, the volunteer app QR. Never Access",
+    covers: "Every tab except Access",
   },
 };
 
@@ -108,22 +108,20 @@ export const READ_REFUSED = "Your level can't open this page.";
 export const CONTACT_REFUSED = "Your level can't see runner contact details.";
 
 /**
- * The Users tab's three lines for a level (choice S): "Edit: Support desk", "View: the 7 other pages",
- * "No access: Configuration · contact details off".
+ * One line for a level on the Users view's Levels card (polish, 11 Dec): "Edits Support desk · views 7 pages ·
+ * contact off". Up to 2 pages are named, more are counted.
  */
-export function levelSummary(level: Pick<AccessLevel, "contact" | "pages">): { edit: string; view: string; none: string } {
+export function levelLine(level: Pick<AccessLevel, "contact" | "pages">): string {
   const by = (m: PageMode) => PAGE_KEYS.filter((p) => (level.pages[p] ?? "none") === m);
-  const [edits, views, nones] = [by("edit"), by("view"), by("none")];
-  const list = (keys: PageKey[], others: boolean) =>
-    keys.length === 0
-      ? "nothing"
-      : keys.length >= 5
-        ? `the ${keys.length}${others ? " other" : ""} pages`
-        : keys.map((k) => PAGES[k].label).join(", ");
-  const contact = `contact details ${level.contact || level.pages.registrations === "edit" ? "on" : "off"}`;
-  return {
-    edit: `Edit: ${list(edits, false)}`,
-    view: `View: ${list(views, edits.length > 0)}`,
-    none: nones.length ? `No access: ${list(nones, false)} · ${contact}` : contact.charAt(0).toUpperCase() + contact.slice(1),
-  };
+  const [edits, views] = [by("edit"), by("view")];
+  const list = (keys: PageKey[]) =>
+    keys.length <= 2 ? keys.map((k) => PAGES[k].label).join(" and ") : `${keys.length} pages`;
+  const contact = `contact ${level.contact || level.pages.registrations === "edit" ? "on" : "off"}`;
+  const parts =
+    edits.length > 0
+      ? [`Edits ${list(edits)}`, ...(views.length > 0 ? [`views ${list(views)}`] : [])]
+      : views.length > 0
+        ? [`Views ${list(views)}`, "edits nothing"]
+        : ["No access anywhere"];
+  return [...parts, contact].join(" · ");
 }
