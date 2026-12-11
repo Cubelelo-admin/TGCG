@@ -1181,7 +1181,7 @@ After the fixes `tsc` and eslint (`src/lib/expo-page.ts`, `v/VolunteerApp.tsx`) 
 ### Task 12: Production (the user)
 
 - [x] **Step 1:** The user applies `0057_saved_kit_hold.sql` in the SQL editor and runs `0057_saved_kit_hold_test.sql`. Expected: `TEST REPORT: 0 failed`. (Done 10 Dec: applied, 0 failed.)
-- [ ] **Step 2:** The 0056 battery test report (owed since 9 Dec): expected `TEST REPORT: 0 failed`.
+- [x] **Step 2:** The 0056 battery test report (owed since 9 Dec): expected `TEST REPORT: 0 failed`. (Done 11 Dec: 0056 applied, 0 failed.)
 
 ---
 
@@ -1244,3 +1244,4 @@ git push
 | 10 Dec | Task 10 done: tsc, eslint (32 files) and next build clean; /admin/expo dynamic |
 | 10 Dec | Task 11 done (read only): 3 fixes (pre-0038 orders' runners and BIB search from their lines; /v support intro); not seen: Cancel order panel, paging, Remarks with data |
 | 10 Dec | Task 12 Step 1 (0057 on production, 0 failed); Task 13: pushed 0dcf556 (rebased onto the Raipur race-ready commits, `notify.ts` conflict resolved) |
+| 11 Dec | Task 12 Step 2: 0056 applied to production, its test 0 failed (everything rolled back); plan complete |
