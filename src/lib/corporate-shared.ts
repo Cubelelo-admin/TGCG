@@ -1,6 +1,6 @@
 /*
  * Corporate packing (0047): what the screens and the server share. No server-only import here: the picker's packing
- * screen and the Kit page import it. The server loaders are in ./corporate.ts.
+ * screen and the Corporate page import it. The server loaders are in ./corporate.ts.
  * No runner data in any of these shapes: companies, order and box codes, items, sizes, quantities, BIB numbers and
  * stock locations only (spec 14).
  */
@@ -76,6 +76,9 @@ export function itemNoun(item: CorpItem, n: number): string {
 
 /** Order the items are listed in (the order kit_corp_order_create makes the tasks; 0049 choice H). */
 export const CORP_ITEM_ORDER: CorpItem[] = ["tshirt", "bib", "superhero", "bottle", "bag", "napkin", "clip"];
+
+/** "T-shirt M", "Bottle", "SUPERHERO BIB" (the handover desk's words). */
+export const corpItemText = (item: CorpItem, size: string | null) => `${CORP_ITEM_LABEL[item]}${size ? ` ${size}` : ""}`;
 
 /* ------------------------------------------------------------------ the picker's task */
 
@@ -187,7 +190,7 @@ export function corpStep(t: CorpTaskView): CorpStep {
   return box.source || box.lines.length > 0 ? "count" : "choose";
 }
 
-/* ------------------------------------------------------------------ the Kit page */
+/* ------------------------------------------------------------------ the Corporate page */
 
 export interface CorpOrderLine {
   item: CorpItem;
@@ -227,6 +230,8 @@ export interface CorpOrder {
   tasks: CorpOrderTask[];
   /** Paid runners of the company who are not in the order (registered or paid later, or made expo). */
   late: number;
+  /** Runners in the order (kit_order_runners): "320 runners", and "runners collected" once it is fulfilled. */
+  runners: number;
   /** 0048: every short of the order, oldest first. */
   shorts: CorpShort[];
   /** 0050 (choice I): its place among the open orders marked Pack first (1 = offered first); null = not marked. */
@@ -246,7 +251,7 @@ export interface CorpShort {
   size: string | null;
   qty: number;
   note: string | null;
-  /** desk = the handover desk; admin = the Kit page (choice L). */
+  /** desk = the handover desk; admin = the Corporate page (choice L). */
   source: "desk" | "admin";
   status: "open" | "topped_up" | "closed";
   reportedAt: string;
@@ -256,6 +261,9 @@ export interface CorpShort {
   taskId: string | null;
   taskStatus: CorpTaskView["status"] | null;
 }
+
+/** Where a short was reported, in the screens' words (the stored source stays desk / admin). */
+export const SHORT_SOURCE: Record<CorpShort["source"], string> = { desk: "Handover desk", admin: "Corporate page" };
 
 /** One order on the handover desk's list (choice D). */
 export interface HandoverOrderRow {
@@ -281,6 +289,14 @@ export interface HandoverLine {
   bibTo: number | null;
 }
 
+/** "BIB 61001–61320 (320)", "BIB 61001", "110 × T-shirt M": one line of a box, on the desk and the Corporate page. */
+export function boxLineText(l: HandoverLine): string {
+  if (l.item === "bib" && l.bibFrom !== null) {
+    return l.bibTo !== null && l.bibTo !== l.bibFrom ? `BIB ${l.bibFrom}–${l.bibTo} (${fmt(l.qty)})` : `BIB ${l.bibFrom}`;
+  }
+  return `${fmt(l.qty)} × ${corpItemText(l.item, l.size)}`;
+}
+
 /** One order opened at the desk (choice E). No runner details. */
 export interface HandoverOrderView {
   row: HandoverOrderRow;
@@ -295,18 +311,6 @@ export interface HandoverOrderView {
   shorts: CorpShort[];
   /** Parts handed over before, oldest first. at is IST. */
   parts: { receiverName: string; at: string; boxes: number; verifiedBy: "otp" | "override" | null }[];
-}
-
-/** Per company, for the Kit page's handover controls (admin only: the full mobile). */
-export interface CorpHandoverInfo {
-  receivers: { id: string; name: string; mobile: string }[];
-  hasOrder: boolean;
-  fulfilled: boolean;
-  /** Order boxes not handed over yet. */
-  openBoxes: number;
-  totalBoxes: number;
-  /** One per part, oldest first. */
-  handovers: { id: string; receiverName: string; verifiedBy: "otp" | "override" | null; hasPhoto: boolean; boxCount: number }[];
 }
 
 /** Where a corporate runner's kit is, for the exceptions desk card (choice R). */

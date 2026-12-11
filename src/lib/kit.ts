@@ -191,21 +191,5 @@ export async function getRecentExceptions(eventId: string): Promise<KitLogEntry[
   }));
 }
 
-export async function getKitOverview(eventId: string) {
-  const supabase = createServiceClient();
-  const [status, pocs, channels] = await Promise.all([
-    supabase.rpc("kit_status_counts", { p_event_id: eventId }),
-    supabase.rpc("kit_poc_summary", { p_event_id: eventId }),
-    supabase.rpc("kit_channel_counts", { p_event_id: eventId }),
-  ]);
-  for (const r of [status, pocs, channels]) if (r.error) console.error("kit overview rpc failed", r.error);
-
-  return {
-    status: (status.data ?? []) as { kind: string; status: string; box_count: number }[],
-    pocs: (pocs.data ?? []) as { poc_name: string; paid_count: number; corporate_count: number; boxed_count: number }[],
-    channels: (channels.data ?? []) as { kit_channel: KitChannel; paid_count: number; boxed_count: number }[],
-  };
-}
-
 /** Size bins printed for the pick floor. */
 export const KIT_BIN_CODES = ["TS-XS", "TS-S", "TS-M", "TS-L", "TS-XL", "TS-XXL", "TS-XXXL", "PACK"] as const;

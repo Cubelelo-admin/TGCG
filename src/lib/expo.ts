@@ -1238,7 +1238,7 @@ export async function loadFloorBoard(eventId: string): Promise<FloorBoard> {
         ...(o.kind === "corporate" ? { corporate: true } : {}),
       }));
   const allOrders = (orders.data ?? []) as unknown as Row[];
-  // The board lists expo orders (corporate packing has its own card on the Kit page, 0047); a picker busy with a
+  // The board lists expo orders (corporate packing has its own tab on the Corporate page, 0047); a picker busy with a
   // corporate task still shows it.
   const orderList: FloorOrder[] = allOrders.filter((o) => o.kind !== "corporate").map((o) => ({
     id: o.id,

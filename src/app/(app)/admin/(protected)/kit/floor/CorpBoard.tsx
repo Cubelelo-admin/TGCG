@@ -17,12 +17,12 @@ import BoardShell, { boardDate, updatedAgo, type BoardTab } from "./BoardShell";
  * The Corporate floor board (0053, choices R and T), as the mockup draws it: six figures and six pages. Needs
  * attention: declined alerts (Seen; they ring until Seen), tasks no active picker can take, shorts with no top-up.
  * Orders × items: packed of due per item with who is on it. Companies, codes and counts only, never runner names.
- * Pack first order and Make top-up open the Kit page's corporate orders; Volunteers opens Configuration → Volunteers.
+ * Pack first order and Make top-up open Corporate → Orders; Volunteers opens Configuration → Volunteers.
  */
 
 const ORDERS_PAGE = 8;
 const COLUMN: Record<CorpItem, string> = { ...PICKER_ITEM_LABEL, superhero: "SUPERHERO" };
-const KIT_ORDERS = "/admin/kit#corporate-orders";
+const PACKING_ORDERS = "/admin/corporate?tab=orders&status=picking";
 const VOLUNTEERS = "/admin/assets?tab=volunteers";
 
 type PageKey = "attention" | "orders" | "pickers" | "done" | "zones" | "floor";
@@ -102,7 +102,7 @@ export default function CorpBoard({ eventId }: { eventId: string }) {
   const live = orders.filter((o) => o.status !== "cancelled");
   const subtitle = `Corporate · ${boardDate(serverNow)} · ${live.length} order${live.length === 1 ? "" : "s"} · ${updatedAgo(updatedAt, now)}`;
   const actions = (
-    <Link href={KIT_ORDERS} className={buttonClass({ variant: "outline" })}>
+    <Link href={PACKING_ORDERS} className={buttonClass({ variant: "outline" })}>
       Pack first order
     </Link>
   );
@@ -224,7 +224,7 @@ export default function CorpBoard({ eventId }: { eventId: string }) {
                       </p>
                     </div>
                     <Link
-                      href={`/admin/kit#order-${s.order.code}`}
+                      href={`/admin/corporate?tab=orders&order=${encodeURIComponent(s.order.code)}`}
                       className={buttonClass({ variant: "dark", size: "sm" })}
                     >
                       Make top-up

@@ -184,7 +184,7 @@ export default function ReceiverCheck({
           className="flex items-start gap-3 rounded-8 bg-tint-orange px-4 py-3 text-14 font-medium text-on-tint-orange"
         >
           <Icon name="warning" size={20} className="mt-px shrink-0" />
-          <p className="min-w-0">No authorised receiver for {group}: ask an admin to add one on the Kit page.</p>
+          <p className="min-w-0">No authorised receiver for {group}: ask an admin to add one on Corporate → Companies.</p>
         </div>
         <Button onClick={onRefresh} className="mt-3">
           <Icon name="refresh" size={16} />

@@ -126,7 +126,7 @@ export async function POST(request: Request) {
     kit_tshirt: isChild(p) ? false : p.kitTshirt,
     kit_bag: isChild(p) ? false : p.kitBag,
     kit_channel: "expo",
-    // No POC: poc_name is the company / group a runner belongs to (Kit page rows, corporate orders, POC reports),
+    // No POC: poc_name is the company / group a runner belongs to (Corporate page rows, corporate orders, POC reports),
     // so the admin's name here made every Other batch look like a company.
     poc_name: null,
     accepted_waiver: true,

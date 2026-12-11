@@ -189,10 +189,7 @@ function KindList() {
         subtitle={
           <>
             A4 sheets print many stickers at once; A6 labels print one per page on the 4 × 6 label printer. New stock boxes, and labels sent
-            from the Inventory page, print at the print station.{" "}
-            <Link href="/admin/kit" className="text-link underline decoration-dashed underline-offset-4">
-              Back to kit
-            </Link>
+            from the Inventory page, print at the print station.
           </>
         }
       />

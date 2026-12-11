@@ -114,7 +114,7 @@ export default function OverviewTab({ o }: { o: ExpoOverview }) {
 
       <Card
         title="By race category"
-        actions={<span className="text-12 text-ink-tertiary">Expo runners only · corporate runners are on Kit</span>}
+        actions={<span className="text-12 text-ink-tertiary">Expo runners only · corporate runners are on Corporate</span>}
       >
         {o.categories.length === 0 ? (
           <EmptyState title="No paid expo runners yet." />

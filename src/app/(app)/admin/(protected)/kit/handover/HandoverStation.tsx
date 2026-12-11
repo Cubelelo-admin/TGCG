@@ -6,11 +6,11 @@ import ScanInput, { ResultBanner, postKit, type Banner } from "../ScanInput";
 import { chime, useLatestReply, usePoll } from "../expo-client";
 import {
   CORP_ITEM_LABEL,
+  boxLineText,
+  corpItemText,
   fmt,
   type CorpShort,
-  type HandoverLine,
   type HandoverOrderRow,
-  type CorpItem,
   type HandoverOrderView,
 } from "@/lib/corporate-shared";
 import ReceiverCheck, { type ReceiverCheckState } from "./ReceiverCheck";
@@ -27,17 +27,6 @@ const FLASH_MS = 10_000;
 
 const boxes = (n: number) => `${fmt(n)} ${n === 1 ? "box" : "boxes"}`;
 const shortsText = (n: number) => `${n} open ${n === 1 ? "short" : "shorts"}`;
-/** "T-shirt M", "Bottle", "SUPERHERO BIB". */
-const itemText = (item: CorpItem, size: string | null) => `${CORP_ITEM_LABEL[item]}${size ? ` ${size}` : ""}`;
-
-function lineText(l: HandoverLine) {
-  if (l.item === "bib" && l.bibFrom !== null) {
-    return l.bibTo !== null && l.bibTo !== l.bibFrom
-      ? `BIB ${l.bibFrom}–${l.bibTo} (${fmt(l.qty)})`
-      : `BIB ${l.bibFrom}`;
-  }
-  return `${fmt(l.qty)} × ${itemText(l.item, l.size)}`;
-}
 
 function shortText(s: CorpShort) {
   const state =
@@ -48,7 +37,7 @@ function shortText(s: CorpShort) {
         : s.taskStatus === "done"
           ? "topped up"
           : "top-up being packed";
-  return `Short: ${fmt(s.qty)} × ${itemText(s.item, s.size)} · ${state}`;
+  return `Short: ${fmt(s.qty)} × ${corpItemText(s.item, s.size)} · ${state}`;
 }
 
 /** The order's state pills (choice D). */
@@ -86,7 +75,7 @@ function OrderPills({ row }: { row: HandoverOrderRow }) {
 type Total = HandoverOrderView["totals"][number];
 
 const totalColumns: ColumnDef<Total>[] = [
-  { key: "item", header: "Item", render: (t) => <span className="text-14 font-medium">{itemText(t.item, t.size)}</span> },
+  { key: "item", header: "Item", render: (t) => <span className="text-14 font-medium">{corpItemText(t.item, t.size)}</span> },
   { key: "due", header: "Due", align: "right", width: 72, render: (t) => <span className="text-14">{fmt(t.due)}</span> },
   {
     key: "before",
@@ -422,7 +411,7 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
                           </p>
                           <ul className="mt-0.5 text-14 text-ink-secondary">
                             {b.lines.map((l, i) => (
-                              <li key={i}>{lineText(l)}</li>
+                              <li key={i}>{boxLineText(l)}</li>
                             ))}
                           </ul>
                         </div>

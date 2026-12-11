@@ -283,7 +283,7 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
   };
 }
 
-/* ------------------------------------------------------------------ the Kit page */
+/* ------------------------------------------------------------------ the Corporate page */
 
 /**
  * Every corporate order of the event with its progress per item and size (due, packed, dropped), each task's state
@@ -431,6 +431,7 @@ export async function loadCorpOrders(eventId: string): Promise<CorpOrder[]> {
       lines: [...byKey.values()].sort((a, b) => itemRank(a.item) - itemRank(b.item) || sizeRank(a.size) - sizeRank(b.size)),
       tasks: orderTasks,
       late: regs.filter((r) => r.poc_name === o.kit_group && !inOrder.has(r.id) && !r.checked_in).length,
+      runners: runners.filter((r) => r.order_id === o.id).length,
       shorts: shorts.get(o.id) ?? [],
       packFirst: marked.includes(o.id) ? marked.indexOf(o.id) + 1 : null,
     };
@@ -521,18 +522,4 @@ export async function manifestLabel(eventId: string, code: string, qr: Qr = labe
     table: rows.map(([item, size, qty]) => [item, size, qty.toLocaleString("en-IN")]),
     qr: await qr(man.code),
   };
-}
-
-/** Each company's corporate order (code and status), for the Kit page's groups table. */
-export async function loadCorpOrderCodes(eventId: string): Promise<Record<string, { code: string; status: string }>> {
-  const { data, error } = await createServiceClient()
-    .from("kit_orders")
-    .select("code, kit_group, status")
-    .eq("event_id", eventId)
-    .eq("kind", "corporate")
-    .limit(1000);
-  quiet(error, "loadCorpOrderCodes");
-  const out: Record<string, { code: string; status: string }> = {};
-  for (const o of (data ?? []) as { code: string; kit_group: string; status: string }[]) out[o.kit_group] = { code: o.code, status: o.status };
-  return out;
 }

@@ -12,29 +12,34 @@ type AdminEventOption = { slug: string; name: string; is_active: boolean };
 
 type NavEntry = { key: string; label: string; href: string; icon: IconName; sub?: boolean };
 
-// Expo's and Kit's stations sit under them (indented in the expanded sidebar). The Desk is Expo's (corporate kits go
-// through Handover); Picker, Floor board, Handover and Labels serve both flows and stay under Kit. Configuration goes
-// below the divider.
+// Corporate's, Expo's and the floor's stations sit under them (indented in the expanded sidebar). Handover desk is
+// Corporate's; Desk and Support desk are Expo's; Picker and Labels serve both flows and sit under Floor board.
+// Configuration goes below the divider.
 const NAV: NavEntry[] = [
   { key: "dashboard", label: "Dashboard", href: "/admin", icon: "dashboard" },
   { key: "registrations", label: "Registrations", href: "/admin/registrations", icon: "registrations" },
   { key: "inventory", label: "Inventory", href: "/admin/inventory", icon: "package" },
+  { key: "corporate", label: "Corporate", href: "/admin/corporate", icon: "kit" },
+  { key: "corporate-handover", label: "Handover desk", href: "/admin/kit/handover", icon: "handover", sub: true },
   { key: "expo", label: "Expo", href: "/admin/expo", icon: "userCheck" },
   { key: "expo-desk", label: "Desk", href: "/admin/kit/desk", icon: "qr", sub: true },
   { key: "expo-support", label: "Support desk", href: "/admin/expo?tab=support", icon: "warning", sub: true },
-  { key: "kit", label: "Kit", href: "/admin/kit", icon: "kit" },
-  { key: "kit-picker", label: "Picker", href: "/admin/kit/picker", icon: "package", sub: true },
-  { key: "kit-floor", label: "Floor board", href: "/admin/kit/floor", icon: "eye", sub: true },
-  { key: "kit-handover", label: "Handover", href: "/admin/kit/handover", icon: "handover", sub: true },
-  { key: "kit-labels", label: "Labels", href: "/admin/kit/labels", icon: "label", sub: true },
+  { key: "floor", label: "Floor board", href: "/admin/kit/floor", icon: "eye" },
+  { key: "floor-picker", label: "Picker", href: "/admin/kit/picker", icon: "package", sub: true },
+  { key: "floor-labels", label: "Labels", href: "/admin/kit/labels", icon: "label", sub: true },
 ];
 const BOTTOM_NAV: NavEntry[] = [{ key: "configuration", label: "Configuration", href: "/admin/assets", icon: "configuration" }];
+
+/** Pages with no item of their own that belong to one (choice O): the expo TV, opened from Expo's header. */
+const ALIAS: Record<string, string> = { "/admin/kit/tv": "expo" };
 
 /**
  * The sidebar item for a path: the longest nav href that is the path or a parent of it. An href with a query
  * (Support desk: ?tab=support) matches only on that tab, and then wins over its page's own item.
  */
 function activeKeyFor(pathname: string, tab: string | null): string {
+  const alias = Object.entries(ALIAS).find(([p]) => pathname === p || pathname.startsWith(`${p}/`));
+  if (alias) return alias[1];
   let best: NavEntry | undefined;
   for (const item of [...NAV, ...BOTTOM_NAV]) {
     const [path, query] = item.href.split("?");
@@ -50,7 +55,7 @@ function toNavItems(entries: NavEntry[], collapsed: boolean): NavItemDef[] {
     key: e.key,
     label: e.label,
     href: e.href,
-    // Sub-pages are indented under Expo or Kit; the 54px rail has no room for indentation.
+    // Sub-pages are indented under their item; the 54px rail has no room for indentation.
     icon: e.sub && !collapsed ? (
       <span className="flex pl-4">
         <Icon name={e.icon} size={18} />

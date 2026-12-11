@@ -8,7 +8,7 @@ import { TSHIRT_SIZES } from "@/lib/registration-schema";
 /**
  * A short the rep counted (0048, choices I and J): item (no BIB; the SUPERHERO BIB since 0049), size for T-shirts, how many, an optional note.
  * The server checks the quantity against what has reached the desk and answers in its own words (`error`).
- * The handover desk and the Kit page (choice L) both use it.
+ * The handover desk and the Corporate page's Orders (choice L) both use it.
  */
 
 export interface ShortInput {

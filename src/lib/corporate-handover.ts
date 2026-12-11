@@ -7,7 +7,6 @@ import {
   CORP_ITEM_ORDER,
   isCorpItem,
   type CorpBoxStatus,
-  type CorpHandoverInfo,
   type CorpRunnerStatus,
   type HandoverLine,
   type HandoverOrderRow,
@@ -19,8 +18,8 @@ import {
  * Read side of the corporate handover (0048; docs/inventory-and-corporate-orders-plan-part3.md, Task 3). Writes go
  * through kit_corp_handover and the short functions (/api/admin/kit, /api/admin/kit/corporate).
  * The desk's shapes (the order list, one order) hold companies, order and box codes, items, sizes, quantities, BIB
- * runs, zones and the company's receivers (name and last 4 digits): no runner details (spec 14). The Kit page's info
- * (full receiver mobiles) and the exceptions desk's per-runner status are for admins and desk staff only.
+ * runs, zones and the company's receivers (name and last 4 digits): no runner details (spec 14). The exceptions desk's
+ * per-runner status is for admins and desk staff only.
  * Every loader returns empty before 0048 is applied, as the inventory loaders do.
  */
 
@@ -120,7 +119,7 @@ export async function loadHandoverOrders(eventId: string): Promise<HandoverOrder
 }
 
 /** Lines of one box as the desk shows them: a quantity per item and size, BIB lines as runs (touching runs joined). */
-function boxLines(lines: LineRow[]): HandoverLine[] {
+export function boxLines(lines: LineRow[]): HandoverLine[] {
   const sums = new Map<string, HandoverLine>();
   const runs: HandoverLine[] = [];
   for (const l of lines) {
@@ -235,63 +234,6 @@ export async function loadHandoverOrder(eventId: string, orderId: string): Promi
       verifiedBy: h.verified_by ?? null,
     })),
   };
-}
-
-/** Per company, for the Kit page (admin): receivers with the full mobile, boxes out and the parts. */
-export async function loadCorpHandoverInfo(eventId: string): Promise<Record<string, CorpHandoverInfo>> {
-  const supabase = createServiceClient();
-  const out: Record<string, CorpHandoverInfo> = {};
-  const get = (g: string) =>
-    (out[g] ??= { receivers: [], hasOrder: false, fulfilled: false, openBoxes: 0, totalBoxes: 0, handovers: [] });
-
-  const [receivers, orders, handovers] = await Promise.all([
-    allRows<{ id: string; kit_group: string; name: string; mobile: string }>("handover info receivers", (from, to) =>
-      supabase.from("kit_group_receivers").select("id, kit_group, name, mobile").eq("event_id", eventId).order("created_at").range(from, to)
-    ),
-    allRows<{ id: string; kit_group: string; status: string }>("handover info orders", (from, to) =>
-      supabase.from("kit_orders").select("id, kit_group, status").eq("event_id", eventId).eq("kind", "corporate").order("id").range(from, to)
-    ),
-    allRows<{ id: string; kit_group: string; receiver_name: string; verified_by: Verified; photo_path: string | null; box_count: number }>(
-      "handover info parts",
-      (from, to) =>
-        supabase
-          .from("kit_handovers")
-          .select("id, kit_group, receiver_name, verified_by, photo_path, box_count")
-          .eq("event_id", eventId)
-          .not("order_id", "is", null)
-          .order("handed_at")
-          .range(from, to)
-    ),
-  ]);
-  for (const r of receivers) get(r.kit_group).receivers.push({ id: r.id, name: r.name, mobile: r.mobile });
-
-  const companyOf = new Map(orders.map((o) => [o.id, o.kit_group]));
-  for (const o of orders) {
-    get(o.kit_group).hasOrder = true;
-    get(o.kit_group).fulfilled = o.status === "fulfilled";
-  }
-  const boxes =
-    orders.length === 0
-      ? []
-      : await allRows<{ order_id: string; status: CorpBoxStatus }>("handover info boxes", (from, to) =>
-          supabase.from("kit_boxes").select("order_id, status").in("order_id", [...companyOf.keys()]).order("id").range(from, to)
-        );
-  for (const b of boxes) {
-    const g = get(companyOf.get(b.order_id) as string);
-    g.totalBoxes += 1;
-    if (b.status !== "handed_over") g.openBoxes += 1;
-  }
-  // Ordered by handed_at, so the parts come oldest first.
-  for (const h of handovers) {
-    get(h.kit_group).handovers.push({
-      id: h.id,
-      receiverName: h.receiver_name,
-      verifiedBy: h.verified_by ?? null,
-      hasPhoto: !!h.photo_path,
-      boxCount: Number(h.box_count),
-    });
-  }
-  return out;
 }
 
 /**

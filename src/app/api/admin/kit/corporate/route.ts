@@ -34,7 +34,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("corp-board"), eventId }),
   z.object({ action: z.literal("preview"), eventId, company }),
   z.object({ action: z.literal("create"), eventId, company }),
-  // admin, 0048: shorts from the Kit page (choice L), top-ups (choice M), closing a short (choice K)
+  // admin, 0048: shorts from the Corporate page (choice L), top-ups (choice M), closing a short (choice K)
   z.object({
     action: z.literal("short"),
     eventId,
@@ -157,8 +157,8 @@ export async function POST(request: Request) {
         return res ? NextResponse.json(res) : SERVER_ERROR();
       }
 
-      // Each answers with the fresh orders, so the Kit page's card redraws from one source. The order must be the
-      // event's: the shorts and top-ups are checked against it by the function, the event here.
+      // Each answers with the fresh orders, so the Corporate page's Orders tab redraws from one source. The order must
+      // be the event's: the shorts and top-ups are checked against it by the function, the event here.
       case "short": {
         const { data: o } = await supabase.from("kit_orders").select("id").eq("id", body.orderId).eq("event_id", body.eventId).maybeSingle();
         if (!o) return NextResponse.json({ ok: false, message: "Order not found" });

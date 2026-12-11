@@ -19,7 +19,6 @@ import { lockMessage } from "@/lib/kit-lock";
 import { loadSupportRemarks, loadSupportRunner, loadSupportStock, searchSupport } from "@/lib/support";
 import type { QrSheet } from "@/lib/support-shared";
 import { loadStockBox } from "@/lib/inventory";
-import { loadCorpOrders } from "@/lib/corporate";
 import { alertRefusal, loadOpenAlerts, pushSweep, seenLabel } from "@/lib/push";
 import { loadTvBoard } from "@/lib/tv-board";
 import { loadFloorExtra } from "@/lib/floor-board";
@@ -165,7 +164,6 @@ const bodySchema = z.discriminatedUnion("action", [
     reason: z.string().trim().min(3, "A reason is required").max(200, "At most 200 characters"),
   }),
   z.object({ action: z.literal("corp-heroes"), eventId, orderId: uuid, qty: z.number().int().min(0).max(1000) }),
-  z.object({ action: z.literal("corp-hero-orders"), eventId, term: z.string().trim().min(2, "Type at least 2 characters").max(100) }),
   // special tasks (0038): admins and super users
   z.object({ action: z.literal("special-list"), eventId }),
   z.object({ action: z.literal("special-take"), taskId: uuid }),
@@ -244,7 +242,6 @@ const SUPPORT_ACTIONS = new Set<Body["action"]>([
   "support-resend-qr",
   "support-print-qr",
   "corp-heroes",
-  "corp-hero-orders",
 ]);
 
 function allowed(role: AdminRole | null, action: Body["action"], superUser: boolean): boolean {
@@ -721,17 +718,6 @@ export async function POST(request: Request) {
         .maybeSingle();
       if (!order) return NextResponse.json({ ok: false, message: "Not a corporate order" });
       return rpc("kit_corp_heroes", { p_order: body.orderId, p_qty: body.qty, p_actor: email });
-    }
-
-    case "corp-hero-orders": {
-      // The support desk's SUPERHERO BIB control (0051, choice L): open corporate orders by company or order code.
-      const t = body.term.toLowerCase();
-      const orders = (await loadCorpOrders(body.eventId))
-        .filter((o) => o.status === "picking" || o.status === "ready")
-        .filter((o) => o.company.toLowerCase().includes(t) || o.code.toLowerCase().includes(t))
-        .slice(0, 20)
-        .map((o) => ({ id: o.id, code: o.code, company: o.company, status: o.status, heroes: o.heroes }));
-      return NextResponse.json({ ok: true, orders });
     }
 
     case "special-list":

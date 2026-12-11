@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Banner, Button, Card, Icon, StatusPill, TextField, buttonClass, type StatusTone } from "@/components/ds";
 import type { CorpRunnerStatus } from "@/lib/corporate-shared";
 import { kitText, orderText, stamp, who, type QrSheet as QrSheetData, type SupportRunner } from "@/lib/support-shared";
-import { HandoverPhotoButton } from "../../kit/ReceiverControls";
+import { HandoverPhotoButton } from "../../corporate/HandoverPhoto";
 import { postExpo } from "../../kit/expo-client";
 import ChangeKit from "./ChangeKit";
 import QrSheet from "./QrSheet";
