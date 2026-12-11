@@ -274,15 +274,15 @@ function DesksCard({ eventId, stations, holes }: { eventId: string; stations: st
       <div className="mt-4 border-t border-line-secondary pt-4">
         <p className="mb-2 text-12 font-medium text-ink-tertiary">Print labels</p>
         <div className="flex flex-wrap gap-2">
-          <Link href="/admin/kit/labels?type=crates" className={buttonClass({ variant: "outline", size: "sm" })}>
+          <Link href="/admin/labels?type=crates" className={buttonClass({ variant: "outline", size: "sm" })}>
             <Icon name="print" size={14} />
             Pigeonholes
           </Link>
-          <Link href="/admin/kit/labels?type=stacks" className={buttonClass({ variant: "outline", size: "sm" })}>
+          <Link href="/admin/labels?type=stacks" className={buttonClass({ variant: "outline", size: "sm" })}>
             <Icon name="print" size={14} />
             Bag boxes
           </Link>
-          <Link href="/admin/kit/labels?type=herostacks" className={buttonClass({ variant: "outline", size: "sm" })}>
+          <Link href="/admin/labels?type=herostacks" className={buttonClass({ variant: "outline", size: "sm" })}>
             <Icon name="print" size={14} />
             SUPERHERO stacks
           </Link>

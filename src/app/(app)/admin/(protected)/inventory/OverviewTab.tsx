@@ -222,7 +222,7 @@ function StockCard({ ready, stock }: { ready: boolean; stock: StockLine[] }) {
             </PlainTable>
           )}
           <Link
-            href="/admin/kit/labels?type=stockboxes&format=a6"
+            href="/admin/labels?type=stockboxes&format=a6"
             className="mt-3 inline-block text-14 text-link underline decoration-dashed underline-offset-4"
           >
             Labels of the boxes not put away

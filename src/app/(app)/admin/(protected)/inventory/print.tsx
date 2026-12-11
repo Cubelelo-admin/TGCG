@@ -78,10 +78,10 @@ export function PrintActions({
         <Icon name="print" size={14} />
         Print {refs.length === 1 ? "1 label" : `${refs.length} labels`}
       </Button>
-      <Link href={`/admin/kit/labels?type=${type}&format=a4`} className={buttonClass({ variant: "outline", size: "sm" })}>
+      <Link href={`/admin/labels?type=${type}&format=a4`} className={buttonClass({ variant: "outline", size: "sm" })}>
         A4 sheet
       </Link>
-      <Link href={`/admin/kit/labels?type=${type}&format=a6`} className={buttonClass({ variant: "outline", size: "sm" })}>
+      <Link href={`/admin/labels?type=${type}&format=a6`} className={buttonClass({ variant: "outline", size: "sm" })}>
         A6 labels
       </Link>
     </>

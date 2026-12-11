@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { Button, Card, EmptyState, Icon, StatusPill, TextField } from "@/components/ds";
 import type { PrintJobInfo } from "@/lib/inventory";
 import { PRINT_KIND_NAME, STATION_NAME, type LabelData } from "@/lib/inventory-shared";
-import A6Label, { A6_PAGE_CSS } from "../labels/A6Label";
+import A6Label, { A6_PAGE_CSS } from "../../labels/A6Label";
 import { clock, postInventory, usePrintName } from "../inventory-client";
 import { usePoll } from "../expo-client";
 

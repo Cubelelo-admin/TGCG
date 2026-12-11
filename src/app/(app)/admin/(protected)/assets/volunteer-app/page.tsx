@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/admin-auth";
 import { Banner, Icon } from "@/components/ds";
 import { volunteerAppLabel, volunteerAppQrSvg, volunteerAppUrl } from "@/lib/volunteer-app-qr";
-import PrintButton from "../../kit/labels/PrintButton";
+import PrintButton from "../../labels/PrintButton";
 
 /**
  * A printable sheet for the volunteer desk: the volunteer app's QR code and how to install it.

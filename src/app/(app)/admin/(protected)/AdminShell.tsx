@@ -12,8 +12,8 @@ type AdminEventOption = { slug: string; name: string; is_active: boolean };
 
 type NavEntry = { key: string; label: string; href: string; icon: IconName; sub?: boolean };
 
-// Corporate's, Expo's and the floor's stations sit under them (indented in the expanded sidebar). Handover desk is
-// Corporate's; Desk and Support desk are Expo's; Picker and Labels serve both flows and sit under Floor board.
+// Corporate's and Expo's stations sit under them (indented in the expanded sidebar): Handover desk is Corporate's;
+// Desk and Support desk are Expo's. Floor board and Labels stand alone. Pickers work in the volunteer app (/v).
 // Configuration goes below the divider.
 const NAV: NavEntry[] = [
   { key: "dashboard", label: "Dashboard", href: "/admin", icon: "dashboard" },
@@ -25,8 +25,7 @@ const NAV: NavEntry[] = [
   { key: "expo-desk", label: "Desk", href: "/admin/kit/desk", icon: "qr", sub: true },
   { key: "expo-support", label: "Support desk", href: "/admin/expo?tab=support", icon: "warning", sub: true },
   { key: "floor", label: "Floor board", href: "/admin/kit/floor", icon: "eye" },
-  { key: "floor-picker", label: "Picker", href: "/admin/kit/picker", icon: "package", sub: true },
-  { key: "floor-labels", label: "Labels", href: "/admin/kit/labels", icon: "label", sub: true },
+  { key: "labels", label: "Labels", href: "/admin/labels", icon: "label" },
 ];
 const BOTTOM_NAV: NavEntry[] = [{ key: "configuration", label: "Configuration", href: "/admin/assets", icon: "configuration" }];
 
