@@ -2402,7 +2402,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 git push
 ```
 
-- [ ] **Step 4:** Check the Vercel deploy; on the live site as an admin, `/v?as=desk` opens the practice from the menu, and Volunteers shows the Practised column (read only). Then Task 18 part B is the user's.
+- [x] **Step 4:** Check the Vercel deploy; on the live site as an admin, `/v?as=desk` opens the practice from the menu, and Volunteers shows the Practised column (read only). Then Task 18 part B is the user's.
 
 ---
 
@@ -2446,3 +2446,4 @@ git push
 | 11 Dec | Fix from Task 18: `PretendScan` button `flex-1` → `flex-[1_1_15rem]` so "Try a wrong code" wraps below on a phone instead of truncating the label (was "Pretend scan: b…" in the pop-up at 390 px) |
 | 11 Dec | Not checked: print preview on one A4 page (no print dialog from the browser tool), the column/pill/chip with real practice rows (need 0059 on production): Part B |
 | 11 Dec | Task 2 Step 5: the user applied 0059 on production and ran its test: `TEST REPORT: 0 failed`. Task 19: the user said yes; `git fetch`: main had not moved; committed and pushed |
+| 11 Dec | Task 19 Step 4: the Vercel production deploy of 18122eb is READY on www.tgcg.run. Live, as an admin (read only): `/v?as=desk` shows no card; the account menu has **Practice run · 3 min** and "Admin preview: never saved."; it opens the intro (Practice: Collection desk, Begin) and Leave (✕) goes back to the desk. Configuration → Volunteers: Practised column, "Practised: 0 of 1 desk and picker volunteers", the Not practised only chip and Practice sheet button; the one volunteer (picker) reads "Not yet". "Practice comes in Part 2" and TV "Not needed" not seen live (no volunteer of those roles on production). No console errors. Next: Task 18 Part B (the user, on a phone) |
