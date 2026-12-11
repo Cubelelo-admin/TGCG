@@ -1465,9 +1465,9 @@ Anything that writes only with the user's yes, on a test company, with a cleanup
 
 ### Task 13: Commit and push (after the user's yes)
 
-- [ ] **Step 1:** Show `git status` and the diff summary; ask the user.
-- [ ] **Step 2:** `git fetch` and check `git log HEAD..origin/main --oneline`; if main moved, `git pull --rebase` and run Task 11 Steps 1–3 again.
-- [ ] **Step 3:** Commit (the `git rm`s are staged already):
+- [x] **Step 1:** Show `git status` and the diff summary; ask the user.
+- [x] **Step 2:** `git fetch` and check `git log HEAD..origin/main --oneline`; if main moved, `git pull --rebase` and run Task 11 Steps 1–3 again.
+- [x] **Step 3:** Commit (the `git rm`s are staged already):
 
 ```bash
 git add docs/corporate-page-design.md docs/corporate-page-plan.md \
@@ -1517,3 +1517,4 @@ git push
 | 11 Dec | Design approved (all recommended; Corporate above Expo). Plan written |
 | 11 Dec | Plan approved (all choices as written). Tasks 1–11 built: tsc, eslint and `next build --webpack` clean, files LF. Extra: the new files' comments say "the old Kit page"; the Other route's comment says "Corporate page rows" |
 | 11 Dec | Task 12 read only on localhost:3000: checks 1, 2, 3, 9, 10, 11 passed; 4–7 only as empty states (production has 43 companies, all Expo, no corporate order or handover yet); 8: Pack first order → Orders on Packing (no open short, so no Make top-up link). Nothing written |
+| 11 Dec | Task 13: committed and rebased onto 3 Raipur commits (no overlap); tsc, eslint, build clean again; PUSHED f4009db |
