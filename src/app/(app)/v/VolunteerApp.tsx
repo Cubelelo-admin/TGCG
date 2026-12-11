@@ -1,18 +1,25 @@
 "use client";
 
 import { accountLabel } from "@/lib/volunteer-account";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   Button,
   Card,
   EmptyState,
+  Icon,
   InstallPrompt,
+  MenuItem,
   Popover,
   SegmentedControl,
 } from "@/components/ds";
 import type { AdminRole, VolunteerRole } from "@/lib/admin-auth";
+import { hasPracticeScript, type PracticeRole } from "@/lib/practice-shared";
+import PracticeOffer, { useNotNow } from "./practice/PracticeOffer";
+import PracticeRunner from "./practice/PracticeRunner";
+import { DESK_SCRIPT } from "./practice/scripts/desk";
+import { PICKER_SCRIPT } from "./practice/scripts/picker";
 import DeskStation from "../admin/(protected)/kit/desk/DeskStation";
 import PickerStation from "../admin/(protected)/kit/picker/PickerStation";
 import HandoverStation from "../admin/(protected)/kit/handover/HandoverStation";
@@ -49,6 +56,8 @@ export default function VolunteerApp({
   stations,
   assignedDesk,
   specialTasks,
+  practised,
+  hasScript,
 }: {
   email: string;
   /** The signed-in user's real role. */
@@ -62,6 +71,10 @@ export default function VolunteerApp({
   assignedDesk: string | null;
   /** Super users and admins (0038): the special-tasks panel above the role's screen. */
   specialTasks: boolean;
+  /** This volunteer finished this role's practice (0059). Admins: always false (a preview is never saved). */
+  practised: boolean;
+  /** The role on screen has a practice run (Part 1: desk, picker). */
+  hasScript: boolean;
 }) {
   const router = useRouter();
   const isAdmin = role === "admin";
@@ -69,6 +82,20 @@ export default function VolunteerApp({
   const [desk, setDesk] = useState(assignedDesk);
   const roleRef = useRef(role);
   const { battery, iphoneCheck, doneCheck } = useBattery(eventId);
+  // The practice run, for the role it was started for (a role change closes it: choice T).
+  const [running, setRunning] = useState<PracticeRole | null>(null);
+  // A real offer, task or desk alert on the station underneath (spec 6.3).
+  const [attention, setAttention] = useState(false);
+  const [notNowHidden, hideNotNow, clearNotNow] = useNotNow(view);
+  const [notNowNote, setNotNowNote] = useState(false);
+  const practisedRef = useRef(practised);
+  useEffect(() => {
+    practisedRef.current = practised;
+  }, [practised]);
+  const initial = (accountLabel(email).trim()[0] ?? "?").toUpperCase();
+  const practiceRole = hasScript && hasPracticeScript(view) ? view : null;
+  const offerPractice = !isAdmin && practiceRole !== null && !practised && !notNowHidden && eventId !== null && running === null;
+  const practiceInMenu = practiceRole !== null && (isAdmin || !practised);
 
   usePoll(async () => {
     const res = await fetch("/api/v/me", { cache: "no-store" }).catch(
@@ -81,11 +108,16 @@ export default function VolunteerApp({
     }
     const json = (await res.json().catch(() => null)) as {
       role: AdminRole | null;
+      practised?: boolean | null;
     } | null;
     if (!json) return;
     if (json.role !== roleRef.current) {
       roleRef.current = json.role ?? roleRef.current;
       // The server page re-reads the role and renders the new screen (or the denied page).
+      router.refresh();
+    } else if (typeof json.practised === "boolean" && json.practised !== practisedRef.current) {
+      // Practise again on Configuration → Volunteers (or a finish on another phone): the card comes back, or goes.
+      practisedRef.current = json.practised;
       router.refresh();
     }
   }, 10_000);
@@ -131,11 +163,11 @@ export default function VolunteerApp({
                     open ? "bg-white text-dark" : "bg-white/15 text-white"
                   }`}
                 >
-                  {(accountLabel(email).trim()[0] ?? "?").toUpperCase()}
+                  {initial}
                 </button>
               )}
             >
-              {() => (
+              {(close) => (
                 <div className="w-[min(300px,calc(100vw-24px))] p-1.5">
                   <div className="rounded-4 bg-surface-tertiary px-3 py-2">
                     <p className="text-12 text-ink-tertiary">Signed in as</p>
@@ -149,6 +181,23 @@ export default function VolunteerApp({
                     </p>
                   </div>
                   <div className="my-1.5 h-px bg-line-secondary" />
+                  {practiceInMenu && (
+                    <>
+                      <MenuItem
+                        icon={<Icon name="sparkle" size={16} className="text-ink-tertiary" />}
+                        trailing={<span className="text-12 text-ink-tertiary">3 min</span>}
+                        onClick={() => {
+                          close();
+                          setRunning(practiceRole);
+                        }}
+                      >
+                        Practice run
+                      </MenuItem>
+                      <p className="px-3 pb-1.5 text-12 text-ink-tertiary">
+                        {isAdmin ? "Admin preview: never saved." : "Practice run leaves this menu once you finish it."}
+                      </p>
+                    </>
+                  )}
                   <SignOutButton variant="menu" to="/v/login" />
                 </div>
               )}
@@ -183,6 +232,20 @@ export default function VolunteerApp({
         >
           {eventId ? (
             <>
+              {offerPractice && (
+                <PracticeOffer
+                  onStart={() => setRunning(practiceRole)}
+                  onNotNow={() => {
+                    hideNotNow();
+                    setNotNowNote(true);
+                  }}
+                />
+              )}
+              {notNowNote && notNowHidden && !practised && (
+                <p className="mb-4 text-12 text-ink-tertiary">
+                  Hidden on this phone. It stays in the account menu (tap {initial}) until you finish it.
+                </p>
+              )}
               <BatteryNotice battery={battery} picker={view === "picker"} iphoneCheck={iphoneCheck} onDone={doneCheck} />
               {specialTasks && view !== "print" && <SpecialTasksPanel key="special" eventId={eventId} me={email} isAdmin={isAdmin} />}
               {view === "desk" && (
@@ -193,10 +256,11 @@ export default function VolunteerApp({
                   canCancel={isAdmin}
                   assignedDesk={isAdmin ? undefined : assignedDesk}
                   onDeskChange={setDesk}
+                  onAttention={setAttention}
                 />
               )}
               {view === "picker" && (
-                <PickerStation key="picker" eventId={eventId} />
+                <PickerStation key="picker" eventId={eventId} onAttention={setAttention} />
               )}
               {view === "handover" && (
                 <HandoverStation key="handover" eventId={eventId} />
@@ -217,6 +281,31 @@ export default function VolunteerApp({
             </Card>
           )}
         </main>
+
+        {running === "desk" && view === "desk" && (
+          <PracticeRunner
+            script={DESK_SCRIPT}
+            save={!isAdmin}
+            attention={attention}
+            onLeave={() => setRunning(null)}
+            onSaved={() => {
+              clearNotNow();
+              router.refresh();
+            }}
+          />
+        )}
+        {running === "picker" && view === "picker" && (
+          <PracticeRunner
+            script={PICKER_SCRIPT}
+            save={!isAdmin}
+            attention={attention}
+            onLeave={() => setRunning(null)}
+            onSaved={() => {
+              clearNotNow();
+              router.refresh();
+            }}
+          />
+        )}
 
         <InstallPrompt
           variant="sheet"

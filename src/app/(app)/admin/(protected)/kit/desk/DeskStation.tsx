@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Banner, Button, Card, Checkbox, EmptyState, Icon, Modal, SegmentedControl, StatusPill, TextField } from "@/components/ds";
 import type { DeskBoard, DeskLookup, DeskOrder, DeskRunner } from "@/lib/expo";
 import { kitText } from "@/lib/support-shared";
@@ -9,6 +9,7 @@ import { KIND_LABEL, buzz, chime, elapsed, postExpo, useLatestReply, usePoll, us
 import AlertCards from "../AlertCards";
 import type { KitAlert, KitAlerts } from "@/lib/alerts-shared";
 import { closeNotifications } from "@/lib/push-client";
+import { pretendFor } from "../../../../v/practice/practice-codes";
 
 const MAX_RUNNERS = 10;
 const STATION_KEY = "tgcg.desk.station";
@@ -59,6 +60,7 @@ export default function DeskStation({
   canCancel,
   assignedDesk,
   onDeskChange,
+  onAttention,
 }: {
   eventId: string;
   stations: string[];
@@ -70,6 +72,8 @@ export default function DeskStation({
   assignedDesk?: string | null;
   /** Called when the admin moves this desk volunteer, or takes them off their desk. */
   onDeskChange?: (desk: string | null) => void;
+  /** Practice run (v/practice): true while this desk has an alert or an order Ready, so the run says a real task waits. */
+  onAttention?: (waiting: boolean) => void;
 }) {
   const fixed = assignedDesk !== undefined;
   const [assigned, setAssigned] = useState<string | null>(assignedDesk ?? null);
@@ -295,6 +299,11 @@ export default function DeskStation({
     }
     void refreshBoard();
   }
+
+  const waiting = alerts.length > 0 || (board?.open.some((o) => o.status === "ready") ?? false);
+  useEffect(() => {
+    onAttention?.(waiting);
+  }, [waiting, onAttention]);
 
   if (initialStations.length === 0) {
     return (
@@ -559,7 +568,7 @@ function RunnerRow({ r, checked, onToggle, disabled }: { r: DeskRunner; checked:
   );
 }
 
-function NewOrderCard({
+export function NewOrderCard({
   lookup,
   selected,
   onChange,
@@ -647,13 +656,14 @@ type HandoverStep = (typeof STEP_ORDER)[number];
  * child alone included, 0049 choice D). Each scan is checked here first; kit_expo_handover checks them all again.
  * The SUPERHERO step names no runner.
  */
-function HandoverModal({
+export function HandoverModal({
   order,
   holeScanned,
   canCancel,
   onClose,
   onConfirm,
   onCancelOrder,
+  practice = false,
 }: {
   order: DeskOrder;
   holeScanned: boolean;
@@ -661,6 +671,8 @@ function HandoverModal({
   onClose: () => void;
   onConfirm: (o: DeskOrder, bags: number, heroes: number, runnerCode: string) => void;
   onCancelOrder: (o: DeskOrder) => void;
+  /** Inside a practice run: its scan field translates practice codes, and the Pretend scan is the code this scan wants. */
+  practice?: boolean;
 }) {
   const need = order.bagsNeeded;
   const heroNeed = order.heroesNeeded;
@@ -682,6 +694,9 @@ function HandoverModal({
   /** "Then the bag box, the SUPERHERO BIBs and the runner's QR." with only the scans this order needs. */
   const rest = [need > 0 ? "the bag box" : null, heroNeed > 0 ? "the SUPERHERO BIBs" : null, "the runner's QR"].filter(Boolean);
   const thenText = `Then ${rest.length > 1 ? `${rest.slice(0, -1).join(", ")} and ${rest[rest.length - 1]}` : rest[0]}.`;
+  // The real code this scan wants: the practice run's Pretend scan scans the practice code that stands for it.
+  const expected =
+    step === "hole" ? hole : step === "bags" ? box : step === "heroes" ? (heroCode ?? "") : (order.runners[0]?.registrationCode ?? "");
 
   function wrong(title: string, text: string) {
     setAlert({ tone: "error", title, text });
@@ -857,7 +872,7 @@ function HandoverModal({
               {NO_HERO_CODE}.
             </Banner>
           ) : (
-            <ScanInput label={prompt} onScan={onScan} />
+            <ScanInput label={prompt} onScan={onScan} practice={practice} pretend={practice ? pretendFor(expected) : null} />
           )}
           <ResultBanner banner={alert} />
         </div>

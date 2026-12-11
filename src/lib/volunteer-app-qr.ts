@@ -11,10 +11,12 @@ export function volunteerAppLabel(url: string): string {
   return url.replace(/^https?:\/\//, "");
 }
 
-/**
- * A QR code for the volunteer app as an SVG string. Made on the server from our own constant URL,
- * so it is safe to render as markup.
- */
+/** A QR code for a constant string of ours (a URL, a practice code) as an SVG string: safe to render as markup. */
+export async function qrSvg(text: string): Promise<string> {
+  return QRCode.toString(text, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
+}
+
+/** The volunteer app's QR code. Made on the server from our own constant URL. */
 export async function volunteerAppQrSvg(url: string): Promise<string> {
-  return QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
+  return qrSvg(url);
 }

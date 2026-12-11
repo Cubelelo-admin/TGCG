@@ -4,7 +4,9 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import { Button, Icon, StatusPill } from "@/components/ds";
 import InlineConfirm from "@/components/InlineConfirm";
 import type { PickerBin, PickerTask } from "@/lib/expo";
-import { ResultBanner, isTouchFirst, type Alert } from "../ScanInput";
+import { PretendScan, REFUSED_ALERT, ResultBanner, isTouchFirst, type Alert } from "../ScanInput";
+import { buzz } from "../sound";
+import { fromPractice, isPracticeCode, type Pretend } from "../../../../v/practice/practice-codes";
 import TaskCamera from "./TaskCamera";
 import { cameraLine, currentStep, progress, takeWhat, taskSteps, type Step } from "./steps";
 
@@ -42,6 +44,7 @@ export default function TaskScreen({
   onScan,
   onBinEmpty,
   onGiveBack,
+  practice,
 }: {
   task: PickerTask;
   /** The last scan's result (or another action's): over the camera's bottom edge. */
@@ -55,6 +58,11 @@ export default function TaskScreen({
   onScan: (code: string) => Promise<boolean>;
   onBinEmpty: (bin: PickerBin) => void;
   onGiveBack: () => void;
+  /**
+   * Inside a practice run (v/practice): practice codes become what they stand for, and the script gives the Pretend
+   * scan for each step. Without it, a PRACTICE- code is refused here and never reaches onScan (spec 3.2).
+   */
+  practice?: { pretend: (step: Step) => Pretend | null };
 }) {
   const cameraOff = useSyncExternalStore(subscribeCamera, readCameraOff, () => true);
   // Why the camera couldn't start (blocked, missing, not https), shown in its place.
@@ -76,11 +84,25 @@ export default function TaskScreen({
   const steps = taskSteps(task);
   const step = currentStep(steps);
   const p = progress(task, steps);
+  const pretend = practice?.pretend(step) ?? null;
   const showCamera = !cameraOff && problem === null;
+  // A practice code outside a run (spec 3.2): shown in place of the last answer until the next scan.
+  const [refused, setRefused] = useState<Alert | null>(null);
+  const shown = refused ?? alert;
 
   async function scan(raw: string, fromCamera: boolean) {
-    const value = raw.trim().toUpperCase();
-    if (!value || (fromCamera && usedCodes.current.has(value))) return;
+    let value = raw.trim().toUpperCase();
+    if (!value) return;
+    if (isPracticeCode(value)) {
+      if (!practice) {
+        setRefused(REFUSED_ALERT);
+        buzz();
+        return;
+      }
+      value = fromPractice(value);
+    }
+    if (fromCamera && usedCodes.current.has(value)) return;
+    setRefused(null);
     if ((await onScan(value)) && task.kind !== "tshirt") usedCodes.current.add(value);
   }
 
@@ -90,7 +112,7 @@ export default function TaskScreen({
         {showCamera ? (
           <TaskCamera
             line={cameraLine(task, step)}
-            alert={alert}
+            alert={shown}
             onScan={(v) => scan(v, true)}
             onOff={() => saveCameraOff(true)}
             onError={setProblem}
@@ -140,7 +162,8 @@ export default function TaskScreen({
             Enter
           </Button>
         </form>
-        {!showCamera && <ResultBanner banner={alert} className="mt-2" />}
+        {pretend && <PretendScan pretend={pretend} disabled={busy} onScan={(c) => void scan(c, false)} />}
+        {!showCamera && <ResultBanner banner={shown} className="mt-2" />}
       </section>
 
       <ResultBanner banner={note} onDismiss={onDismissNote} />

@@ -12,6 +12,7 @@ import { listStations } from "@/lib/expo";
 import type { IconName } from "@/components/ds";
 import { volunteerUserId } from "@/lib/volunteer-account";
 import { emailsPendingPinChange } from "@/lib/volunteer-auth-admin";
+import { loadPracticeRecords } from "@/lib/practice";
 import { volunteerAppLabel, volunteerAppQrSvg, volunteerAppUrl } from "@/lib/volunteer-app-qr";
 import { getRaceCategories } from "@/lib/catalog";
 import RaceCategoriesCard from "../RaceCategoriesCard";
@@ -153,7 +154,7 @@ async function WaGroupTab({ readOnly }: { readOnly: boolean }) {
 
 async function VolunteersTab({ isAdmin, readOnly }: { isAdmin: boolean; readOnly: boolean }) {
   const service = createServiceClient();
-  const [{ data, error }, { event }, pendingPin, subs] = await Promise.all([
+  const [{ data, error }, { event }, pendingPin, subs, practice] = await Promise.all([
     service
       .from("admin_allowlist")
       .select("email, role, added_at, desk, picker_items, super_user")
@@ -166,6 +167,8 @@ async function VolunteersTab({ isAdmin, readOnly }: { isAdmin: boolean; readOnly
     }),
     // Phones and browsers with alerts on (0053, choice V). A hint too: before 0053 or on a failure it shows nothing.
     service.from("kit_push_subs").select("email, device"),
+    // Finished practice runs (0059). A hint too: null hides the column's answers.
+    loadPracticeRecords(),
   ]);
   if (subs.error && subs.error.code !== "42P01") console.error("alerts per volunteer load failed", subs.error);
   const alertsBy = new Map<string, string[]>();
@@ -203,6 +206,7 @@ async function VolunteersTab({ isAdmin, readOnly }: { isAdmin: boolean; readOnly
       items: (r.picker_items ?? []) as Volunteer["items"],
       superUser: r.super_user === true,
       alertDevices: subs.error ? null : (alertsBy.get(r.email.toLowerCase()) ?? []),
+      practice: practice ? (practice.get(r.email.toLowerCase()) ?? []) : null,
     }));
   // The volunteer app's QR code (scan to open /v). Only a convenience: a failure hides it.
   const appUrl = volunteerAppUrl();

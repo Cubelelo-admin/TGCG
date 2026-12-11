@@ -5,6 +5,7 @@ import { ALLOWLIST_TAG, isVolunteer, requireApiPage, VOLUNTEER_ROLES, type Admin
 import { getAdminEvent } from "@/lib/admin-event";
 import { listStations, type ExpoKind } from "@/lib/expo";
 import { PICKER_ITEMS } from "@/lib/corporate-shared";
+import { hasPracticeScript } from "@/lib/practice-shared";
 import { createServiceClient } from "@/lib/supabase/server";
 import { PIN_PATTERN, USER_ID_PATTERN, USER_ID_RULE, volunteerEmail, volunteerUserId } from "@/lib/volunteer-account";
 import { deleteAccount, setAdminPin } from "@/lib/volunteer-auth-admin";
@@ -29,6 +30,9 @@ export const runtime = "nodejs";
  * `create` with `replaces` re-adds an old Google volunteer under a user ID: once the new account is
  * saved, the old Google row is removed (it can't sign in any more). Only a volunteer row that isn't a
  * user-ID account can be replaced; one already gone is fine.
+ *
+ * `practice_reset` (0059) clears the volunteer's finished practice for their current role: the practice comes back on
+ * their phone. `remove` also clears their practice records.
  */
 
 // Picker items (0047, choice E): BIB, T-shirt, Bag, Bottle, Napkin, Bib clips. "pack" from an old screen is dropped.
@@ -54,6 +58,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("set"), email, role, desk, items, superUser }),
   z.object({ action: z.literal("reset_pin"), email, pin }),
   z.object({ action: z.literal("remove"), email }),
+  z.object({ action: z.literal("practice_reset"), email }),
 ]);
 
 type Existing = { role: string; desk: string | null; picker_items: string[] | null };
@@ -112,6 +117,17 @@ export async function POST(request: Request) {
     if (replaced && !isVolunteer(replaced.role as AdminRole)) return fail("That email is a dashboard user: change it on Configuration → Access", 409);
   }
   if ((body.action === "set" || body.action === "reset_pin") && !existing) return fail("That volunteer no longer exists", 404);
+
+  if (body.action === "practice_reset") {
+    if (!existing) return fail("That volunteer no longer exists", 404);
+    if (!hasPracticeScript(existing.role)) return fail("Their role has no practice run yet", 400);
+    const { data: cleared, error } = await supabase.rpc("kit_practice_reset", { p_email: address, p_role: existing.role });
+    if (error || !(cleared as { ok?: boolean } | null)?.ok) {
+      console.error("kit_practice_reset failed", error ?? cleared);
+      return fail("Couldn't clear the practice: try again", 500);
+    }
+    return NextResponse.json({ ok: true });
+  }
 
   if (body.action === "reset_pin") {
     if (!volunteerUserId(address)) return fail("This volunteer used Google sign-in: remove them and add them again with a user ID", 400);
@@ -194,6 +210,11 @@ export async function POST(request: Request) {
     }
     // A removed picker is paused; an offer on their screen goes to someone else.
     if (wasPicker) await syncPicker(supabase, address, []);
+    // Their practice records go too (0059), so a reused user ID starts fresh. Not fatal.
+    const { error: practiceError } = await supabase.from("kit_practice").delete().eq("email", address);
+    if (practiceError && practiceError.code !== "42P01" && practiceError.code !== "PGRST205") {
+      console.error("kit_practice delete failed", practiceError);
+    }
     // Their PIN stops working too. Not fatal: off the allowlist they're already locked out.
     if (volunteerUserId(address)) {
       await deleteAccount(supabase, address).catch((err) => console.error("volunteer account delete failed", err));

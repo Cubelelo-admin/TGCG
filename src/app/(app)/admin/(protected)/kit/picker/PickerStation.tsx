@@ -45,7 +45,14 @@ function scanAlert(res: ScanAnswer): Alert {
  * accept). Accepted → the task screen (TaskScreen): camera on top, one step at a time, every scan
  * sent to task-scan, finished by scanning the pigeonhole. Sees no runner names or contact details.
  */
-export default function PickerStation({ eventId }: { eventId: string }) {
+export default function PickerStation({
+  eventId,
+  onAttention,
+}: {
+  eventId: string;
+  /** Practice run (v/practice): true while a real offer or an accepted real task is on this screen. */
+  onAttention?: (waiting: boolean) => void;
+}) {
   const [state, setState] = useState<PickerState | null>(null);
   const [offset, setOffset] = useState(0);
   const [now, setNow] = useState(() => Date.now());
@@ -166,6 +173,10 @@ export default function PickerStation({ eventId }: { eventId: string }) {
     refreshRef.current = refresh;
   });
   useEffect(() => onPush(() => void refreshRef.current()), []);
+  const waiting = state?.task?.status === "offered" || state?.task?.status === "accepted";
+  useEffect(() => {
+    onAttention?.(waiting);
+  }, [waiting, onAttention]);
 
   const active = state?.picker?.active ?? false;
   // A volunteer picks the items the admin assigned; an admin previewing ticks their own.
@@ -375,7 +386,7 @@ function secondsLeft(expiresAt: string | null, serverNow: number) {
   return Math.max(0, Math.ceil((Date.parse(expiresAt) - serverNow) / 1000));
 }
 
-function OfferCard({
+export function OfferCard({
   task,
   notMine,
   secondsLeft,

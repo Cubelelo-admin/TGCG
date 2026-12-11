@@ -22,9 +22,11 @@ import {
   type ColumnDef,
   type StatusTone,
 } from "@/components/ds";
+import InlineConfirm from "@/components/InlineConfirm";
 import type { VolunteerRole } from "@/lib/admin-auth";
 import type { ExpoKind } from "@/lib/expo";
 import { PICKER_ITEMS, PICKER_ITEM_LABEL } from "@/lib/corporate-shared";
+import { hasPracticeScript, type PracticeRecord } from "@/lib/practice-shared";
 import { normalizeUserId, PIN_LENGTH, PIN_PATTERN, USER_ID_PATTERN, USER_ID_RULE } from "@/lib/volunteer-account";
 
 export type { VolunteerRole };
@@ -45,6 +47,8 @@ export type Volunteer = {
   superUser: boolean;
   /** Phones and browsers with alerts on (0053, choice V): their device labels. null = couldn't be read. */
   alertDevices: string[] | null;
+  /** Finished practice runs (0059), any role. null = couldn't be read. */
+  practice: PracticeRecord[] | null;
 };
 
 /** The volunteer app's address and its QR code (an SVG made on the server; null if it failed). */
@@ -109,7 +113,8 @@ type Body =
     }
   | { action: "set"; email: string; role: VolunteerRole; desk?: string | null; items?: ExpoKind[]; superUser?: boolean }
   | { action: "reset_pin"; email: string; pin: string }
-  | { action: "remove"; email: string };
+  | { action: "remove"; email: string }
+  | { action: "practice_reset"; email: string };
 
 /** A random 6-digit PIN for the admin to hand over (the volunteer replaces it at first sign-in). */
 function randomPin(): string {
@@ -162,6 +167,24 @@ function summary(a: Assignment): string {
 }
 
 const alertsOff = (v: Volunteer) => v.role !== "tv" && v.alertDevices !== null && v.alertDevices.length === 0;
+
+const WHEN = new Intl.DateTimeFormat("en-IN", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+  timeZone: "Asia/Kolkata",
+});
+/** "12 Dec, 14:05" (India time on the server and the phone alike). */
+function practiceWhen(iso: string): string {
+  const p = Object.fromEntries(WHEN.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return `${p.day} ${p.month}, ${p.hour}:${p.minute}`;
+}
+/** The finished practice for the volunteer's current role, if any. */
+const practisedNow = (v: Volunteer) => v.practice?.find((p) => p.role === v.role) ?? null;
+/** A desk or picker volunteer who hasn't finished their current role's practice. */
+const notPractised = (v: Volunteer) => hasPracticeScript(v.role) && v.practice !== null && !practisedNow(v);
 
 /** Item toggles: the look of the DS FilterChip, which has no disabled state. */
 function ItemChips({
@@ -355,6 +378,8 @@ export default function VolunteersCard({
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [onlyAlertsOff, setOnlyAlertsOff] = useState(false);
+  const [onlyNotPractised, setOnlyNotPractised] = useState(false);
+  const [confirmPractice, setConfirmPractice] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Assignment>(BLANK);
@@ -387,6 +412,7 @@ export default function VolunteersCard({
     setTab(next);
     setError(null);
     setConfirmRemove(null);
+    setConfirmPractice(null);
   }
 
   function startEdit(v: Volunteer) {
@@ -433,12 +459,15 @@ export default function VolunteersCard({
 
   const q = query.trim().toLowerCase();
   const filtered = accounts.filter(
-    (v) => (!q || (v.userId ?? "").includes(q)) && (!roleFilter || v.role === roleFilter) && (!onlyAlertsOff || alertsOff(v))
+    (v) => (!q || (v.userId ?? "").includes(q)) && (!roleFilter || v.role === roleFilter) && (!onlyAlertsOff || alertsOff(v)) && (!onlyNotPractised || notPractised(v))
   );
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const shownPage = Math.min(page, pageCount);
   const pageRows = filtered.slice((shownPage - 1) * PAGE_SIZE, shownPage * PAGE_SIZE);
   const alertsOffCount = accounts.filter(alertsOff).length;
+  const practiceKnown = accounts.every((v) => v.practice !== null);
+  const practiceTotal = accounts.filter((v) => hasPracticeScript(v.role)).length;
+  const practiceDone = accounts.filter((v) => hasPracticeScript(v.role) && practisedNow(v)).length;
 
   function removeConfirm(v: Volunteer, label: string) {
     return (
@@ -508,6 +537,67 @@ export default function VolunteersCard({
         ) : (
           <StatusPill tone={v.role === "picker" || v.role === "desk" ? "warning" : "pending"}>Off</StatusPill>
         ),
+    },
+    {
+      key: "practised",
+      header: "Practised",
+      render: (v) => {
+        if (v.role === "tv") return <span className="text-12 text-ink-muted">Not needed</span>;
+        if (!hasPracticeScript(v.role)) return <span className="text-12 text-ink-tertiary">Practice comes in Part 2</span>;
+        if (v.practice === null) return <span className="text-12 text-ink-muted">–</span>;
+        const done = practisedNow(v);
+        if (done && confirmPractice === v.email) {
+          return (
+            <InlineConfirm
+              confirmLabel="Practise again"
+              busy={busy !== null}
+              onCancel={() => setConfirmPractice(null)}
+              onConfirm={() =>
+                void run(`practice:${v.email}`, { action: "practice_reset", email: v.email }, () => {
+                  setConfirmPractice(null);
+                  setNotice(`Cleared ${v.userId}'s practice. It comes back on their phone within a few seconds.`);
+                })
+              }
+            >
+              Clear it? The practice comes back on their phone.
+            </InlineConfirm>
+          );
+        }
+        if (done) {
+          return (
+            <div>
+              <p className="text-14">
+                {ROLE_LABEL[done.role]} · {practiceWhen(done.finishedAt)}
+              </p>
+              {!readOnly && (
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => {
+                    setConfirmPractice(v.email);
+                    setConfirmRemove(null);
+                  }}
+                  className="mt-0.5 text-12 font-medium text-link disabled:opacity-50"
+                >
+                  Practise again
+                </button>
+              )}
+            </div>
+          );
+        }
+        const other = [...v.practice].sort((a, b) => b.finishedAt.localeCompare(a.finishedAt))[0];
+        if (other) {
+          return (
+            <div>
+              <p className="text-14 text-ink-tertiary">
+                {ROLE_LABEL[other.role]} · {practiceWhen(other.finishedAt)}
+              </p>
+              <p className="mt-0.5 text-12 text-on-tint-orange">Role changed since: {ROLE_LABEL[v.role]} not practised</p>
+            </div>
+          );
+        }
+        return <StatusPill tone="warning">Not yet</StatusPill>;
+      },
     },
     {
       key: "super",
@@ -652,6 +742,11 @@ export default function VolunteersCard({
               {accounts.length} {accounts.length === 1 ? "volunteer" : "volunteers"}
             </StatusPill>
             {alertsOffCount > 0 && <StatusPill tone="warning">{alertsOffCount} with alerts off</StatusPill>}
+            {practiceKnown && practiceTotal > 0 && (
+              <StatusPill tone={practiceDone < practiceTotal ? "warning" : "active"}>
+                Practised: {practiceDone} of {practiceTotal} desk and picker volunteers
+              </StatusPill>
+            )}
             {legacy.length > 0 && <StatusPill tone="warning">{legacy.length} old sign-ins to re-add</StatusPill>}
             <StatusPill tone="pending">
               {userCount} dashboard user{userCount === 1 ? "" : "s"} not shown: see{" "}
@@ -683,7 +778,7 @@ export default function VolunteersCard({
               Scan to open <span className="font-medium text-ink">{app.label}</span>, then tap Install (Android) or Share ›
               Add to Home Screen (iPhone).
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
                 onClick={() => {
@@ -701,6 +796,10 @@ export default function VolunteersCard({
               <Link href="/admin/assets/volunteer-app" className={buttonClass({ size: "sm" })}>
                 <Icon name="print" size={14} />
                 Print
+              </Link>
+              <Link href="/admin/assets/practice-sheet" className={buttonClass({ size: "sm" })}>
+                <Icon name="print" size={14} />
+                Practice sheet
               </Link>
             </div>
           </div>
@@ -754,6 +853,15 @@ export default function VolunteersCard({
             >
               Alerts off only
             </FilterChip>
+            <FilterChip
+              active={onlyNotPractised}
+              onClick={() => {
+                setOnlyNotPractised((x) => !x);
+                setPage(1);
+              }}
+            >
+              Not practised only
+            </FilterChip>
             {!readOnly && (
               <div className="flex flex-wrap items-center gap-3 lg:ml-auto">
                 <p className="text-12 text-ink-tertiary">Edit a row to change it. Nothing changes until you press Save.</p>
@@ -768,7 +876,7 @@ export default function VolunteersCard({
             columns={columns}
             rows={pageRows}
             rowKey={(v) => v.email}
-            minWidth={980}
+            minWidth={1120}
             renderExpanded={readOnly ? undefined : editor}
             expandedKeys={editing && !readOnly ? [editing] : []}
             empty={
@@ -786,6 +894,7 @@ export default function VolunteersCard({
                 setPage(p);
                 setEditing(null);
                 setConfirmRemove(null);
+                setConfirmPractice(null);
               }}
             />
           )}

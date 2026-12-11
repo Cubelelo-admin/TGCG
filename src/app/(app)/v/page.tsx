@@ -1,6 +1,8 @@
 import { requireVolunteerApp, VOLUNTEER_ROLES, type VolunteerRole } from "@/lib/admin-auth";
 import { getAdminEvent } from "@/lib/admin-event";
 import { listStations } from "@/lib/expo";
+import { loadPractised } from "@/lib/practice";
+import { hasPracticeScript } from "@/lib/practice-shared";
 import Link from "next/link";
 import VolunteerApp from "./VolunteerApp";
 import TvScreen from "../admin/(protected)/kit/tv/TvScreen";
@@ -10,6 +12,7 @@ import TvScreen from "../admin/(protected)/kit/tv/TvScreen";
  * here (a layout check would not stop this page rendering, Next 16 "Layouts and auth checks").
  * Admins can preview any screen with ?as=desk|picker|handover|restock|inbound|print|tv.
  * The tv role (0053, choice N) sees the TV screen alone: no header, tabs or install step.
+ * A desk or picker volunteer who hasn't finished their role's practice run (0059) is offered it.
  */
 export default async function VolunteerAppPage({
   searchParams,
@@ -46,6 +49,10 @@ export default async function VolunteerAppPage({
   // A desk volunteer's desk (0033). One that isn't a desk of this event counts as none.
   const assignedDesk = session.role === "desk" && session.desk && stations.includes(session.desk) ? session.desk : null;
 
+  const hasScript = hasPracticeScript(view);
+  // An admin's preview is never saved, so it never counts as practised (the menu item stays).
+  const practised = session.role !== "admin" && hasScript ? await loadPractised(session.email, view) : false;
+
   return (
     <VolunteerApp
       email={session.email}
@@ -56,6 +63,8 @@ export default async function VolunteerAppPage({
       stations={stations}
       assignedDesk={assignedDesk}
       specialTasks={session.role === "admin" || session.superUser}
+      practised={practised}
+      hasScript={hasScript}
     />
   );
 }

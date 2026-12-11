@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/ds";
 import CameraScanner from "./CameraScanner";
+import { buzz } from "./sound";
+import { fromPractice, isPracticeCode, PRACTICE_REFUSED, type Pretend } from "../../../v/practice/practice-codes";
 
 /** Touch-first device (phone / tablet): focusing a field would pop the keyboard over the screen. */
 export function isTouchFirst() {
@@ -20,15 +22,25 @@ export default function ScanInput({
   onScan,
   disabled,
   placeholder = "Scan or type, then Enter",
+  practice = false,
+  pretend = null,
 }: {
   label: string;
   onScan: (value: string) => void | Promise<void>;
   disabled?: boolean;
   placeholder?: string;
+  /**
+   * Inside a practice run (v/practice): practice codes become what they stand for before onScan. Without it, a
+   * PRACTICE- code is refused here and never reaches onScan (spec 3.2), so the practice sheet can't touch real stock.
+   */
+  practice?: boolean;
+  /** Practice runs: the dashed "Pretend scan" button for the code expected now, and "Try a wrong code". */
+  pretend?: Pretend | null;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
   const [camera, setCamera] = useState(false);
+  const [refused, setRefused] = useState(false);
   const id = useId();
 
   useEffect(() => {
@@ -36,9 +48,20 @@ export default function ScanInput({
   }, [disabled]);
 
   async function submit(raw: string) {
-    const v = raw.trim();
+    let v = raw.trim();
     if (!v) return;
     setValue("");
+    if (isPracticeCode(v)) {
+      if (!practice) {
+        // Answered on the phone, never sent, not logged.
+        setRefused(true);
+        buzz();
+        if (!isTouchFirst()) ref.current?.focus();
+        return;
+      }
+      v = fromPractice(v);
+    }
+    setRefused(false);
     await onScan(v);
     if (!isTouchFirst()) ref.current?.focus();
   }
@@ -88,7 +111,9 @@ export default function ScanInput({
           </button>
         </div>
       </form>
-      {camera && <CameraScanner title={label} onDetect={(v) => submit(v)} onClose={() => setCamera(false)} />}
+      {practice && pretend && <PretendScan pretend={pretend} disabled={disabled} onScan={(code) => void submit(code)} />}
+      {refused && <ResultBanner className="mt-2" banner={REFUSED_ALERT} />}
+      {camera &&<CameraScanner title={label} onDetect={(v) => submit(v)} onClose={() => setCamera(false)} />}
     </>
   );
 }
@@ -183,6 +208,49 @@ export function ResultBanner({
       {onDismiss && (
         <button type="button" onClick={onDismiss} aria-label="Dismiss" className="-mr-1 shrink-0 px-1 text-20 leading-none">
           ×
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** A practice code on a real screen (spec 3.2): amber, on the phone only. */
+export const REFUSED_ALERT: Alert = { ...alertFrom(false, PRACTICE_REFUSED), tone: "warn" };
+
+/**
+ * Practice runs (v/practice): the dashed "Pretend scan: …" button scans the code the step expects, for a volunteer with
+ * no practice sheet; "Try a wrong code" scans one the step doesn't want, to see the coaching. ScanInput and the picker's
+ * TaskScreen both show it.
+ */
+export function PretendScan({
+  pretend,
+  disabled,
+  onScan,
+}: {
+  pretend: Pretend;
+  disabled?: boolean;
+  onScan: (code: string) => void;
+}) {
+  const wrong = pretend.wrongCode;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => onScan(pretend.code)}
+        className="flex h-11 min-w-0 flex-[1_1_15rem] items-center justify-center gap-2 rounded-6 border-2 border-dashed border-[#F79009] bg-[#FFFAEB] px-3 text-14 font-semibold text-[#93370D] hover:bg-[#FEF0C7] disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <Icon name="scan" size={18} />
+        <span className="truncate">Pretend scan: {pretend.label}</span>
+      </button>
+      {wrong && (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => onScan(wrong)}
+          className="text-14 font-medium text-link underline disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Try a wrong code
         </button>
       )}
     </div>
