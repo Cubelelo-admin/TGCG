@@ -12,25 +12,30 @@ type AdminEventOption = { slug: string; name: string; is_active: boolean };
 
 type NavEntry = { key: string; label: string; href: string; icon: IconName; sub?: boolean };
 
-// Corporate's and Expo's stations sit under them (indented in the expanded sidebar): Handover desk is Corporate's;
-// Desk and Support desk are Expo's. Floor board and Labels stand alone. Pickers work in the volunteer app (/v).
-// Configuration goes below the divider.
+// One item per page, no sub-items. The Desk and Handover desk stations have no item: volunteers use them in the
+// volunteer app (/v), and admins open them from the Expo and Corporate headers. Support desk stands alone.
+// Pickers work in /v too. Configuration goes below the divider.
 const NAV: NavEntry[] = [
   { key: "dashboard", label: "Dashboard", href: "/admin", icon: "dashboard" },
   { key: "registrations", label: "Registrations", href: "/admin/registrations", icon: "registrations" },
   { key: "inventory", label: "Inventory", href: "/admin/inventory", icon: "package" },
   { key: "corporate", label: "Corporate", href: "/admin/corporate", icon: "kit" },
-  { key: "corporate-handover", label: "Handover desk", href: "/admin/kit/handover", icon: "handover", sub: true },
   { key: "expo", label: "Expo", href: "/admin/expo", icon: "userCheck" },
-  { key: "expo-desk", label: "Desk", href: "/admin/kit/desk", icon: "qr", sub: true },
-  { key: "expo-support", label: "Support desk", href: "/admin/expo?tab=support", icon: "warning", sub: true },
+  { key: "expo-support", label: "Support desk", href: "/admin/expo?tab=support", icon: "warning" },
   { key: "floor", label: "Floor board", href: "/admin/kit/floor", icon: "eye" },
   { key: "labels", label: "Labels", href: "/admin/labels", icon: "label" },
 ];
 const BOTTOM_NAV: NavEntry[] = [{ key: "configuration", label: "Configuration", href: "/admin/assets", icon: "configuration" }];
 
-/** Pages with no item of their own that belong to one (choice O): the expo TV, opened from Expo's header. */
-const ALIAS: Record<string, string> = { "/admin/kit/tv": "expo" };
+/**
+ * Pages with no item of their own that belong to one (choice O): the expo TV and the Desk station, opened from
+ * Expo's header; the Handover desk, opened from Corporate's.
+ */
+const ALIAS: Record<string, string> = {
+  "/admin/kit/tv": "expo",
+  "/admin/kit/desk": "expo",
+  "/admin/kit/handover": "corporate",
+};
 
 /**
  * The sidebar item for a path: the longest nav href that is the path or a parent of it. An href with a query
