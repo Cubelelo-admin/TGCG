@@ -150,7 +150,9 @@ export async function practiceRing(email: string, url: string): Promise<{ phones
   return {
     phones: sends.length,
     send: async () => {
-      await sendAll(sends);
+      const outcomes = await sendAll(sends);
+      // One line per ring so a real-phone try shows its answer in the logs (gone = the push service said 404/410).
+      console.log("practice ring:", sends.map((s, i) => `${s.endpoint.split("/")[2] ?? "?"} ${outcomes[i] ?? "not sent"}`).join(", "));
     },
   };
 }
