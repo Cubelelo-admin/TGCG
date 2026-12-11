@@ -108,6 +108,7 @@ export default function PracticeRunner<S>({
     },
     since,
     now,
+    preview: !save,
   };
 
   const pct = phase === "intro" ? 0 : phase === "finish" ? 100 : Math.round((index / total) * 100);

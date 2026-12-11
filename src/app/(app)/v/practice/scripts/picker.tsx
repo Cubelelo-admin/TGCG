@@ -1,4 +1,5 @@
 import { Button, Card, StatusPill } from "@/components/ds";
+import { closeNotifications } from "@/lib/push-listen";
 import { ResultBanner, type Alert } from "../../../admin/(protected)/kit/ScanInput";
 import { OfferCard } from "../../../admin/(protected)/kit/picker/PickerStation";
 import TaskScreen from "../../../admin/(protected)/kit/picker/TaskScreen";
@@ -6,13 +7,15 @@ import type { Step } from "../../../admin/(protected)/kit/picker/steps";
 import { chime } from "../../../admin/(protected)/kit/sound";
 import { PRETEND, type Pretend } from "../practice-codes";
 import type { Coach, RunContext, Script } from "../script";
+import AlarmWait from "./AlarmWait";
 import { SHIRTS, bibTask, teeTask } from "./data";
 
 /*
- * The picker practice (docs/v-practice-run-design.md section 2.4): seven steps. Start, accept the T-shirt task that
- * rings, scan 2 shirts and pigeonhole B4, then a BIB task (bin label, BIB 10234, B4: choice A), Pause, and the two
- * buttons for when it goes wrong. The real offer card and task screen, with pretend data. The paused / active card is
- * drawn here with the station's look (choice G).
+ * The picker practice (docs/v-practice-run-design.md section 2.4): eight steps. Start, lock the phone until a real push
+ * rings it (Part 2, docs/v-practice-run-part2-design.md 2.2), accept the T-shirt task, scan 2 shirts and pigeonhole
+ * B4, then a BIB task (bin label, BIB 10234, B4: choice A), Pause, and the two buttons for when it goes wrong. The
+ * real offer card and task screen, with pretend data. The paused / active card is drawn here with the station's look
+ * (choice G).
  */
 
 type PickerRun = { shirts: number; binOpen: boolean; bibPicked: boolean; alert: Alert | null };
@@ -178,7 +181,21 @@ export const PICKER_SCRIPT: Script<PickerRun> = {
       why: () => "You only get tasks for your items. Paused, nothing rings.",
       render: (ctx) => <StationCard active={false} onToggle={() => ctx.next()} />,
     },
-    // 2: the offer rings (choice I)
+    // 2: the alarm (Part 2 spec 2.2): one real push to this phone; the coaching says how it went (choice G)
+    {
+      say: () => "Lock your phone or put it in your pocket",
+      why: () => "On the day the phone is in your pocket. This is how a task finds you.",
+      render: (ctx) => (
+        <AlarmWait
+          preview={ctx.preview}
+          onRing={(c) => {
+            ctx.next();
+            ctx.coach(c);
+          }}
+        />
+      ),
+    },
+    // 3: the offer rings (choice I)
     {
       say: () => "A task rings: tap Accept",
       why: () => "Accept it quickly. If you don't, it goes to the next picker.",
@@ -195,25 +212,29 @@ export const PICKER_SCRIPT: Script<PickerRun> = {
             notMine={false}
             secondsLeft={Math.max(20, 60 - Math.floor((ctx.now - ctx.since) / 1000))}
             busy={false}
-            onAccept={() => ctx.next()}
+            onAccept={() => {
+              // The practice notification, if it is still in the tray (decision 11).
+              void closeNotifications("/v", "practice-ring");
+              ctx.next();
+            }}
             onDecline={() => ctx.coach({ head: "Decline:", text: "only when you can't take it right now. Here, tap Accept." })}
           />
         </div>
       ),
     },
-    // 3
+    // 4
     {
       say: () => "Pick 2 T-shirts size M: scan each one",
       why: () => "Every M shirt has the same QR. Scan it once per shirt.",
       render: teeScreen,
     },
-    // 4
+    // 5
     {
       say: () => "Put them in pigeonhole B4 and scan its label",
       why: () => "The scan tells the desk the shirts are in.",
       render: teeScreen,
     },
-    // 5: a BIB task, no offer step (choice A: the bin label first)
+    // 6: a BIB task, no offer step (choice A: the bin label first)
     {
       say: (s) =>
         !s.binOpen
@@ -243,7 +264,7 @@ export const PICKER_SCRIPT: Script<PickerRun> = {
         />
       ),
     },
-    // 6
+    // 7
     {
       say: () => "Going on a break? Tap Pause",
       why: () => "Pause hands back any task that is still ringing. Start again when you're back.",
@@ -254,7 +275,7 @@ export const PICKER_SCRIPT: Script<PickerRun> = {
         </div>
       ),
     },
-    // 7
+    // 8
     {
       say: () => "Two buttons for when it goes wrong",
       why: () => "They're on the task screen, under the step.",

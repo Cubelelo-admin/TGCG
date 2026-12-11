@@ -6,7 +6,11 @@
  * signed-in email (POST /api/admin/push), so the sweep can ring this phone.
  */
 
-export type PushScope = "/v" | "/admin";
+import type { PushScope } from "./push-listen";
+
+// Listening (no network) lives in ./push-listen, for the practice run; every caller still imports it from here.
+export { closeNotifications, onPush, type PushScope } from "./push-listen";
+
 export type PushApp = "v" | "admin";
 
 export type AlertsState =
@@ -152,24 +156,4 @@ export async function testRing(scope: PushScope): Promise<{ ok: boolean; message
   if (!sub) return { ok: false, message: "Turn alerts on first" };
   const res = await post({ action: "test", endpoint: sub.endpoint });
   return { ok: res.ok, message: res.message ?? (res.ok ? "Sent: it rings in a moment" : "Try again") };
-}
-
-/** Closes this scope's notifications (all, or those whose tag starts with the prefix): an offer may have moved on. */
-export async function closeNotifications(scope: PushScope, tagPrefix?: string) {
-  const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration(scope) : undefined;
-  if (!reg) return;
-  for (const n of await reg.getNotifications()) {
-    if (!tagPrefix || n.tag.startsWith(tagPrefix)) n.close();
-  }
-}
-
-/** Calls `cb` when the service worker says a push arrived (the screen polls at once). Returns the unsubscribe. */
-export function onPush(cb: (kind: string | null) => void): () => void {
-  if (!("serviceWorker" in navigator)) return () => undefined;
-  const handler = (e: MessageEvent) => {
-    const d = e.data as { type?: string; kind?: string | null } | null;
-    if (d?.type === "push") cb(d.kind ?? null);
-  };
-  navigator.serviceWorker.addEventListener("message", handler);
-  return () => navigator.serviceWorker.removeEventListener("message", handler);
 }

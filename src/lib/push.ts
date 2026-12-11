@@ -21,7 +21,7 @@ export const pushReady = PUBLIC_KEY !== "" && PRIVATE_KEY !== "";
 if (pushReady) setVapidDetails(SUBJECT, PUBLIC_KEY, PRIVATE_KEY);
 
 export interface PushPayload {
-  kind: "offer" | "paused" | "alert" | "test" | "battery";
+  kind: "offer" | "paused" | "alert" | "test" | "battery" | "practice";
   title: string;
   body: string;
   tag?: string;
@@ -113,6 +113,46 @@ export async function sendTestRing(email: string, endpoint?: string): Promise<{ 
   }));
   const outcomes = await sendAll(sends);
   return { sent: outcomes.filter((o) => o === "ok").length, total: sends.length };
+}
+
+/**
+ * The picker practice's alarm (docs/v-practice-run-part2-design.md 6.1): one push that looks like a real offer, with
+ * "· practice" at the end, to each of this email's volunteer-app phones (app 'v', never the admin app; decision 6).
+ * The phones are read now, so the route can answer at once; send() rings them (the route calls it in after(), 10 s
+ * later) and reports each endpoint to kit_push_result, as the test ring does. No kit table is touched.
+ */
+export async function practiceRing(email: string, url: string): Promise<{ phones: number; send: () => Promise<void> }> {
+  const none = { phones: 0, send: async () => undefined };
+  if (!pushReady) return none;
+  const { data, error } = await createServiceClient()
+    .from("kit_push_subs")
+    .select("endpoint, p256dh, auth")
+    .eq("email", email.toLowerCase())
+    .eq("app", "v");
+  if (error) {
+    console.error("practice ring: kit_push_subs not read", error);
+    return none;
+  }
+  const sends: Send[] = (data ?? []).map((r) => ({
+    endpoint: r.endpoint as string,
+    p256dh: r.p256dh as string,
+    auth: r.auth as string,
+    ttl: 30,
+    payload: {
+      kind: "practice",
+      title: "New T-shirt task",
+      body: "K-0417 · Desk B. Open the app to accept: 58 s left · practice",
+      tag: "practice-ring",
+      renotify: true,
+      url,
+    },
+  }));
+  return {
+    phones: sends.length,
+    send: async () => {
+      await sendAll(sends);
+    },
+  };
 }
 
 /** How a Seen shows: "Desk A" for a desk volunteer, the person's name (or user ID) for anyone else. */

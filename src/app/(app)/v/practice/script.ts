@@ -17,6 +17,8 @@ export interface RunContext<S> {
   /** When this step began, and now (a step with tick re-renders every second). */
   since: number;
   now: number;
+  /** An admin's preview: nothing is saved, and the picker alarm rings in the app only (Part 2 spec 2.2 point 7). */
+  preview: boolean;
 }
 
 export interface ScriptStep<S> {
