@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAdminSession, type AdminRole } from "@/lib/admin-auth";
+import { asAdmin, getAdminSession, levelRefusal, type AdminRole } from "@/lib/admin-auth";
+import { needEdit, needView, type ActionRule } from "@/lib/access";
 import { createServiceClient } from "@/lib/supabase/server";
 import {
   inventoryReady,
@@ -172,6 +173,40 @@ const INBOUND = new Set<Action>([
 const PICKER = new Set<Action>(["print-stations", "print-status"]);
 const PRINT = new Set<Action>(["print-take", "print-done"]);
 
+/** What each action needs from a staff level (0058; docs/access-management-plan.md Task 10). */
+const ACTION_PAGE: Record<Action, ActionRule> = {
+  "inbound-board": needView("inventory"),
+  "stock-lookup": needView("inventory"),
+  "kit-build": needView("inventory"),
+  "print-stations": needView("inventory"),
+  "print-status": needView("inventory"),
+  "item-save": needEdit("inventory"),
+  "tshirt-learn": needEdit("inventory"),
+  "hero-learn": needEdit("inventory"),
+  "locations-add": needEdit("inventory"),
+  "zones-add": needEdit("inventory"),
+  "folder-size": needEdit("inventory"),
+  "stock-retail": needEdit("inventory"),
+  "retail-spare": needEdit("inventory"),
+  "inbound-list": needEdit("inventory"), // its dry run is the first step of a write
+  "stock-place": needEdit("inventory"),
+  "stock-correct": needEdit("inventory"),
+  "kit-build-start": needEdit("inventory"),
+  "kit-build-source": needEdit("inventory"),
+  "kit-build-add": needEdit("inventory"),
+  "kit-build-undo": needEdit("inventory"),
+  "kit-build-finish": needEdit("inventory"),
+  "kit-build-cancel": needEdit("inventory"),
+  "print-send": needEdit("inventory"),
+  // No dashboard screen sends these (choice F); the print station is the print role's.
+  "inv-setup": null,
+  "retail-board": null,
+  "stock-create": null,
+  "stock-expo": null,
+  "print-take": null,
+  "print-done": null,
+};
+
 function allowed(role: AdminRole | null, action: Action): boolean {
   if (role === "admin") return true;
   if (ADMIN_ONLY.has(action)) return false;
@@ -200,7 +235,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const body = parsed.data;
-  if (!allowed(session.role, body.action)) return NextResponse.json({ error: "Not allowed for your role" }, { status: 403 });
+  // 0058: staff by their level (ACTION_PAGE); everyone else by role, as before.
+  const refusal = levelRefusal(session, ACTION_PAGE[body.action]);
+  if (refusal) return refusal;
+  if (session.role !== "staff" && !allowed(session.role, body.action)) {
+    return NextResponse.json({ error: "Not allowed for your role" }, { status: 403 });
+  }
 
   const supabase = createServiceClient();
   const email = session.email.toLowerCase();
@@ -396,7 +436,7 @@ export async function POST(request: Request) {
             return buildStep(body.eventId, "kit_kit_build_cancel", {
               p_build: body.buildId,
               p_actor: email,
-              p_is_admin: session.role === "admin",
+              p_is_admin: asAdmin(session),
             });
         }
         break;

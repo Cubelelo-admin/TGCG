@@ -34,9 +34,15 @@ export default function RemarksList({
   isAdmin,
   stacked = false,
   onBanner,
+  readOnly = false,
+  registrationsLink = true,
 }: {
   eventId: string;
   isAdmin: boolean;
+  /** View on the Support desk (0058): the card without its writes. */
+  readOnly?: boolean;
+  /** The card's "Open in Registrations" (the level opens Registrations). */
+  registrationsLink?: boolean;
   /** The card under the list, not beside it (/v). */
   stacked?: boolean;
   onBanner: (ok: boolean, message: string) => void;
@@ -160,6 +166,8 @@ export default function RemarksList({
               eventId={eventId}
               runner={runner}
               isAdmin={isAdmin}
+              readOnly={readOnly}
+              registrationsLink={registrationsLink}
               onDone={(ok, message) => {
                 onBanner(ok, message);
                 void load();

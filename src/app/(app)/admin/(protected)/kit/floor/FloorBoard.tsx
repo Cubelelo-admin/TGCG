@@ -49,7 +49,19 @@ const mmss = (s: number | null) => (s === null ? "–" : `${Math.floor(s / 60)}:
 const clock = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
 
-export default function FloorBoard({ eventId }: { eventId: string }) {
+/**
+ * readOnly (View on the Floor board, 0058): the board without Seen, Release, Refilled, Cancel or the alert settings.
+ * tvLink: the level opens Expo (the TV screen is an Expo read).
+ */
+export default function FloorBoard({
+  eventId,
+  readOnly = false,
+  tvLink = true,
+}: {
+  eventId: string;
+  readOnly?: boolean;
+  tvLink?: boolean;
+}) {
   const [board, setBoard] = useState<Board | null>(null);
   const [extra, setExtra] = useState<FloorExtra | null>(null);
   const [kitAlerts, setKitAlerts] = useState<KitAlerts>(NO_ALERTS);
@@ -153,10 +165,14 @@ export default function FloorBoard({ eventId }: { eventId: string }) {
   const subtitle = `Expo · ${boardDate(serverNow)} · ${staffed} desk${staffed === 1 ? "" : "s"} open · alerts after ${kitAlerts.afterS} s · ${updatedAgo(updatedAt, now)}`;
   const actions = (
     <>
-      <AlertSettings eventId={eventId} afterS={kitAlerts.afterS} onSaved={(text, ok) => (setBanner({ ok, text }), void refresh())} />
-      <a href="/admin/kit/tv" target="_blank" rel="noopener" className={buttonClass({ variant: "dark" })}>
-        Open TV screen
-      </a>
+      {!readOnly && (
+        <AlertSettings eventId={eventId} afterS={kitAlerts.afterS} onSaved={(text, ok) => (setBanner({ ok, text }), void refresh())} />
+      )}
+      {tvLink && (
+        <a href="/admin/kit/tv" target="_blank" rel="noopener" className={buttonClass({ variant: "dark" })}>
+          Open TV screen
+        </a>
+      )}
     </>
   );
 
@@ -171,6 +187,7 @@ export default function FloorBoard({ eventId }: { eventId: string }) {
         tab={page}
         onTab={() => undefined}
         connError={connError}
+        readOnly={readOnly}
       >
         <p className="text-14 text-ink-muted">{connError ? "Can't reach the server: retrying…" : "Loading…"}</p>
       </BoardShell>
@@ -234,6 +251,7 @@ export default function FloorBoard({ eventId }: { eventId: string }) {
       tab={page}
       onTab={(k) => setPage(k as PageKey)}
       connError={connError}
+      readOnly={readOnly}
     >
       <ResultBanner banner={banner} />
 
@@ -243,6 +261,7 @@ export default function FloorBoard({ eventId }: { eventId: string }) {
           issues={issues}
           now={serverNow}
           busy={busy}
+          readOnly={readOnly}
           onSeen={(a) => void alertAction(a, "alert-seen")}
           onAlertRelease={(a) => void alertAction(a, "alert-release")}
           onRelease={askRelease}
@@ -251,7 +270,15 @@ export default function FloorBoard({ eventId }: { eventId: string }) {
       )}
       {page === "desks" && <Desks board={board} extra={extra} alerts={alerts} issues={issues} now={serverNow} />}
       {page === "pickers" && (
-        <Pickers board={board} extra={extra} overdueTask={overdueTask} now={serverNow} busy={busy} onRelease={askRelease} />
+        <Pickers
+          board={board}
+          extra={extra}
+          overdueTask={overdueTask}
+          now={serverNow}
+          busy={busy}
+          readOnly={readOnly}
+          onRelease={askRelease}
+        />
       )}
       {page === "orders" && (
         <Orders
@@ -261,6 +288,7 @@ export default function FloorBoard({ eventId }: { eventId: string }) {
           now={serverNow}
           page={ordersPage}
           onPage={setOrdersPage}
+          readOnly={readOnly}
           onRelease={askRelease}
           onCancel={setCancelling}
         />
@@ -448,6 +476,7 @@ function Attention({
   issues,
   now,
   busy,
+  readOnly,
   onSeen,
   onAlertRelease,
   onRelease,
@@ -457,6 +486,7 @@ function Attention({
   issues: Issue[];
   now: number;
   busy: boolean;
+  readOnly: boolean;
   onSeen: (a: KitAlert) => void;
   onAlertRelease: (a: KitAlert) => void;
   onRelease: (task: FloorTask, orderCode: string) => void;
@@ -478,7 +508,7 @@ function Attention({
         {alerts.map((a) => {
           const who = a.picker ?? "a picker";
           const overdue = a.kind === "overdue";
-          const canRelease = overdue && !a.ended;
+          const canRelease = overdue && !a.ended && !readOnly;
           return (
             <li key={a.id} className="rounded-8 bg-tint-red">
               <div className={row}>
@@ -498,7 +528,7 @@ function Attention({
                   </p>
                 </div>
                 <span className="text-12 text-ink-tertiary">{a.seenAt ? `Seen by ${a.seenLabel ?? "someone"}` : "Not seen"}</span>
-                {!a.seenAt && (
+                {!a.seenAt && !readOnly && (
                   <Button size="sm" onClick={() => onSeen(a)} disabled={busy}>
                     Seen
                   </Button>
@@ -543,7 +573,7 @@ function Attention({
                 {i.detail} · <span className="font-mono font-semibold tabular-nums text-ink">{elapsed(i.since, now)}</span>
               </p>
             </div>
-            {i.action && (
+            {i.action && !readOnly && (
               <Button
                 size="sm"
                 variant={i.red ? "dark" : "outline"}
@@ -693,6 +723,7 @@ function Pickers({
   overdueTask,
   now,
   busy,
+  readOnly,
   onRelease,
 }: {
   board: Board;
@@ -700,6 +731,7 @@ function Pickers({
   overdueTask: Map<string, KitAlert>;
   now: number;
   busy: boolean;
+  readOnly: boolean;
   onRelease: (task: FloorTask, orderCode: string) => void;
 }) {
   if (board.pickers.length === 0) return <EmptyState title="No picker has signed in yet." />;
@@ -747,7 +779,7 @@ function Pickers({
                 <td className="px-2 py-2.5 text-right tabular-nums">{s?.declinedToday ?? "–"}</td>
                 <BatteryCell b={battery.get(p.id)} now={now} />
                 <td className="px-5 py-2.5 text-right">
-                  {p.task && (
+                  {p.task && !readOnly && (
                     <Button size="sm" onClick={() => onRelease(p.task!, p.task!.orderCode)} disabled={busy}>
                       Release
                     </Button>
@@ -828,6 +860,7 @@ function Orders({
   now,
   page,
   onPage,
+  readOnly,
   onRelease,
   onCancel,
 }: {
@@ -837,6 +870,7 @@ function Orders({
   now: number;
   page: number;
   onPage: (p: number) => void;
+  readOnly: boolean;
   onRelease: (task: FloorTask, orderCode: string) => void;
   onCancel: (o: FloorOrder) => void;
 }) {
@@ -892,7 +926,7 @@ function Orders({
                               {KIND_LABEL[t.kind]}: {taskText(t, pickerName, now)}
                             </StatusPill>
                           );
-                          return (t.status === "offered" || t.status === "accepted") && t.kind !== "special" ? (
+                          return !readOnly && (t.status === "offered" || t.status === "accepted") && t.kind !== "special" ? (
                             <button
                               key={t.id}
                               type="button"
@@ -911,9 +945,11 @@ function Orders({
                   </td>
                   <td className="px-2 py-2.5 text-right font-mono tabular-nums text-ink-secondary">{elapsed(o.createdAt, now)}</td>
                   <td className="px-5 py-2.5 text-right">
-                    <Button size="sm" variant="red" onClick={() => onCancel(o)}>
-                      Cancel
-                    </Button>
+                    {!readOnly && (
+                      <Button size="sm" variant="red" onClick={() => onCancel(o)}>
+                        Cancel
+                      </Button>
+                    )}
                   </td>
                 </tr>
               );

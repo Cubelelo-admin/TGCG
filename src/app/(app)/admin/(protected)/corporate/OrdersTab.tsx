@@ -32,7 +32,18 @@ function sums(o: CorpOrder) {
  * Orders (spec 4.3): every corporate order, polled every 5 s as the old Kit page's card was (a chime when a new short
  * appears after load), filtered here by status and search; the order open on the right. No runner names.
  */
-export default function OrdersTab({ eventId, initial, filters }: { eventId: string; initial: CorpOrder[]; filters: Filters }) {
+export default function OrdersTab({
+  eventId,
+  initial,
+  filters,
+  readOnly = false,
+}: {
+  eventId: string;
+  initial: CorpOrder[];
+  filters: Filters;
+  /** View on Corporate (0058): the order panel without its writes. */
+  readOnly?: boolean;
+}) {
   const [orders, setOrders] = useState<CorpOrder[]>(initial);
   const [error, setError] = useState<string | null>(null);
   const reply = useLatestReply();
@@ -148,7 +159,15 @@ export default function OrdersTab({ eventId, initial, filters }: { eventId: stri
 
         {open && (
           <div className="lg:sticky lg:top-[69px] lg:col-span-5">
-            <OrderPanel key={open.id} eventId={eventId} order={open} run={run} reload={load} closeHref={corporateHref("orders", { status, q })} />
+            <OrderPanel
+              key={open.id}
+              eventId={eventId}
+              order={open}
+              run={run}
+              reload={load}
+              closeHref={corporateHref("orders", { status, q })}
+              readOnly={readOnly}
+            />
           </div>
         )}
       </div>

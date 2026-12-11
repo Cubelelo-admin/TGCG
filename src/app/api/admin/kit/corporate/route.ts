@@ -1,6 +1,7 @@
 import { NextResponse, after } from "next/server";
 import { z } from "zod";
-import { getAdminSession, type AdminRole } from "@/lib/admin-auth";
+import { asAdmin, getAdminSession, levelRefusal, type AdminRole } from "@/lib/admin-auth";
+import { needEdit, needView, type ActionRule } from "@/lib/access";
 import { createServiceClient } from "@/lib/supabase/server";
 import { loadCorpOrders, loadCorpTask } from "@/lib/corporate";
 import { loadOpenAlerts, pushSweep } from "@/lib/push";
@@ -19,6 +20,7 @@ export const runtime = "nodejs";
  * Refusals come back as 200 {ok:false, message} in the function's own words; server errors as 500 "Server error: try
  * again". Every answer that changes a task carries the fresh task (loadCorpTask), so the screen redraws from one source.
  * No runner data leaves here: companies, codes, items, sizes, quantities, BIB numbers and locations only.
+ * 0058: staff by their level's page (ACTION_PAGE); packing stays with pickers and admins.
  */
 
 const uuid = z.string().uuid();
@@ -89,6 +91,36 @@ type Action = Body["action"];
 
 const ADMIN_ONLY = new Set<Action>(["orders", "corp-board", "preview", "create", "short", "topup", "short-close", "pack-first"]);
 
+/** What each action needs from a staff level (0058; docs/access-management-plan.md Task 10). */
+const ACTION_PAGE: Record<Action, ActionRule> = {
+  orders: needView("corporate"),
+  // The Floor board's Corporate board polls it (choice D).
+  "corp-board": needView("floor"),
+  preview: needView("corporate"),
+  create: needEdit("corporate"),
+  short: needEdit("corporate"),
+  topup: needEdit("corporate"),
+  "pack-first": needEdit("corporate"),
+  "short-close": needEdit("corporate"),
+  // Packing: pickers (and admins) only.
+  task: null,
+  "box-new": null,
+  "box-label": null,
+  whole: null,
+  source: null,
+  add: null,
+  shirt: null,
+  bib: null,
+  undo: null,
+  close: null,
+  check: null,
+  reopen: null,
+  reprint: null,
+  zone: null,
+  "zone-full": null,
+  drop: null,
+};
+
 function allowed(role: AdminRole | null, action: Action): boolean {
   if (role === "admin") return true;
   if (role === "picker") return !ADMIN_ONLY.has(action);
@@ -108,7 +140,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const body = parsed.data;
-  if (!allowed(session.role, body.action)) return NextResponse.json({ error: "Not allowed for your role" }, { status: 403 });
+  // 0058: staff by their level (ACTION_PAGE); everyone else by role, as before.
+  const refusal = levelRefusal(session, ACTION_PAGE[body.action]);
+  if (refusal) return refusal;
+  if (session.role !== "staff" && !allowed(session.role, body.action)) {
+    return NextResponse.json({ error: "Not allowed for your role" }, { status: 403 });
+  }
   // 0053 (choice C): offers and alerts ring from the requests, after the answer is sent.
   if ("eventId" in body) {
     const sweepEvent = body.eventId;
@@ -262,7 +299,7 @@ export async function POST(request: Request) {
         if (!t) return NextResponse.json({ ok: false, message: "Task not found" });
         const event = (t.kit_orders as unknown as { event_id: string }).event_id;
         const ref = body.code.toUpperCase();
-        if (session.role !== "admin") {
+        if (!asAdmin(session)) {
           const { data: mine } = t.picker_id
             ? await supabase.from("kit_pickers").select("email").eq("id", t.picker_id).maybeSingle()
             : { data: null };

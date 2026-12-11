@@ -41,6 +41,11 @@ const STEPS: Record<Surface, { value: Tab; label: string }[]> = {
     { value: "kits", label: "Make kits" },
   ],
 };
+/** View on Inventory (0058, choice U): the read steps only. Look up is Correct without its writes. */
+const READ_STEPS: { value: Tab; label: string }[] = [
+  { value: "correct", label: "Look up" },
+  { value: "stock", label: "Stock" },
+];
 
 interface InboundBoard {
   ready: boolean;
@@ -93,15 +98,18 @@ export default function InboundStation({
   isAdmin = false,
   surface = "volunteer",
   printJobs,
+  readOnly = false,
 }: {
   eventId: string;
   isAdmin?: boolean;
   surface?: Surface;
+  /** View on Inventory (0058): Look up and Stock only; nothing is made, put away, corrected or printed. */
+  readOnly?: boolean;
   /** The Inventory page's sent labels, so its header shows the labels sent from here too. */
   printJobs?: PrintJobs;
 }) {
   const admin = surface === "admin";
-  const [tab, setTab] = useState<Tab>("create");
+  const [tab, setTab] = useState<Tab>(readOnly ? "correct" : "create");
   const [board, setBoard] = useState<InboundBoard | null>(null);
   const [loadError, setLoadError] = useState(false);
   const ownJobs = usePrintJobs(eventId);
@@ -168,9 +176,9 @@ export default function InboundStation({
           setTab(t);
           if (t === "stock") void refresh();
         }}
-        options={STEPS[surface]}
+        options={readOnly ? READ_STEPS : STEPS[surface]}
       />
-      {tab === "create" && (
+      {!readOnly && tab === "create" && (
         <CreateTab
           key="create"
           eventId={eventId}
@@ -185,7 +193,7 @@ export default function InboundStation({
           }}
         />
       )}
-      {tab === "place" && (
+      {!readOnly && tab === "place" && (
         <PlaceTab
           key="place"
           eventId={eventId}
@@ -196,9 +204,17 @@ export default function InboundStation({
         />
       )}
       {admin && tab === "correct" && (
-        <CorrectTab key="correct" eventId={eventId} isAdmin={isAdmin} station={station} onReprint={reprint} onSaved={() => void refresh()} />
+        <CorrectTab
+          key="correct"
+          eventId={eventId}
+          isAdmin={isAdmin}
+          readOnly={readOnly}
+          station={station}
+          onReprint={reprint}
+          onSaved={() => void refresh()}
+        />
       )}
-      {tab === "kits" && (
+      {!readOnly && tab === "kits" && (
         <MakeKits
           key="kits"
           eventId={eventId}
@@ -211,7 +227,7 @@ export default function InboundStation({
           onPrinted={(jobs) => print.add(jobs)}
         />
       )}
-      {!admin && tab === "stock" && (
+      {(!admin || readOnly) && tab === "stock" && (
         <Card
           title="Stock"
           actions={
@@ -635,12 +651,15 @@ function PlaceTab({
 function CorrectTab({
   eventId,
   isAdmin,
+  readOnly = false,
   station,
   onReprint,
   onSaved,
 }: {
   eventId: string;
   isAdmin: boolean;
+  /** Look up (View on Inventory): the box and what it holds, no count, move or reprint. */
+  readOnly?: boolean;
   station: string | null;
   onReprint: (code: string) => Promise<Alert>;
   onSaved: () => void;
@@ -711,7 +730,7 @@ function CorrectTab({
   return (
     <div className="flex flex-col gap-4">
       <Card>
-        <ScanInput label="Scan the stock box to count" onScan={look} disabled={busy} />
+        <ScanInput label={readOnly ? "Scan a stock box to look it up" : "Scan the stock box to count"} onScan={look} disabled={busy} />
       </Card>
       {box && (
         <Card>
@@ -736,7 +755,7 @@ function CorrectTab({
               <p className="text-32 font-semibold leading-none tabular-nums text-ink">{box.qtyLeft}</p>
             </div>
           </div>
-          {box.status === "whole" ? (
+          {readOnly ? null : box.status === "whole" ? (
             <p className="mt-4 text-14 text-ink-secondary">This box went out whole in an order: correct the order box instead.</p>
           ) : (
             <div className="mt-4 flex flex-col gap-3">
@@ -748,27 +767,29 @@ function CorrectTab({
               </Button>
             </div>
           )}
-          {isAdmin && box.item !== "kit" && box.status === "stock" && !box.opened && (
+          {!readOnly && isAdmin && box.item !== "kit" && box.status === "stock" && !box.opened && (
             <Button className="mt-4 mr-2" disabled={busy} onClick={() => void move(!box.retail)}>
               <Icon name="swap" size={16} />
               {box.retail ? "Move to Corporate" : "Move to Retail"}
             </Button>
           )}
-          <Button
-            className="mt-4"
-            disabled={busy || !station}
-            onClick={async () => {
-              setBusy(true);
-              setBanner(await onReprint(box.code));
-              setBusy(false);
-            }}
-          >
-            <Icon name="print" size={16} />
-            {station ? "Reprint label" : "Pick a print station to reprint"}
-          </Button>
+          {!readOnly && (
+            <Button
+              className="mt-4"
+              disabled={busy || !station}
+              onClick={async () => {
+                setBusy(true);
+                setBanner(await onReprint(box.code));
+                setBusy(false);
+              }}
+            >
+              <Icon name="print" size={16} />
+              {station ? "Reprint label" : "Pick a print station to reprint"}
+            </Button>
+          )}
         </Card>
       )}
-      {isAdmin && box && box.item !== "kit" && box.status === "stock" && box.opened && (
+      {!readOnly && isAdmin && box && box.item !== "kit" && box.status === "stock" && box.opened && (
         <p className="-mt-2 text-12 text-ink-muted">This box is open: only an unopened box moves between Retail and Corporate.</p>
       )}
       <ResultBanner banner={banner} />

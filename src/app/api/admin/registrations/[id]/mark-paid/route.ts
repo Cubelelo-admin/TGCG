@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAdminSession } from "@/lib/admin-auth";
+import { requireApiPage } from "@/lib/admin-auth";
 import { createServiceClient } from "@/lib/supabase/server";
 import { notifyGroupPaid, notifyRegistrationPaid } from "@/lib/notify";
 import {
@@ -68,10 +68,8 @@ function describe(rows: BookingRow[]) {
 
 /** Preview for the "Mark as paid" dialog: who's in the booking and what's still missing. */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getAdminSession();
-  if (!session?.authorized) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const gate = await requireApiPage("registrations", "edit");
+  if (gate.refusal) return gate.refusal;
 
   const { id } = await params;
   const booking = await loadBooking(createServiceClient(), id);
@@ -95,10 +93,9 @@ const markPaidSchema = z
   });
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getAdminSession();
-  if (!session?.authorized) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const gate = await requireApiPage("registrations", "edit");
+  if (gate.refusal) return gate.refusal;
+  const session = gate.session;
 
   const parsed = markPaidSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

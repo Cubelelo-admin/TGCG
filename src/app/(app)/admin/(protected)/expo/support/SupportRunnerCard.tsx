@@ -38,16 +38,22 @@ type Panel = "kit" | "close" | "cancel" | "resend" | "print" | null;
  * order (a reason, inline confirm), Resend QR link (WhatsApp to the registered mobile only), Print QR (a reason, logged
  * before the sheet comes back). The support desk never hands a kit over: every runner goes through a desk.
  * isAdmin false (a super user): the mobile is masked by the server and there is no Registrations link.
+ * readOnly (View on the Support desk, 0058): the card without Change kit, Close remark, Cancel order, Resend QR, Print QR.
  */
 export default function SupportRunnerCard({
   eventId,
   runner: r,
   isAdmin,
+  readOnly = false,
+  registrationsLink = true,
   onDone,
 }: {
   eventId: string;
   runner: SupportRunner;
   isAdmin: boolean;
+  readOnly?: boolean;
+  /** "Open in Registrations" only when the level opens Registrations (0058). */
+  registrationsLink?: boolean;
   /** After a change: the banner to show; the caller reloads the runner and its list. */
   onDone: (ok: boolean, message: string) => void;
 }) {
@@ -72,11 +78,12 @@ export default function SupportRunnerCard({
   const order = !corporate ? r.openOrder : null;
   const remark = r.deskRemark;
 
-  const canKit = paid && !corporate && !collected;
-  const canClose = !!remark?.open;
-  const canCancel = !!order;
+  const write = !readOnly;
+  const canKit = write && paid && !corporate && !collected;
+  const canClose = write && !!remark?.open;
+  const canCancel = write && !!order;
   // Spec 6.4: the same rule as Change kit.
-  const canResend = paid && !corporate && !collected;
+  const canResend = write && paid && !corporate && !collected;
   const canPrint = canResend;
 
   async function run(body: Record<string, unknown>, after?: () => void) {
@@ -189,7 +196,7 @@ export default function SupportRunnerCard({
         {!paid && (
           <Banner tone="danger">
             <span className="text-14">Not paid. Collect payment and mark it paid in Registrations.</span>
-            {isAdmin && (
+            {isAdmin && registrationsLink && (
               <div className="mt-2">
                 <Link
                   href={{ pathname: "/admin/registrations", query: { q: r.name, field: "name" } }}

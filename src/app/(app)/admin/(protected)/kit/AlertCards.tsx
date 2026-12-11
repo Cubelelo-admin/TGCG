@@ -27,10 +27,13 @@ export default function AlertCards({
   busy,
   onSeen,
   onRelease,
+  readOnly = false,
 }: {
   alerts: KitAlert[];
   now: number;
   busy: boolean;
+  /** View on the Floor board (0058): the alerts without Seen or Release. */
+  readOnly?: boolean;
   onSeen: (a: KitAlert) => void;
   onRelease: (a: KitAlert) => void;
 }) {
@@ -39,7 +42,7 @@ export default function AlertCards({
   return (
     <div className="flex flex-col gap-2" role="alert">
       {alerts.map((a) => {
-        const canRelease = a.kind === "overdue" && !a.ended;
+        const canRelease = a.kind === "overdue" && !a.ended && !readOnly;
         return (
           <div key={a.id} className="rounded-12 border border-[#FDA29B] bg-tint-red px-4 py-3">
             <div className="flex flex-wrap items-start gap-3">
@@ -57,6 +60,8 @@ export default function AlertCards({
               <div className="flex flex-wrap items-center gap-2">
                 {a.seenAt ? (
                   <StatusPill tone="pending">Seen by {a.seenLabel ?? "someone"}</StatusPill>
+                ) : readOnly ? (
+                  <StatusPill tone="pending">Not seen</StatusPill>
                 ) : (
                   <Button onClick={() => onSeen(a)} disabled={busy}>
                     Seen

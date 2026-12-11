@@ -1,6 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { z } from "zod";
-import { getAdminSession } from "@/lib/admin-auth";
+import { requireApiPage } from "@/lib/admin-auth";
 import { createServiceClient } from "@/lib/supabase/server";
 import { GENDERS, TSHIRT_SIZES, phoneRegex } from "@/lib/registration-schema";
 import { notifyGroupPaid } from "@/lib/notify";
@@ -46,8 +46,9 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const session = await getAdminSession();
-  if (!session?.authorized) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const gate = await requireApiPage("registrations", "edit");
+  if (gate.refusal) return gate.refusal;
+  const session = gate.session;
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

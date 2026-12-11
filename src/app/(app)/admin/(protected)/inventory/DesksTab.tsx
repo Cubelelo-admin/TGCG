@@ -26,8 +26,11 @@ export default function DesksTab({
   stock,
   stations,
   holes,
+  readOnly = false,
 }: {
   eventId: string;
+  /** View on Inventory (0058): the boxes, desks and sizes, with no Recount, Change desks or Edit. */
+  readOnly?: boolean;
   settings: StockSettings;
   stock: StockBox[];
   stations: string[];
@@ -48,27 +51,39 @@ export default function DesksTab({
               Picks and handovers count down; restock refills from stock boxes. Recount a box only after counting it.
             </p>
             {groups.map((g) => (
-              <TileGroup key={g.kind} eventId={eventId} title={g.title} note={g.note} boxes={g.boxes} />
+              <TileGroup key={g.kind} eventId={eventId} title={g.title} note={g.note} boxes={g.boxes} readOnly={readOnly} />
             ))}
           </>
         )}
       </div>
       <div className="flex flex-col gap-4 xl:col-span-4">
-        <DesksCard eventId={eventId} stations={stations} holes={holes} />
-        <BoxSizesCard eventId={eventId} settings={settings} />
+        <DesksCard eventId={eventId} stations={stations} holes={holes} readOnly={readOnly} />
+        <BoxSizesCard eventId={eventId} settings={settings} readOnly={readOnly} />
       </div>
     </div>
   );
 }
 
-function TileGroup({ eventId, title, note, boxes }: { eventId: string; title: string; note: string; boxes: StockBox[] }) {
+function TileGroup({
+  eventId,
+  title,
+  note,
+  boxes,
+  readOnly,
+}: {
+  eventId: string;
+  title: string;
+  note: string;
+  boxes: StockBox[];
+  readOnly: boolean;
+}) {
   const action = useAction("expo");
   return (
     <Card title={title}>
       <p className="-mt-2 mb-3 text-14 text-ink-tertiary">{note}</p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {boxes.map((b) => (
-          <Tile key={b.code} eventId={eventId} box={b} action={action} />
+          <Tile key={b.code} eventId={eventId} box={b} action={action} readOnly={readOnly} />
         ))}
       </div>
       <ResultBanner banner={action.alert} className="mt-3" />
@@ -77,7 +92,7 @@ function TileGroup({ eventId, title, note, boxes }: { eventId: string; title: st
 }
 
 /** One box: its count of its size, a fill bar, low (orange) or OK, and Recount → the counted number and Set. */
-function Tile({ eventId, box, action }: { eventId: string; box: StockBox; action: Action }) {
+function Tile({ eventId, box, action, readOnly }: { eventId: string; box: StockBox; action: Action; readOnly: boolean }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
   const low = box.count < box.threshold;
@@ -124,17 +139,19 @@ function Tile({ eventId, box, action }: { eventId: string; box: StockBox; action
           <p className={`mt-2 text-12 ${low ? "font-semibold text-[#B54708]" : "text-ink-tertiary"}`}>
             {low ? "Low: restock called" : `OK, low below ${box.threshold}`}
           </p>
-          <Button
-            size="sm"
-            className="mt-2 self-start"
-            onClick={() => {
-              setValue(String(box.count));
-              action.setAlert(null);
-              setEditing(true);
-            }}
-          >
-            Recount
-          </Button>
+          {!readOnly && (
+            <Button
+              size="sm"
+              className="mt-2 self-start"
+              onClick={() => {
+                setValue(String(box.count));
+                action.setAlert(null);
+                setEditing(true);
+              }}
+            >
+              Recount
+            </Button>
+          )}
         </>
       )}
     </div>
@@ -150,7 +167,17 @@ const MAX_HOLES = 30;
  * (one size since 0055, any order; − and + or typed, 1 to 30), then Set up desks, which asks first (InlineConfirm): it
  * adds or retires pigeonholes to match and retires every other desk's. Then the label buttons.
  */
-function DesksCard({ eventId, stations, holes }: { eventId: string; stations: string[]; holes: HoleCount[] }) {
+function DesksCard({
+  eventId,
+  stations,
+  holes,
+  readOnly,
+}: {
+  eventId: string;
+  stations: string[];
+  holes: HoleCount[];
+  readOnly: boolean;
+}) {
   const { busy, alert, setAlert, run } = useAction("expo");
   const [editing, setEditing] = useState(false);
   const [desks, setDesks] = useState(stations.length ? stations.join(", ") : "A, B, C");
@@ -196,6 +223,7 @@ function DesksCard({ eventId, stations, holes }: { eventId: string; stations: st
     <Card
       title="Desks"
       actions={
+        !readOnly &&
         !editing && (
           <Button
             size="sm"
@@ -298,7 +326,7 @@ type SizeKey = "tshirt" | "bag" | "hero";
  * Box sizes and the alert level. Edit turns the numbers into fields; one Save sends stock-settings and, when the
  * SUPERHERO number changed, hero-stack (0049: its own save, using the percentage just saved).
  */
-function BoxSizesCard({ eventId, settings }: { eventId: string; settings: StockSettings }) {
+function BoxSizesCard({ eventId, settings, readOnly }: { eventId: string; settings: StockSettings; readOnly: boolean }) {
   const action = useAction("expo");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Record<SizeKey | "pct", string>>({ tshirt: "", bag: "", hero: "", pct: "" });
@@ -339,6 +367,7 @@ function BoxSizesCard({ eventId, settings }: { eventId: string; settings: StockS
     <Card
       title="Box sizes and alert"
       actions={
+        !readOnly &&
         !editing && (
           <Button size="sm" onClick={open}>
             <Icon name="pencil" size={14} />

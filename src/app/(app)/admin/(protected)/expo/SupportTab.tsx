@@ -9,7 +9,21 @@ import type { ViewKey } from "./tabs";
  * Support (spec 4.3): the support desk on the admin page, its view in the URL. The switch's counts (open desk remarks,
  * open special tasks) and Recent changes come from here; an ok change in the desk refreshes them (router.refresh).
  */
-export default async function SupportTab({ eventId, view, me }: { eventId: string; view: ViewKey; me: string }) {
+export default async function SupportTab({
+  eventId,
+  view,
+  me,
+  readOnly = false,
+  registrationsLink = true,
+}: {
+  eventId: string;
+  view: ViewKey;
+  me: string;
+  /** View on the Support desk (0058). */
+  readOnly?: boolean;
+  /** The level opens Registrations: the runner card's link. */
+  registrationsLink?: boolean;
+}) {
   const [recent, remarks, special] = await Promise.all([
     getRecentExceptions(eventId),
     loadSupportRemarks(eventId, "open"),
@@ -39,6 +53,8 @@ export default async function SupportTab({ eventId, view, me }: { eventId: strin
       counts={{ remarks: remarks.open, special: special.length }}
       log={log}
       me={me}
+      readOnly={readOnly}
+      registrationsLink={registrationsLink}
     />
   );
 }

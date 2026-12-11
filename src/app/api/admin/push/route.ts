@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/admin-auth";
+import { READ_REFUSED } from "@/lib/access";
 import { createServiceClient } from "@/lib/supabase/server";
 import { alertRefusal, pushReady, seenLabel, sendTestRing } from "@/lib/push";
 
 /**
- * Web push subscriptions and the notification's Seen button (0053, choices B and I). Any signed-in role.
+ * Web push subscriptions and the notification's Seen button (0053, choices B and I). Any signed-in role but staff
+ * (0058, choice L: alerts stay with Admin).
  *   subscribe    save this browser's subscription with the signed-in email
  *   unsubscribe  forget it
  *   test         one "Test ring" to this browser (or every phone of the email)
@@ -35,6 +37,7 @@ type RpcResult = { ok: boolean; message?: string };
 export async function POST(request: Request) {
   const session = await getAdminSession();
   if (!session?.role) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (session.role === "staff") return NextResponse.json({ ok: false, error: READ_REFUSED, message: READ_REFUSED }, { status: 403 });
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

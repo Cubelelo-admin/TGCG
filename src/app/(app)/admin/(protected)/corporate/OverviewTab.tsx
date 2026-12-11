@@ -14,7 +14,7 @@ const RED = "text-[#B42318]";
  * Overview (spec 4.1): the figures, packing by item, what is still open before day 0, and each corporate company,
  * least ready first. Server-rendered, links only. Companies, codes and counts: no runner names or mobiles.
  */
-export default function OverviewTab({ o }: { o: CorpOverview }) {
+export default function OverviewTab({ o, boardLink = true }: { o: CorpOverview; /** Floor board open to this user (0058). */ boardLink?: boolean }) {
   const noOrder = o.companies - o.withOrder;
   return (
     <div className="flex flex-col gap-4">
@@ -76,9 +76,13 @@ export default function OverviewTab({ o }: { o: CorpOverview }) {
           )}
           <p className="mt-3 text-12 text-ink-tertiary">
             Who is packing what, live: the{" "}
-            <Link href="/admin/kit/floor?board=corporate" className="text-link underline decoration-dashed underline-offset-4">
-              Corporate board
-            </Link>
+            {boardLink ? (
+              <Link href="/admin/kit/floor?board=corporate" className="text-link underline decoration-dashed underline-offset-4">
+                Corporate board
+              </Link>
+            ) : (
+              "Corporate board"
+            )}
             .
           </p>
         </Card>

@@ -1,14 +1,12 @@
 import { NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/admin-auth";
+import { requireApiPage } from "@/lib/admin-auth";
 import { notifyRegistrationPaid } from "@/lib/notify";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const session = await getAdminSession();
-  if (!session?.authorized) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const gate = await requireApiPage("registrations", "edit");
+  if (gate.refusal) return gate.refusal;
 
   const { registrationId } = await request.json().catch(() => ({}));
   if (!registrationId) {

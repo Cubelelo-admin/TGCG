@@ -1,7 +1,8 @@
 import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import QRCode from "qrcode";
-import { getAdminSession, type AdminRole } from "@/lib/admin-auth";
+import { asAdmin, getAdminSession, levelRefusal, type AdminRole } from "@/lib/admin-auth";
+import { needEdit, needView, seesContact, type ActionRule } from "@/lib/access";
 import { createServiceClient } from "@/lib/supabase/server";
 import {
   TSHIRT_SIZES_ORDER,
@@ -50,6 +51,7 @@ export const runtime = "nodejs";
  * alerts ring; throttled in SQL). decline goes through kit_task_decline (the decline alert). alert-seen and
  * alert-release: admins, and desk volunteers on their own desk's alerts; alert-settings: admins. The desk board
  * carries its desk's open alerts. A desk refusal that sends a runner to the support desk is logged (sent-to-support).
+ * 0058: staff by their level's page (ACTION_PAGE); inside a case they act as admins, and see mobiles by contact details.
  */
 
 const CARTONS_RETIRED = "Cartons are retired: refill from a stock box (SB-…)";
@@ -244,6 +246,64 @@ const SUPPORT_ACTIONS = new Set<Body["action"]>([
   "corp-heroes",
 ]);
 
+/** What each action needs from a staff level (0058; docs/access-management-plan.md Task 10; choices B, F, G, H). */
+const ACTION_PAGE: Record<Body["action"], ActionRule> = {
+  // The Desk station (Edit on Expo; its reads too: desk-lookup answers runner names, choice B).
+  "desk-board": needEdit("expo"),
+  "desk-lookup": needEdit("expo"),
+  "create-order": needEdit("expo"),
+  "order-preview": needEdit("expo"),
+  fulfil: needEdit("expo"),
+  "cancel-order": needEdit("expo"),
+  "tv-board": needView("expo"),
+  // The Floor board.
+  "floor-board": needView("floor"),
+  "release-task": needEdit("floor"),
+  "alert-seen": needEdit("floor"),
+  "alert-release": needEdit("floor"),
+  "alert-settings": needEdit("floor"),
+  "bin-refilled": needEdit("floor"),
+  // The Support desk.
+  "support-search": needView("support"),
+  "support-runner": needView("support"),
+  "support-remarks": needView("support"),
+  "support-stock": needView("support"),
+  "special-list": needView("support"),
+  "support-kit": needEdit("support"),
+  "support-remark-close": needEdit("support"),
+  "support-cancel-order": needEdit("support"),
+  "support-resend-qr": needEdit("support"),
+  "support-print-qr": needEdit("support"),
+  "special-take": needEdit("support"),
+  "special-release": needEdit("support"),
+  "special-done": needEdit("support"),
+  "order-edit": needEdit("support"),
+  // Corporate's order panel.
+  "corp-heroes": needEdit("corporate"),
+  // Inventory → Desks.
+  "stock-settings": needEdit("inventory"),
+  "hero-stack": needEdit("inventory"),
+  "stock-set": needEdit("inventory"),
+  "setup-desks": needEdit("inventory"),
+  "create-cartons": null, // cartons are retired (choice F)
+  // Pickers and restock: volunteers (and admins) only.
+  "picker-state": null,
+  "set-active": null,
+  accept: null,
+  decline: null,
+  "pick-bin": null,
+  "pick-item": null,
+  "put-away": null,
+  "task-scan": null,
+  "bin-empty": null,
+  "restock-board": null,
+  refill: null,
+  "refill-box": null,
+  "refill-sources": null,
+  "refill-box-info": null,
+  "refill-undo": null,
+};
+
 function allowed(role: AdminRole | null, action: Body["action"], superUser: boolean): boolean {
   if (role === "admin") return true;
   // The TV screen (0053): its board and nothing else, Super user or not.
@@ -348,7 +408,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const body = parsed.data;
-  if (!allowed(session.role, body.action, session.superUser)) return NextResponse.json({ error: "Not allowed for your role" }, { status: 403 });
+  // 0058: staff by their level (ACTION_PAGE); everyone else by role, as before.
+  const refusal = levelRefusal(session, ACTION_PAGE[body.action]);
+  if (refusal) return refusal;
+  if (session.role !== "staff" && !allowed(session.role, body.action, session.superUser)) {
+    return NextResponse.json({ error: "Not allowed for your role" }, { status: 403 });
+  }
   // 0053 (choice C): offers and alerts ring from the polls, after the answer is sent.
   if ("eventId" in body) {
     const sweepEvent = body.eventId;
@@ -359,6 +424,10 @@ export async function POST(request: Request) {
   const email = session.email.toLowerCase();
   const role = session.role;
   const myDesk = session.desk;
+  // Staff passed their level's check above: inside a case they act as admins (choice G).
+  const admin = asAdmin(session);
+  // Full runner mobiles: admins, and staff with contact details on; super users see them masked.
+  const fullMobiles = seesContact(session);
 
   /** Desk volunteers see and hand over only their own desk's orders (0033). Returns the refusal, or null. */
   function otherDesk(order: { code: string; station: string }): string | null {
@@ -517,8 +586,8 @@ export async function POST(request: Request) {
 
     case "alert-seen":
     case "alert-release": {
-      const refusal = await alertRefusal(body.alertId, role, myDesk);
-      if (refusal) return NextResponse.json({ ok: false, message: refusal });
+      const alertRefused = await alertRefusal(body.alertId, admin ? "admin" : role, myDesk);
+      if (alertRefused) return NextResponse.json({ ok: false, message: alertRefused });
       return body.action === "alert-seen"
         ? rpc("kit_alert_seen", { p_alert: body.alertId, p_actor: email, p_label: seenLabel(session) })
         : rpc("kit_alert_release", { p_alert: body.alertId, p_actor: email });
@@ -636,10 +705,10 @@ export async function POST(request: Request) {
       return rpc("kit_refill_undo", { p_event_id: body.eventId, p_email: email });
 
     case "support-search":
-      return NextResponse.json({ ok: true, runners: await searchSupport(body.eventId, body.term, role === "admin") });
+      return NextResponse.json({ ok: true, runners: await searchSupport(body.eventId, body.term, fullMobiles) });
 
     case "support-runner": {
-      const runner = await loadSupportRunner(body.eventId, body.registrationId, role === "admin");
+      const runner = await loadSupportRunner(body.eventId, body.registrationId, fullMobiles);
       if (!runner) return NextResponse.json({ ok: false, message: "Runner not found" });
       return NextResponse.json({ ok: true, runner });
     }
@@ -727,13 +796,13 @@ export async function POST(request: Request) {
       return rpc("kit_special_take", { p_task: body.taskId, p_email: email });
 
     case "special-release":
-      return rpc("kit_special_release", { p_task: body.taskId, p_email: email, p_is_admin: role === "admin" });
+      return rpc("kit_special_release", { p_task: body.taskId, p_email: email, p_is_admin: admin });
 
     case "special-done":
-      return rpc("kit_special_done", { p_task: body.taskId, p_email: email, p_is_admin: role === "admin" });
+      return rpc("kit_special_done", { p_task: body.taskId, p_email: email, p_is_admin: admin });
 
     case "order-edit":
-      return rpc("kit_order_edit", { p_order: body.orderId, p_items: body.items, p_email: email, p_is_admin: role === "admin" });
+      return rpc("kit_order_edit", { p_order: body.orderId, p_items: body.items, p_email: email, p_is_admin: admin });
 
     case "stock-settings":
       return rpc("kit_stock_save_settings", {

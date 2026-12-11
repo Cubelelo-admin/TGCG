@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { z } from "zod";
-import { getAdminSession } from "@/lib/admin-auth";
+import { getAdminSession, levelRefusal } from "@/lib/admin-auth";
+import { needEdit } from "@/lib/access";
 import { createServiceClient } from "@/lib/supabase/server";
 import { HANDOVER_PHOTO_BUCKET } from "@/lib/kit";
 
@@ -18,7 +19,11 @@ const MAX_BYTES = 2 * 1024 * 1024;
 export async function POST(request: Request) {
   const session = await getAdminSession();
   if (!session?.role) return NextResponse.json({ ok: false, message: "Signed out: reload and sign in again" }, { status: 401 });
-  if (!session.authorized && session.role !== "handover") {
+  if (session.role === "staff") {
+    // An upload: Edit on Corporate (choice E). Viewing a photo is the kit route's handover-photo-url (View).
+    const refusal = levelRefusal(session, needEdit("corporate"));
+    if (refusal) return refusal;
+  } else if (!session.authorized && session.role !== "handover") {
     return NextResponse.json({ ok: false, message: "Your role can't do that" }, { status: 403 });
   }
 

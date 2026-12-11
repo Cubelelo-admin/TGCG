@@ -323,14 +323,24 @@ const BLANK: Assignment = { role: "picker", desk: "", items: [], superUser: fals
 export default function VolunteersCard({
   volunteers,
   stations,
-  adminCount,
+  userCount,
+  isAdmin,
   app,
+  readOnly = false,
 }: {
   volunteers: Volunteer[];
   /** The current event's desks (pigeonhole stations). */
   stations: string[];
-  adminCount: number;
+  /** Dashboard users (admin, staff): they are on Configuration → Access, not here. */
+  userCount: number;
+  /** Only admins see the Access tab, so only they get the link. */
+  isAdmin: boolean;
   app: VolunteerApp;
+  /**
+   * View on Configuration (0058): the list, the PIN-pending hint, alert devices and the app QR stay; no Add a volunteer,
+   * no row actions (Edit, Reset PIN, Remove, Re-add).
+   */
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const accounts = volunteers.filter((v) => v.userId);
@@ -357,7 +367,7 @@ export default function VolunteersCard({
   const [form, setForm] = useState<Assignment>(BLANK);
   const [replaces, setReplaces] = useState<Volunteer | null>(null);
 
-  const activeTab: Tab = tab === "old" && legacy.length === 0 ? "list" : tab;
+  const activeTab: Tab = (tab === "old" && legacy.length === 0) || (readOnly && tab === "add") ? "list" : tab;
 
   async function run(key: string, body: Body, after?: (warning: string | null) => void) {
     setBusy(key);
@@ -454,7 +464,7 @@ export default function VolunteersCard({
     );
   }
 
-  const columns: ColumnDef<Volunteer>[] = [
+  const allColumns: ColumnDef<Volunteer>[] = [
     {
       key: "user",
       header: "User ID",
@@ -547,6 +557,8 @@ export default function VolunteersCard({
     },
   ];
 
+  const columns = readOnly ? allColumns.filter((c) => c.key !== "actions") : allColumns;
+
   function editor(v: Volunteer) {
     const current = assignmentOf(v);
     const unchanged = sameAssignment(current, draft);
@@ -593,7 +605,7 @@ export default function VolunteersCard({
     );
   }
 
-  const legacyColumns: ColumnDef<Volunteer>[] = [
+  const allLegacyColumns: ColumnDef<Volunteer>[] = [
     { key: "email", header: "Google email", render: (v) => <span className="break-all text-14 text-ink-secondary">{v.email}</span> },
     { key: "was", header: "Was", render: (v) => <span className="text-14 text-ink-tertiary">{summary(assignmentOf(v))}</span> },
     {
@@ -615,6 +627,8 @@ export default function VolunteersCard({
         ),
     },
   ];
+
+  const legacyColumns = readOnly ? allLegacyColumns.filter((c) => c.key !== "actions") : allLegacyColumns;
 
   const tabs = [
     { key: "list", label: `Volunteers (${accounts.length})` },
@@ -640,7 +654,14 @@ export default function VolunteersCard({
             {alertsOffCount > 0 && <StatusPill tone="warning">{alertsOffCount} with alerts off</StatusPill>}
             {legacy.length > 0 && <StatusPill tone="warning">{legacy.length} old sign-ins to re-add</StatusPill>}
             <StatusPill tone="pending">
-              {adminCount} admin{adminCount === 1 ? "" : "s"} not shown
+              {userCount} dashboard user{userCount === 1 ? "" : "s"} not shown: see{" "}
+              {isAdmin ? (
+                <Link href="/admin/assets?tab=access" className="text-link">
+                  Access
+                </Link>
+              ) : (
+                "Access"
+              )}
             </StatusPill>
           </div>
         </div>
@@ -733,21 +754,23 @@ export default function VolunteersCard({
             >
               Alerts off only
             </FilterChip>
-            <div className="flex flex-wrap items-center gap-3 lg:ml-auto">
-              <p className="text-12 text-ink-tertiary">Edit a row to change it. Nothing changes until you press Save.</p>
-              <Button variant="dark" disabled={busy !== null} onClick={openAdd}>
-                <Icon name="plus" size={16} />
-                Add a volunteer
-              </Button>
-            </div>
+            {!readOnly && (
+              <div className="flex flex-wrap items-center gap-3 lg:ml-auto">
+                <p className="text-12 text-ink-tertiary">Edit a row to change it. Nothing changes until you press Save.</p>
+                <Button variant="dark" disabled={busy !== null} onClick={openAdd}>
+                  <Icon name="plus" size={16} />
+                  Add a volunteer
+                </Button>
+              </div>
+            )}
           </div>
           <DataTable
             columns={columns}
             rows={pageRows}
             rowKey={(v) => v.email}
             minWidth={980}
-            renderExpanded={editor}
-            expandedKeys={editing ? [editing] : []}
+            renderExpanded={readOnly ? undefined : editor}
+            expandedKeys={editing && !readOnly ? [editing] : []}
             empty={
               <EmptyState
                 title={accounts.length === 0 ? "No volunteers yet" : "No volunteer matches"}
@@ -879,8 +902,9 @@ export default function VolunteersCard({
           <div className="rounded-12 bg-tint-orange px-4 py-3">
             <p className="text-14 font-semibold text-ink">These can&apos;t sign in any more</p>
             <p className="mt-0.5 text-12 text-ink-secondary">
-              Added before user IDs. Re-add opens Add a volunteer with their role, desk, items and special tasks filled in;
-              the old entry goes when you add them.
+              {readOnly
+                ? "Added before user IDs: they need re-adding with a user ID."
+                : "Added before user IDs. Re-add opens Add a volunteer with their role, desk, items and special tasks filled in; the old entry goes when you add them."}
             </p>
           </div>
           <DataTable columns={legacyColumns} rows={legacy} rowKey={(v) => v.email} minWidth={760} />

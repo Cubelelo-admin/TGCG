@@ -12,7 +12,18 @@ type Filters = { show: ShowKey; q: string; page: number; company: string | null 
  * Companies (spec 4.2): the old Kit page's Groups (by POC) table as master-detail. Least ready first, 50 a page; the
  * company open on the right with its channel, order or Create order preview, receivers, override code and parts.
  */
-export default function CompaniesTab({ eventId, data, filters }: { eventId: string; data: CompaniesPage; filters: Filters }) {
+export default function CompaniesTab({
+  eventId,
+  data,
+  filters,
+  readOnly = false,
+}: {
+  eventId: string;
+  data: CompaniesPage;
+  filters: Filters;
+  /** View on Corporate (0058): the panel without its writes. */
+  readOnly?: boolean;
+}) {
   const base = { show: filters.show, q: filters.q };
   const from = data.total === 0 ? 0 : (data.page - 1) * COMPANIES_PAGE + 1;
   const to = Math.min(data.page * COMPANIES_PAGE, data.total);
@@ -80,6 +91,7 @@ export default function CompaniesTab({ eventId, data, filters }: { eventId: stri
               key={data.open.name}
               eventId={eventId}
               c={data.open}
+              readOnly={readOnly}
               closeHref={corporateHref("companies", { ...base, page: data.page })}
             />
           </div>

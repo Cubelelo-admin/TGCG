@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requirePage } from "@/lib/admin-auth";
+import { canOpen } from "@/lib/access";
 import { getAdminEvent } from "@/lib/admin-event";
 import { loadCompanies, loadCorpOverview, loadCorporateHeader, loadHandovers } from "@/lib/corporate-page";
 import { loadCorpOrders } from "@/lib/corporate";
@@ -20,6 +21,7 @@ import OverviewTab from "./OverviewTab";
 import CompaniesTab from "./CompaniesTab";
 import OrdersTab from "./OrdersTab";
 import HandoversTab from "./HandoversTab";
+import { ViewTitle } from "../view-only";
 
 type Param = string | string[] | undefined;
 type Params = {
@@ -37,11 +39,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Corporate (docs/corporate-page-design.md; the corporate flow, out of Kit): Overview, Companies, Orders, Handovers,
- * the tab and each tab's params in the URL, each tab loading only its own data. Admins only. No runner names or
- * mobiles anywhere; receivers by name and last 4 digits.
+ * the tab and each tab's params in the URL, each tab loading only its own data. Admins, and staff whose level opens
+ * Corporate (0058): at View no writes and no handover desk; the board and Expo links only when those pages open. No
+ * runner names or mobiles anywhere; receivers by name and last 4 digits.
  */
 export default async function CorporatePage({ searchParams }: { searchParams: Promise<Params> }) {
-  await requireAdmin();
+  const { session, readOnly } = await requirePage("corporate");
   const params = await searchParams;
   const tab = parseTab(params.tab);
   const { event } = await getAdminEvent();
@@ -53,35 +56,44 @@ export default async function CorporatePage({ searchParams }: { searchParams: Pr
     );
   }
   const badges = await loadCorporateHeader(event.id);
+  const boardLink = canOpen(session, "floor");
 
   return (
     <>
       <PageHeader
-        title="Corporate"
+        title={<ViewTitle title="Corporate" readOnly={readOnly} />}
         subtitle={
           <>
             {event.name}. Each company gets one order, packed into boxes by the pickers and handed to its rep on day 0.
             Runners without a company collect at the{" "}
-            <Link href="/admin/expo" className="text-link underline decoration-dashed underline-offset-4">
-              Expo
-            </Link>
+            {canOpen(session, "expo") ? (
+              <Link href="/admin/expo" className="text-link underline decoration-dashed underline-offset-4">
+                Expo
+              </Link>
+            ) : (
+              "Expo"
+            )}
             .
           </>
         }
         actions={[
-          <Link key="desk" href="/admin/kit/handover" className={buttonClass({ variant: "dark" })}>
-            <Icon name="handover" size={16} />
-            Open handover desk
-          </Link>,
-          <Link key="board" href="/admin/kit/floor?board=corporate" className={buttonClass({ variant: "outline" })}>
-            <Icon name="eye" size={16} />
-            Corporate board
-          </Link>,
-        ]}
+          !readOnly && (
+            <Link key="desk" href="/admin/kit/handover" className={buttonClass({ variant: "dark" })}>
+              <Icon name="handover" size={16} />
+              Open handover desk
+            </Link>
+          ),
+          boardLink && (
+            <Link key="board" href="/admin/kit/floor?board=corporate" className={buttonClass({ variant: "outline" })}>
+              <Icon name="eye" size={16} />
+              Corporate board
+            </Link>
+          ),
+        ].filter(Boolean)}
       />
       <TabBar active={tab} counts={{ companies: badges.companies, orders: badges.orders, handovers: badges.parts }} />
       <div className="mt-5">
-        <TabBody tab={tab} params={params} eventId={event.id} />
+        <TabBody tab={tab} params={params} eventId={event.id} readOnly={readOnly} boardLink={boardLink} />
       </div>
     </>
   );
@@ -117,7 +129,19 @@ function TabBar({ active, counts }: { active: TabKey; counts: Partial<Record<Tab
   );
 }
 
-async function TabBody({ tab, params, eventId }: { tab: TabKey; params: Params; eventId: string }) {
+async function TabBody({
+  tab,
+  params,
+  eventId,
+  readOnly,
+  boardLink,
+}: {
+  tab: TabKey;
+  params: Params;
+  eventId: string;
+  readOnly: boolean;
+  boardLink: boolean;
+}) {
   switch (tab) {
     case "companies": {
       const filters = {
@@ -126,7 +150,7 @@ async function TabBody({ tab, params, eventId }: { tab: TabKey; params: Params; 
         page: parsePage(params.page),
         company: first(params.company)?.trim() || null,
       };
-      return <CompaniesTab eventId={eventId} data={await loadCompanies(eventId, filters)} filters={filters} />;
+      return <CompaniesTab eventId={eventId} data={await loadCompanies(eventId, filters)} filters={filters} readOnly={readOnly} />;
     }
     case "orders": {
       const filters = {
@@ -134,7 +158,7 @@ async function TabBody({ tab, params, eventId }: { tab: TabKey; params: Params; 
         q: parseQ(params.q),
         order: first(params.order)?.trim().toUpperCase() || null,
       };
-      return <OrdersTab eventId={eventId} initial={await loadCorpOrders(eventId)} filters={filters} />;
+      return <OrdersTab eventId={eventId} initial={await loadCorpOrders(eventId)} filters={filters} readOnly={readOnly} />;
     }
     case "handovers": {
       const part = first(params.part);
@@ -142,6 +166,6 @@ async function TabBody({ tab, params, eventId }: { tab: TabKey; params: Params; 
       return <HandoversTab data={await loadHandovers(eventId, filters)} filters={filters} />;
     }
     default:
-      return <OverviewTab o={await loadCorpOverview(eventId)} />;
+      return <OverviewTab o={await loadCorpOverview(eventId)} boardLink={boardLink} />;
   }
 }

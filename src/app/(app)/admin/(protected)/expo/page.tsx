@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { requireAdmin } from "@/lib/admin-auth";
+import { redirect } from "next/navigation";
+import { requireDashboard, requirePage } from "@/lib/admin-auth";
+import { canEdit, canOpen, type PageKey } from "@/lib/access";
 import { getAdminEvent } from "@/lib/admin-event";
 import { loadExpoHeader, loadExpoOrder, loadExpoOrders, loadExpoOverview } from "@/lib/expo-page";
 import { Card, EmptyState, Icon, PageHeader, buttonClass, type IconName } from "@/components/ds";
@@ -7,30 +9,36 @@ import { TABS, expoHref, parsePage, parseStatus, parseTab, parseView, type TabKe
 import OverviewTab from "./OverviewTab";
 import OrdersTab from "./OrdersTab";
 import SupportTab from "./SupportTab";
+import { ViewTitle } from "../view-only";
 
 type Param = string | string[] | undefined;
 const first = (v: Param) => (Array.isArray(v) ? v[0] : v);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const ACTIONS: { href: string; label: string; icon: IconName; dark?: boolean }[] = [
-  { href: "/admin/kit/desk", label: "Open desk", icon: "qr", dark: true },
-  { href: "/admin/kit/floor", label: "Floor board", icon: "eye" },
-  { href: "/admin/kit/tv", label: "TV screen", icon: "chart" },
+// Each header button with what the level needs to see it (0058): the desk writes (Edit on Expo), the board and the
+// TV screen read.
+const ACTIONS: { href: string; label: string; icon: IconName; dark?: boolean; page: PageKey; edit?: boolean }[] = [
+  { href: "/admin/kit/desk", label: "Open desk", icon: "qr", dark: true, page: "expo", edit: true },
+  { href: "/admin/kit/floor", label: "Floor board", icon: "eye", page: "floor" },
+  { href: "/admin/kit/tv", label: "TV screen", icon: "chart", page: "expo" },
 ];
 
 /**
  * Expo (docs/expo-page-design.md; the retail expo flow, out of Kit): Overview, Orders and Support, the tab and each
- * tab's params in the URL, each tab loading only its own data. Admins only. Overview and Orders carry no runner names
- * or mobiles (BIBs and categories); the support desk shows names, as it always has.
+ * tab's params in the URL, each tab loading only its own data. Overview and Orders carry no runner names or mobiles
+ * (BIBs and categories); the support desk shows names, as it always has. Access (0058): Overview and Orders are the
+ * Expo page, Support is the Support desk page; a level with the Support desk only lands on Support.
  */
 export default async function ExpoPage({
   searchParams,
 }: {
   searchParams: Promise<{ tab?: Param; view?: Param; status?: Param; q?: Param; desk?: Param; page?: Param; order?: Param }>;
 }) {
-  const session = await requireAdmin();
   const params = await searchParams;
   const tab = parseTab(params.tab);
+  const dashboard = await requireDashboard();
+  if (tab !== "support" && !canOpen(dashboard, "expo") && canOpen(dashboard, "support")) redirect(expoHref("support"));
+  const { session, readOnly } = await requirePage(tab === "support" ? "support" : "expo");
   const { event } = await getAdminEvent();
   if (!event) {
     return (
@@ -47,37 +55,66 @@ export default async function ExpoPage({
   return (
     <>
       <PageHeader
-        title="Expo"
+        title={<ViewTitle title="Expo" readOnly={readOnly} />}
         subtitle={
           <>
             {event.name} · {today}. Runners without a company collect here: the desk scans the pass, pickers fill a
             pigeonhole, the desk hands the kit over.
           </>
         }
-        actions={ACTIONS.map((a) => (
+        actions={ACTIONS.filter((a) => (a.edit ? canEdit(session, a.page) : canOpen(session, a.page))).map((a) => (
           <Link key={a.href} href={a.href} className={buttonClass({ variant: a.dark ? "dark" : "outline" })}>
             <Icon name={a.icon} size={16} />
             {a.label}
           </Link>
         ))}
       />
-      <TabBar active={tab} orders={badges.orders} support={badges.support} />
+      <TabBar
+        active={tab}
+        orders={badges.orders}
+        support={badges.support}
+        expo={canOpen(session, "expo")}
+        supportDesk={canOpen(session, "support")}
+      />
       <div className="mt-5">
-        <TabBody tab={tab} params={params} eventId={event.id} me={session.email} />
+        <TabBody
+          tab={tab}
+          params={params}
+          eventId={event.id}
+          me={session.email}
+          readOnly={readOnly}
+          floorLink={canOpen(session, "floor")}
+          registrationsLink={canOpen(session, "registrations")}
+        />
       </div>
     </>
   );
 }
 
-/** Dock underline tabs, as links (as on Inventory): Orders' count in grey, Support's open items in orange. */
-function TabBar({ active, orders, support }: { active: TabKey; orders: number; support: number }) {
+/**
+ * Dock underline tabs, as links (as on Inventory): Orders' count in grey, Support's open items in orange. Overview and
+ * Orders only when the level opens Expo, Support only when it opens the Support desk.
+ */
+function TabBar({
+  active,
+  orders,
+  support,
+  expo,
+  supportDesk,
+}: {
+  active: TabKey;
+  orders: number;
+  support: number;
+  expo: boolean;
+  supportDesk: boolean;
+}) {
   const badge: Partial<Record<TabKey, { n: number; tone: string }>> = {
     orders: { n: orders, tone: "bg-surface-tertiary text-ink-secondary" },
     support: { n: support, tone: "bg-tint-orange text-on-tint-orange" },
   };
   return (
     <div role="tablist" aria-label="Expo" className="flex gap-6 overflow-x-auto overflow-y-hidden border-b border-line-secondary">
-      {TABS.map((t) => {
+      {TABS.filter((t) => (t.key === "support" ? supportDesk : expo)).map((t) => {
         const on = t.key === active;
         const b = badge[t.key];
         const showBadge = b && (t.key === "orders" || b.n > 0);
@@ -109,11 +146,17 @@ async function TabBody({
   params,
   eventId,
   me,
+  readOnly,
+  floorLink,
+  registrationsLink,
 }: {
   tab: TabKey;
   params: { view?: Param; status?: Param; q?: Param; desk?: Param; page?: Param; order?: Param };
   eventId: string;
   me: string;
+  readOnly: boolean;
+  floorLink: boolean;
+  registrationsLink: boolean;
 }) {
   switch (tab) {
     case "orders": {
@@ -128,10 +171,18 @@ async function TabBody({
         loadExpoOrders(eventId, filters),
         orderId && UUID.test(orderId) ? loadExpoOrder(eventId, orderId) : Promise.resolve(null),
       ]);
-      return <OrdersTab eventId={eventId} page={page} open={open} filters={filters} />;
+      return <OrdersTab eventId={eventId} page={page} open={open} filters={filters} readOnly={readOnly} floorLink={floorLink} />;
     }
     case "support":
-      return <SupportTab eventId={eventId} view={parseView(params.view)} me={me} />;
+      return (
+        <SupportTab
+          eventId={eventId}
+          view={parseView(params.view)}
+          me={me}
+          readOnly={readOnly}
+          registrationsLink={registrationsLink}
+        />
+      );
     default:
       return <OverviewTab o={await loadExpoOverview(eventId)} />;
   }

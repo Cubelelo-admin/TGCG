@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAdminSession } from "@/lib/admin-auth";
+import { getAdminSession, levelRefusal } from "@/lib/admin-auth";
+import { needEdit, needView, type ActionRule } from "@/lib/access";
 import { createServiceClient } from "@/lib/supabase/server";
 import { HANDOVER_PHOTO_BUCKET, searchDeskRunners } from "@/lib/kit";
 import { loadHandoverOrder, loadHandoverOrders } from "@/lib/corporate-handover";
@@ -79,7 +80,28 @@ const bodySchema = z.discriminatedUnion("action", [
   }),
 ]);
 
+type Body = z.infer<typeof bodySchema>;
 type RpcResult = { ok: boolean; message?: string } & Record<string, unknown>;
+
+/** What each action needs from a staff level (0058; docs/access-management-plan.md Task 10). */
+const ACTION_PAGE: Record<Body["action"], ActionRule> = {
+  "set-channel": needEdit("corporate"),
+  "handover-orders": needView("corporate"),
+  "handover-order": needView("corporate"),
+  handover: needEdit("corporate"),
+  short: needEdit("corporate"),
+  "handover-send-code": needEdit("corporate"),
+  "handover-verify-code": needEdit("corporate"),
+  "handover-admin-code": needEdit("corporate"),
+  "receiver-add": needEdit("corporate"),
+  "receiver-remove": needEdit("corporate"),
+  "override-code": needEdit("corporate"),
+  "handover-photo-url": needView("corporate"),
+  // No dashboard screen sends these (choice F).
+  "desk-search": null,
+  "swap-size": null,
+};
+
 const HANDOVER_ACTIONS = new Set<z.infer<typeof bodySchema>["action"]>([
   "handover-orders",
   "handover-order",
@@ -101,9 +123,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const body = parsed.data;
-  // Admins: everything. Handover volunteers (0031): the corporate handover actions only, which carry company
-  // names, order and box codes, items and quantities, never runner details. Everyone else: nothing.
-  const allowed = session.authorized || (session.role === "handover" && HANDOVER_ACTIONS.has(body.action));
+  // Admins: everything. Staff (0058): what their level allows (ACTION_PAGE). Handover volunteers (0031): the
+  // corporate handover actions only, which carry company names, order and box codes, items and quantities, never
+  // runner details. Everyone else: nothing.
+  const refusal = levelRefusal(session, ACTION_PAGE[body.action]);
+  if (refusal) return refusal;
+  const allowed =
+    session.role === "staff" || session.authorized || (session.role === "handover" && HANDOVER_ACTIONS.has(body.action));
   if (!allowed) return NextResponse.json({ error: "Not allowed for your role" }, { status: 403 });
   const supabase = createServiceClient();
 

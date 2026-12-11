@@ -30,7 +30,8 @@ const ACTIVE_6K_OPTIONS = [
   { value: "3", label: "6K Group 3" },
 ];
 
-export default function WhatsAppGroupsCard({ settings }: { settings: WaGroupSettings }) {
+/** The ticket page's WhatsApp group links. readOnly (View on Configuration, 0058): the saved values as text, no Save. */
+export default function WhatsAppGroupsCard({ settings, readOnly = false }: { settings: WaGroupSettings; readOnly?: boolean }) {
   const router = useRouter();
   const [form, setForm] = useState<FormState>({
     wa_group_42_21: settings.wa_group_42_21 ?? "",
@@ -101,49 +102,61 @@ export default function WhatsAppGroupsCard({ settings }: { settings: WaGroupSett
               key={row.key}
               className="grid gap-2 border-b border-line-secondary px-4 py-3 sm:grid-cols-[200px_1fr] sm:items-center sm:gap-4"
             >
-              <label htmlFor={id} className="flex items-center gap-2 text-12 font-medium text-ink-secondary">
+              <label htmlFor={readOnly ? undefined : id} className="flex items-center gap-2 text-12 font-medium text-ink-secondary">
                 {row.label}
                 {isActive6k && <StatusPill tone="active">Active</StatusPill>}
               </label>
-              <TextField
-                id={id}
-                value={form[row.key]}
-                onChange={(e) => setForm((f) => ({ ...f, [row.key]: e.target.value }))}
-                placeholder="https://chat.whatsapp.com/..."
-              />
+              {readOnly ? (
+                <p className="min-w-0 break-all text-14 text-ink">
+                  {settings[row.key] || <span className="text-ink-muted">Not set</span>}
+                </p>
+              ) : (
+                <TextField
+                  id={id}
+                  value={form[row.key]}
+                  onChange={(e) => setForm((f) => ({ ...f, [row.key]: e.target.value }))}
+                  placeholder="https://chat.whatsapp.com/..."
+                />
+              )}
             </div>
           );
         })}
 
         <div className="grid gap-2 rounded-b-8 bg-surface-secondary px-4 py-3 sm:grid-cols-[200px_1fr] sm:items-center sm:gap-4">
           <span className="text-12 font-medium text-ink-secondary">Currently Active 6K Group</span>
-          <Select
-            options={ACTIVE_6K_OPTIONS}
-            value={shownActive6k}
-            onChange={(v) => setForm((f) => ({ ...f, active_6k_wa_group: v }))}
-            ariaLabel={`Currently Active 6K Group: ${shownActive6kLabel}`}
-          />
+          {readOnly ? (
+            <p className="text-14 text-ink">{ACTIVE_6K_OPTIONS.find((o) => o.value === liveActive6k)?.label}</p>
+          ) : (
+            <Select
+              options={ACTIVE_6K_OPTIONS}
+              value={shownActive6k}
+              onChange={(v) => setForm((f) => ({ ...f, active_6k_wa_group: v }))}
+              ariaLabel={`Currently Active 6K Group: ${shownActive6kLabel}`}
+            />
+          )}
         </div>
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
-        {error && (
-          <p role="alert" className="flex items-center gap-1.5 text-14 text-[#D92D20]">
-            <Icon name="alert" size={16} className="shrink-0" />
-            {error}
-          </p>
-        )}
-        {saved && !error && (
-          <p role="status" className="flex items-center gap-1.5 text-14 text-on-tint-green">
-            <Icon name="checkCircle" size={16} className="shrink-0" />
-            Saved.
-          </p>
-        )}
-        <Button type="button" variant="dark" onClick={onSave} disabled={saving}>
-          <Icon name="save" size={16} />
-          {saving ? "Saving..." : "Save"}
-        </Button>
-      </div>
+      {!readOnly && (
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
+          {error && (
+            <p role="alert" className="flex items-center gap-1.5 text-14 text-[#D92D20]">
+              <Icon name="alert" size={16} className="shrink-0" />
+              {error}
+            </p>
+          )}
+          {saved && !error && (
+            <p role="status" className="flex items-center gap-1.5 text-14 text-on-tint-green">
+              <Icon name="checkCircle" size={16} className="shrink-0" />
+              Saved.
+            </p>
+          )}
+          <Button type="button" variant="dark" onClick={onSave} disabled={saving}>
+            <Icon name="save" size={16} />
+            {saving ? "Saving..." : "Save"}
+          </Button>
+        </div>
+      )}
     </Card>
   );
 }

@@ -6,7 +6,8 @@ import type { SiteAsset } from "@/lib/site-assets";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { Button, Icon, StatusPill } from "@/components/ds";
 
-export default function UploadAssetCard({ asset }: { asset: SiteAsset }) {
+/** One race asset. readOnly (View on Configuration, 0058): its state and link, no file input and no Upload / Replace. */
+export default function UploadAssetCard({ asset, readOnly = false }: { asset: SiteAsset; readOnly?: boolean }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -111,25 +112,27 @@ export default function UploadAssetCard({ asset }: { asset: SiteAsset }) {
         </p>
       )}
 
-      <div className="mt-auto pt-1">
-        <input
-          ref={inputRef}
-          type="file"
-          accept="application/pdf"
-          onChange={onFileChange}
-          disabled={uploading}
-          className="hidden"
-        />
-        <Button
-          type="button"
-          variant={asset.pdf_path ? "outline" : "dark"}
-          disabled={uploading}
-          onClick={() => inputRef.current?.click()}
-        >
-          <Icon name={uploading ? "clock" : asset.pdf_path ? "refresh" : "upload"} size={16} />
-          {uploading ? "Uploading..." : asset.pdf_path ? "Replace PDF" : "Upload PDF"}
-        </Button>
-      </div>
+      {!readOnly && (
+        <div className="mt-auto pt-1">
+          <input
+            ref={inputRef}
+            type="file"
+            accept="application/pdf"
+            onChange={onFileChange}
+            disabled={uploading}
+            className="hidden"
+          />
+          <Button
+            type="button"
+            variant={asset.pdf_path ? "outline" : "dark"}
+            disabled={uploading}
+            onClick={() => inputRef.current?.click()}
+          >
+            <Icon name={uploading ? "clock" : asset.pdf_path ? "refresh" : "upload"} size={16} />
+            {uploading ? "Uploading..." : asset.pdf_path ? "Replace PDF" : "Upload PDF"}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

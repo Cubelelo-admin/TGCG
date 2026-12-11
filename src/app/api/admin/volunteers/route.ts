@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { z } from "zod";
-import { getAdminSession } from "@/lib/admin-auth";
+import { ALLOWLIST_TAG, isVolunteer, requireApiPage, VOLUNTEER_ROLES, type AdminRole } from "@/lib/admin-auth";
 import { getAdminEvent } from "@/lib/admin-event";
 import { listStations, type ExpoKind } from "@/lib/expo";
 import { PICKER_ITEMS } from "@/lib/corporate-shared";
@@ -13,9 +13,9 @@ export const runtime = "nodejs";
 
 /*
  * Volunteers on admin_allowlist (desk | picker | handover | restock, 0031; inbound | print, 0046) and what the admin assigns
- * them (0033): a desk volunteer's desk, a picker's items. Full admins only. Admin rows are never
- * created, changed or removed here, so nobody can lock an organiser out from the UI; promoting
- * someone to admin stays a deliberate SQL change.
+ * them (0033): a desk volunteer's desk, a picker's items. Configuration Edit (admins, and staff whose level has Edit on
+ * Configuration; 0058). Dashboard users (admin, staff) are never created, changed or removed here: they are on
+ * Configuration → Access, so nobody can lock an organiser out from this screen.
  *
  * Volunteers sign in with a user ID + PIN (src/lib/volunteer-account.ts). `create` makes the account
  * with the admin's first PIN and adds it to the allowlist; `reset_pin` gives it a new admin PIN. Both
@@ -27,7 +27,7 @@ export const runtime = "nodejs";
  * superUser (0038): any volunteer can also be a super user (special tasks). Left out = unchanged.
  *
  * `create` with `replaces` re-adds an old Google volunteer under a user ID: once the new account is
- * saved, the old Google row is removed (it can't sign in any more). Only a non-admin row that isn't a
+ * saved, the old Google row is removed (it can't sign in any more). Only a volunteer row that isn't a
  * user-ID account can be replaced; one already gone is fine.
  */
 
@@ -71,8 +71,8 @@ function fail(error: string, status: number) {
 }
 
 export async function POST(request: Request) {
-  const session = await getAdminSession();
-  if (!session?.authorized) return fail("Unauthorized", 401);
+  const gate = await requireApiPage("configuration", "edit");
+  if (gate.refusal) return gate.refusal;
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid input", 400);
@@ -90,7 +90,7 @@ export async function POST(request: Request) {
     return fail("Could not read the allowlist", 500);
   }
   const existing = data as Existing | null;
-  if (existing?.role === "admin") return fail("That account is an admin; admins can't be changed here", 409);
+  if (existing && !isVolunteer(existing.role as AdminRole)) return fail("That email is a dashboard user: change it on Configuration → Access", 409);
   const wasPicker = existing?.role === "picker";
 
   if (body.action === "create" && existing) return fail(`User ID ${body.userId} is already taken`, 409);
@@ -109,7 +109,7 @@ export async function POST(request: Request) {
       return fail("Could not read the allowlist", 500);
     }
     replaced = old as Existing | null;
-    if (replaced?.role === "admin") return fail("That account is an admin; admins can't be changed here", 409);
+    if (replaced && !isVolunteer(replaced.role as AdminRole)) return fail("That email is a dashboard user: change it on Configuration → Access", 409);
   }
   if ((body.action === "set" || body.action === "reset_pin") && !existing) return fail("That volunteer no longer exists", 404);
 
@@ -166,7 +166,7 @@ export async function POST(request: Request) {
 
     // Their phone follows at once: the next offer uses the new items; none left = paused.
     if ((wasPicker || body.role === "picker") && !(await syncPicker(supabase, address, pickerItems))) {
-      revalidateTag("admin-allowlist", { expire: 0 });
+      revalidateTag(ALLOWLIST_TAG, { expire: 0 });
       return fail("Saved, but the picker's screen wasn't updated: save it again", 500);
     }
 
@@ -176,10 +176,10 @@ export async function POST(request: Request) {
         .from("admin_allowlist")
         .delete()
         .eq("email", body.replaces)
-        .neq("role", "admin");
+        .in("role", [...VOLUNTEER_ROLES]);
       if (oldDelete) console.error("volunteers delete (replaces) failed", oldDelete);
       else if (replaced.role === "picker") await syncPicker(supabase, body.replaces, []);
-      revalidateTag("admin-allowlist", { expire: 0 });
+      revalidateTag(ALLOWLIST_TAG, { expire: 0 });
       return NextResponse.json({
         ok: true,
         ...(oldDelete ? { warning: "Added, but the old Google entry couldn't be removed: remove it on Old Google sign-ins" } : {}),
@@ -187,7 +187,7 @@ export async function POST(request: Request) {
     }
   } else {
     if (!existing) return NextResponse.json({ ok: true });
-    const { error } = await supabase.from("admin_allowlist").delete().eq("email", address).neq("role", "admin");
+    const { error } = await supabase.from("admin_allowlist").delete().eq("email", address).in("role", [...VOLUNTEER_ROLES]);
     if (error) {
       console.error("volunteers delete failed", error);
       return fail("Remove failed", 500);
@@ -202,6 +202,6 @@ export async function POST(request: Request) {
 
   // Drop the cached role and assignment now (not after up to 60 s), so a change reaches the
   // volunteer on their next request and a removal locks them out.
-  revalidateTag("admin-allowlist", { expire: 0 });
+  revalidateTag(ALLOWLIST_TAG, { expire: 0 });
   return NextResponse.json({ ok: true });
 }

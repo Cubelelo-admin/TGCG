@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/admin-auth";
+import { requireApiPage } from "@/lib/admin-auth";
 import { createSiteAssetUploadUrl, isSiteAssetId, recordSiteAssetUpload } from "@/lib/site-assets";
 
 export const runtime = "nodejs";
@@ -11,10 +11,8 @@ export const runtime = "nodejs";
  *   { action: "finish", filename }      -> checks the file landed and records it
  */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getAdminSession();
-  if (!session?.authorized) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const gate = await requireApiPage("configuration", "edit");
+  if (gate.refusal) return gate.refusal;
 
   const { id } = await params;
   if (!isSiteAssetId(id)) {

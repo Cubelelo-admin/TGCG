@@ -1,11 +1,12 @@
-import { requireAdmin } from "@/lib/admin-auth";
+import { requirePage } from "@/lib/admin-auth";
+import { levelName } from "@/lib/access";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getBulkImportCategories } from "@/lib/catalog";
 import { getAdminEvent } from "@/lib/admin-event";
 import { getPaymentTotals, listRegistrations, PAYMENT_METHOD_FILTERS, type RegistrationRow } from "@/lib/admin-data";
 import { MANUAL_PAYMENT_MODE_LABELS, PAYMENT_METHOD_LABELS, type ManualPaymentMode } from "@/lib/manual-payment";
-import { parseSearchField, SEARCH_FIELDS } from "@/lib/registration-search";
+import { parseSearchField, searchFieldsFor } from "@/lib/registration-search";
 import {
   Banner,
   Button,
@@ -27,6 +28,7 @@ import EditRegistrationButton from "./EditRegistrationButton";
 import BulkUploadButton from "./BulkUploadButton";
 import OtherRegistrationButton from "./OtherRegistrationButton";
 import MarkPaidButton from "./MarkPaidButton";
+import { ViewTitle } from "../view-only";
 
 const STATUSES = ["pending", "paid", "failed", "refunded", "cancelled"] as const;
 
@@ -53,15 +55,15 @@ export default async function AdminRegistrationsPage({
 }: {
   searchParams: Promise<{ q?: string; field?: string; status?: string; method?: string; group?: string; page?: string }>;
 }) {
-  await requireAdmin();
+  const { session, readOnly, contact } = await requirePage("registrations");
   const { q, field: rawField, status, method: rawMethod, group: groupId, page } = await searchParams;
-  const field = parseSearchField(rawField);
+  const field = parseSearchField(rawField, contact);
   const method = (PAYMENT_METHOD_FILTERS as readonly string[]).includes(rawMethod ?? "") ? rawMethod : undefined;
   const { event } = await getAdminEvent();
   if (!event) {
     return (
       <div>
-        <PageHeader title="Registrations" />
+        <PageHeader title={<ViewTitle title="Registrations" readOnly={readOnly} />} />
         <Card>
           <EmptyState title="No active event found." />
         </Card>
@@ -79,6 +81,7 @@ export default async function AdminRegistrationsPage({
       method,
       groupId,
       page: pageNum,
+      contact,
     }),
     getPaymentTotals(event.id),
     getBulkImportCategories(event.id),
@@ -109,16 +112,23 @@ export default async function AdminRegistrationsPage({
   return (
     <div>
       <PageHeader
-        title={`Registrations (${count})`}
+        title={<ViewTitle title={`Registrations (${count})`} readOnly={readOnly} />}
         subtitle={`Everyone registered for ${event.name}`}
         actions={
           <>
-            <OtherRegistrationButton eventId={event.id} categories={categoryRows} />
-            <BulkUploadButton eventId={event.id} eventName={event.name} categories={categoryRows} />
-            <a href={exportHref} className={buttonClass()}>
-              <Icon name="download" size={16} />
-              Export CSV
-            </a>
+            {!readOnly && (
+              <>
+                <OtherRegistrationButton eventId={event.id} categories={categoryRows} />
+                <BulkUploadButton eventId={event.id} eventName={event.name} categories={categoryRows} />
+              </>
+            )}
+            {/* Export goes with runner contact details, at View too (spec 3.4). */}
+            {contact && (
+              <a href={exportHref} className={buttonClass()}>
+                <Icon name="download" size={16} />
+                Export CSV
+              </a>
+            )}
             <Link href="/admin/registrations/deleted" className={buttonClass()}>
               <Icon name="trash" size={16} />
               Deleted
@@ -180,6 +190,18 @@ export default async function AdminRegistrationsPage({
         </Link>
       </KpiRow>
 
+      {!contact && (
+        // Contact details off means View: Edit on Registrations forces them on (spec 3.4, 4.3).
+        <div className="mb-4">
+          <Banner tone="info">
+            <span className="text-14">
+              View only. Your level, {levelName(session)}, can read this page but not change it. Runner names, emails and
+              phone numbers are hidden, search skips them and there is no export. Ask an admin if you need them.
+            </span>
+          </Banner>
+        </div>
+      )}
+
       {groupId && (
         <div className="mb-4">
           <Banner
@@ -204,11 +226,15 @@ export default async function AdminRegistrationsPage({
           name="q"
           defaultValue={q}
           aria-label="Search registrations"
-          placeholder="Search any field: name, phone, BIB, reg./group ID, category, POC, city, Aadhar, UTR, DOB…"
+          placeholder={
+            contact
+              ? "Search any field: name, phone, BIB, reg./group ID, category, POC, city, Aadhar, UTR, DOB…"
+              : "Search: BIB, reg./group ID, category, city, UTR…"
+          }
           className="w-full min-w-0 sm:w-auto sm:min-w-[280px] sm:flex-1"
         />
         <select name="field" defaultValue={field} aria-label="Search in" className={`${inputClass} sm:w-auto`}>
-          {Object.entries(SEARCH_FIELDS).map(([key, label]) => (
+          {searchFieldsFor(contact).map(([key, label]) => (
             <option key={key} value={key}>
               {key === "all" ? "Search in: all fields" : label}
             </option>
@@ -237,24 +263,28 @@ export default async function AdminRegistrationsPage({
       </form>
 
       <div className="relative max-h-[75vh] overflow-auto rounded-8 border border-line">
-        <table className="w-full border-collapse text-12" style={{ minWidth: 1100 }}>
+        <table className="w-full border-collapse text-12" style={{ minWidth: contact ? 1100 : 860 }}>
           <thead className="sticky top-0 z-[2]">
             <tr>
               <th className={TH}>Reg. ID</th>
               <th className={TH}>Group ID</th>
-              <th className={TH}>Name</th>
+              {contact && <th className={TH}>Name</th>}
               <th className={TH}>Category</th>
-              <th className={TH}>Contact</th>
+              {contact && <th className={TH}>Contact</th>}
               <th className={TH}>BIB</th>
               <th className={TH}>Status</th>
               <th className={`${TH_BASE} text-right`}>Amount</th>
               <th className={TH}>Registered</th>
-              <th className={`${TH} w-px`}>
-                <span className="sr-only">Payment actions</span>
-              </th>
-              <th className={`${TH} w-px`}>
-                <span className="sr-only">Edit</span>
-              </th>
+              {!readOnly && (
+                <>
+                  <th className={`${TH} w-px`}>
+                    <span className="sr-only">Payment actions</span>
+                  </th>
+                  <th className={`${TH} w-px`}>
+                    <span className="sr-only">Edit</span>
+                  </th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -262,47 +292,48 @@ export default async function AdminRegistrationsPage({
               <tr key={r.id} className="group border-t border-alpha-4">
                 <td className={`${TD} whitespace-nowrap`}>
                   {r.registration_code ? (
-                    <span className="select-all font-mono text-12 text-ink">{r.registration_code}</span>
+                    <span className="select-all text-12 text-ink">{r.registration_code}</span>
                   ) : (
                     <span className="text-ink-muted">—</span>
                   )}
                 </td>
                 <td className={`${TD} whitespace-nowrap`}>
-                  {r.group_id && r.registration_groups?.booking_code ? (
-                    <Link href={{ pathname: "/admin/registrations", query: { group: r.group_id } }} className={ID_LINK}>
-                      {r.registration_groups.booking_code}
-                    </Link>
-                  ) : (
-                    <span className="text-ink-muted">—</span>
-                  )}
-                </td>
-                <td className={TD}>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-medium">{r.full_name}</span>
-                    {r.poc_name && (
-                      <Link
-                        href={{ pathname: "/admin/registrations", query: { q: r.poc_name, field: "poc" } }}
-                        title="Group POC — collecting the money for this registration. Click to see everyone under this POC."
-                        className="whitespace-nowrap rounded-4 bg-tint-orange px-1.5 py-0.5 text-12 font-medium text-on-tint-orange hover:underline"
-                      >
-                        POC: {r.poc_name}
+                  <div className="flex items-center gap-1.5">
+                    {r.group_id && r.registration_groups?.booking_code ? (
+                      <Link href={{ pathname: "/admin/registrations", query: { group: r.group_id } }} className={ID_LINK}>
+                        {r.registration_groups.booking_code}
                       </Link>
+                    ) : (
+                      <span className="text-ink-muted">—</span>
                     )}
-                    {r.group_id && r.registration_groups && r.registration_groups.attendee_count > 1 && (
-                      <Link
-                        href={{ pathname: "/admin/registrations", query: { group: r.group_id } }}
-                        className="rounded-full bg-line-secondary px-2 py-0.5 text-12 text-ink hover:bg-line"
-                      >
-                        ×{r.registration_groups.attendee_count}
-                      </Link>
-                    )}
+                    {/* With no Name column the group's ×N moves here. */}
+                    {!contact && <GroupSize row={r} />}
                   </div>
                 </td>
+                {contact && (
+                  <td className={TD}>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-medium">{r.full_name}</span>
+                      {r.poc_name && (
+                        <Link
+                          href={{ pathname: "/admin/registrations", query: { q: r.poc_name, field: "poc" } }}
+                          title="Group POC — collecting the money for this registration. Click to see everyone under this POC."
+                          className="whitespace-nowrap rounded-4 bg-tint-orange px-1.5 py-0.5 text-12 font-medium text-on-tint-orange hover:underline"
+                        >
+                          POC: {r.poc_name}
+                        </Link>
+                      )}
+                      <GroupSize row={r} />
+                    </div>
+                  </td>
+                )}
                 <td className={TD}>{r.ticket_categories?.name}</td>
-                <td className={TD}>
-                  <div>{r.email}</div>
-                  <div className="text-ink-muted">{r.phone}</div>
-                </td>
+                {contact && (
+                  <td className={TD}>
+                    <div>{r.email}</div>
+                    <div className="text-ink-muted">{r.phone}</div>
+                  </td>
+                )}
                 <td className={`${TD} whitespace-nowrap`}>{r.bib_number ?? "—"}</td>
                 <td className={`${TD} whitespace-nowrap`}>
                   <div className="flex items-center gap-1.5">
@@ -317,20 +348,24 @@ export default async function AdminRegistrationsPage({
                 <td className={`${TD} whitespace-nowrap text-ink-tertiary`}>
                   {new Date(r.created_at).toLocaleDateString("en-IN")}
                 </td>
-                <td className={`${TD} whitespace-nowrap`}>
-                  {r.payment_status === "paid" && <ResendWaButton registrationId={r.id} />}
-                  {(r.payment_status === "pending" || r.payment_status === "failed") && (
-                    <MarkPaidButton registrationId={r.id} name={r.full_name} />
-                  )}
-                </td>
-                <td className={`${TD} whitespace-nowrap`}>
-                  <EditRegistrationButton registration={r} categories={categoryRows} />
-                </td>
+                {!readOnly && (
+                  <>
+                    <td className={`${TD} whitespace-nowrap`}>
+                      {r.payment_status === "paid" && <ResendWaButton registrationId={r.id} />}
+                      {(r.payment_status === "pending" || r.payment_status === "failed") && (
+                        <MarkPaidButton registrationId={r.id} name={r.full_name} />
+                      )}
+                    </td>
+                    <td className={`${TD} whitespace-nowrap`}>
+                      <EditRegistrationButton registration={r} categories={categoryRows} />
+                    </td>
+                  </>
+                )}
               </tr>
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={11} className="bg-white">
+                <td colSpan={7 + (contact ? 2 : 0) + (readOnly ? 0 : 2)} className="bg-white">
                   <EmptyState title="No registrations found." />
                 </td>
               </tr>
@@ -348,6 +383,19 @@ export default async function AdminRegistrationsPage({
         href={pageHref}
       />
     </div>
+  );
+}
+
+/** The ×N link to a group booking's other runners (more than one in the booking). */
+function GroupSize({ row }: { row: RegistrationRow }) {
+  if (!row.group_id || !row.registration_groups || row.registration_groups.attendee_count <= 1) return null;
+  return (
+    <Link
+      href={{ pathname: "/admin/registrations", query: { group: row.group_id } }}
+      className="rounded-full bg-line-secondary px-2 py-0.5 text-12 text-ink hover:bg-line"
+    >
+      ×{row.registration_groups.attendee_count}
+    </Link>
   );
 }
 

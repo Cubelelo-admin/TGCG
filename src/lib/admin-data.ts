@@ -50,6 +50,22 @@ export interface RegistrationRow {
   adjustments: RegistrationAdjustment[];
 }
 
+/**
+ * Contact details off (0058, choice K): the runner's name, email, phone and POC never leave the server, nor the group
+ * organiser's email or a category change's POC. Applied before any render or client prop.
+ */
+export function redactContact(r: RegistrationRow): RegistrationRow {
+  return {
+    ...r,
+    full_name: "",
+    email: null,
+    phone: null,
+    poc_name: null,
+    registration_groups: r.registration_groups ? { ...r.registration_groups, organizer_email: "" } : null,
+    adjustments: r.adjustments.map((a) => ({ ...a, poc_name: null })),
+  };
+}
+
 export type PaymentTotals = {
   paidCount: number;
   revenue: number;
@@ -402,8 +418,11 @@ export async function listRegistrations(params: {
   method?: string;
   page?: number;
   pageSize?: number;
+  /** The level's runner contact details (0058). Off: the search skips them and the rows come back redacted. */
+  contact?: boolean;
 }) {
   const supabase = createServiceClient();
+  const contact = params.contact ?? true;
   const page = params.page ?? 1;
   const pageSize = params.pageSize ?? 25;
   const from = (page - 1) * pageSize;
@@ -434,7 +453,8 @@ export async function listRegistrations(params: {
     supabase,
     params.eventId,
     params.search,
-    params.searchField
+    params.searchField,
+    contact
   );
   if (searchFilter) query = query.or(searchFilter);
 
@@ -446,8 +466,9 @@ export async function listRegistrations(params: {
 
   const rows = (data ?? []) as unknown as Omit<RegistrationRow, "adjustments">[];
   const adjustments = await listAdjustments(rows.map((r) => r.id));
+  const full: RegistrationRow[] = rows.map((r) => ({ ...r, adjustments: adjustments.get(r.id) ?? [] }));
   return {
-    rows: rows.map((r) => ({ ...r, adjustments: adjustments.get(r.id) ?? [] })),
+    rows: contact ? full : full.map(redactContact),
     count: count ?? 0,
     page,
     pageSize,

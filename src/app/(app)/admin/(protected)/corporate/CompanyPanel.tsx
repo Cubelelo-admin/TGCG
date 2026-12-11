@@ -32,7 +32,21 @@ function blockedReason(p: CorpPreview): string | null {
  * pop-up; last 4 digits only), the override code, and the parts handed over. The same kit and corporate API actions
  * as the old Kit page; every ok change refreshes the page.
  */
-export default function CompanyPanel({ eventId, c, closeHref }: { eventId: string; c: CompanyDetail; closeHref: string }) {
+/**
+ * One company: channel, order, receivers, override code, parts handed over. readOnly (View on Corporate, 0058): no Make
+ * expo / corporate, Create order, Add or Remove receiver, and no Override code section.
+ */
+export default function CompanyPanel({
+  eventId,
+  c,
+  closeHref,
+  readOnly = false,
+}: {
+  eventId: string;
+  c: CompanyDetail;
+  closeHref: string;
+  readOnly?: boolean;
+}) {
   const router = useRouter();
   const [note, setNote] = useState<Note>(null);
   const corporate = c.corporate > 0;
@@ -60,10 +74,10 @@ export default function CompanyPanel({ eventId, c, closeHref }: { eventId: strin
         </div>
         <ResultBanner banner={note} onDismiss={() => setNote(null)} />
 
-        <Channel c={c} eventId={eventId} run={run} />
-        {corporate && (c.order ? <OrderLine c={c} /> : <CreateOrder c={c} eventId={eventId} run={run} />)}
-        {corporate && <Receivers c={c} eventId={eventId} run={run} />}
-        {c.canOverride && <OverrideCode group={c.name} eventId={eventId} />}
+        <Channel c={c} eventId={eventId} run={run} readOnly={readOnly} />
+        {corporate && (c.order ? <OrderLine c={c} /> : <CreateOrder c={c} eventId={eventId} run={run} readOnly={readOnly} />)}
+        {corporate && <Receivers c={c} eventId={eventId} run={run} readOnly={readOnly} />}
+        {c.canOverride && !readOnly && <OverrideCode group={c.name} eventId={eventId} />}
         {c.parts.length > 0 && (
           <Section title="Handed over">
             <ul className="flex flex-col gap-1.5">
@@ -91,7 +105,7 @@ export default function CompanyPanel({ eventId, c, closeHref }: { eventId: strin
 type Run = (post: () => Promise<{ ok: boolean; message?: string }>, done?: string) => Promise<boolean>;
 
 /** The old Kit page's ChannelToggle: Make expo / Make corporate; locked once the company has an order (0047). */
-function Channel({ c, eventId, run }: { c: CompanyDetail; eventId: string; run: Run }) {
+function Channel({ c, eventId, run, readOnly }: { c: CompanyDetail; eventId: string; run: Run; readOnly: boolean }) {
   const [busy, setBusy] = useState(false);
   const corporate = c.corporate > 0;
   async function toggle() {
@@ -105,7 +119,7 @@ function Channel({ c, eventId, run }: { c: CompanyDetail; eventId: string; run: 
         <span className="text-14 text-ink">
           {corporate ? `Corporate: ${fmt(c.corporate)} of ${fmt(c.paid)} runners` : "Expo: the runners collect at a desk"}
         </span>
-        {!c.order && (
+        {!c.order && !readOnly && (
           <Button size="sm" onClick={() => void toggle()} disabled={busy}>
             <Icon name="swap" size={14} />
             {corporate ? "Make expo" : "Make corporate"}
@@ -136,7 +150,7 @@ function OrderLine({ c }: { c: CompanyDetail }) {
 }
 
 /** The old Kit page's Create order preview, shown at once (open question 5). No runner names: counts and BIB numbers. */
-function CreateOrder({ c, eventId, run }: { c: CompanyDetail; eventId: string; run: Run }) {
+function CreateOrder({ c, eventId, run, readOnly }: { c: CompanyDetail; eventId: string; run: Run; readOnly: boolean }) {
   const [busy, setBusy] = useState(false);
   const p = c.preview;
   async function create() {
@@ -190,13 +204,15 @@ function CreateOrder({ c, eventId, run }: { c: CompanyDetail; eventId: string; r
             </dd>
           </dl>
           {(p.noBib || p.noSize) && reason ? <Banner tone="danger">{reason}</Banner> : null}
-          <div className="flex flex-wrap items-center gap-3">
-            <Button size="sm" variant="dark" onClick={() => void create()} disabled={busy || !p.canCreate}>
-              <Icon name="check" size={14} />
-              {busy ? "Creating…" : "Create order"}
-            </Button>
-            <span className="text-12 text-ink-tertiary">Locks the runners&apos; BIB, category, T-shirt size, kit and channel.</span>
-          </div>
+          {!readOnly && (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button size="sm" variant="dark" onClick={() => void create()} disabled={busy || !p.canCreate}>
+                <Icon name="check" size={14} />
+                {busy ? "Creating…" : "Create order"}
+              </Button>
+              <span className="text-12 text-ink-tertiary">Locks the runners&apos; BIB, category, T-shirt size, kit and channel.</span>
+            </div>
+          )}
         </>
       )}
     </Section>
@@ -204,7 +220,7 @@ function CreateOrder({ c, eventId, run }: { c: CompanyDetail; eventId: string; r
 }
 
 /** The old Kit page's Receivers pop-up, in the panel (proposal 1). Last 4 digits only (open question 1). Up to 3. */
-function Receivers({ c, eventId, run }: { c: CompanyDetail; eventId: string; run: Run }) {
+function Receivers({ c, eventId, run, readOnly }: { c: CompanyDetail; eventId: string; run: Run; readOnly: boolean }) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
@@ -234,7 +250,7 @@ function Receivers({ c, eventId, run }: { c: CompanyDetail; eventId: string; run
     <Section
       title={`Receivers · ${c.receivers.length} of 3`}
       actions={
-        !full && !adding ? (
+        !readOnly && !full && !adding ? (
           <Button size="sm" onClick={() => setAdding(true)}>
             <Icon name="userPlus" size={14} />
             Add receiver
@@ -250,7 +266,7 @@ function Receivers({ c, eventId, run }: { c: CompanyDetail; eventId: string; run
       ) : (
         <ul className="flex flex-col">
           {c.receivers.map((r) =>
-            removing === r.id ? (
+            removing === r.id && !readOnly ? (
               <li key={r.id} className="py-1">
                 <InlineConfirm danger confirmLabel="Remove" cancelLabel="Keep" busy={busy} onConfirm={() => void remove(r.id)} onCancel={() => setRemoving(null)}>
                   Remove <span className="font-medium">{r.name}</span> as a receiver of {c.name}?
@@ -262,10 +278,12 @@ function Receivers({ c, eventId, run }: { c: CompanyDetail; eventId: string; run
                   <span className="font-medium">{r.name}</span>
                   <span className="text-ink-tertiary"> · mobile ending {r.mobileLast4}</span>
                 </span>
-                <Button size="sm" disabled={busy} aria-label={`Remove ${r.name}`} onClick={() => setRemoving(r.id)}>
-                  <Icon name="trash" size={14} />
-                  Remove
-                </Button>
+                {!readOnly && (
+                  <Button size="sm" disabled={busy} aria-label={`Remove ${r.name}`} onClick={() => setRemoving(r.id)}>
+                    <Icon name="trash" size={14} />
+                    Remove
+                  </Button>
+                )}
               </li>
             )
           )}

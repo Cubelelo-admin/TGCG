@@ -18,11 +18,14 @@ export default function SpecialTasksPanel({
   eventId,
   me,
   isAdmin,
+  readOnly = false,
 }: {
   eventId: string;
   /** The signed-in email, to tell my tasks from others'. */
   me: string;
   isAdmin: boolean;
+  /** View on the Support desk (0058): the list without Take, Edit order, Mark done or Release. */
+  readOnly?: boolean;
 }) {
   const [tasks, setTasks] = useState<SpecialTask[] | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -103,7 +106,7 @@ export default function SpecialTasksPanel({
                     </li>
                   ))}
                 </ul>
-                {confirmDone === t.id && canWork ? (
+                {readOnly ? null : confirmDone === t.id && canWork ? (
                   <InlineConfirm
                     className="mt-3"
                     confirmLabel="Mark done"

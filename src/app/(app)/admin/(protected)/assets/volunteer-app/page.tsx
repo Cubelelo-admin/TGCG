@@ -1,15 +1,16 @@
 import Link from "next/link";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requirePage } from "@/lib/admin-auth";
 import { Banner, Icon } from "@/components/ds";
 import { volunteerAppLabel, volunteerAppQrSvg, volunteerAppUrl } from "@/lib/volunteer-app-qr";
 import PrintButton from "../../labels/PrintButton";
 
 /**
  * A printable sheet for the volunteer desk: the volunteer app's QR code and how to install it.
- * The admin shell is hidden in print (AdminShell.tsx), so only the sheet prints.
+ * The admin shell is hidden in print (AdminShell.tsx), so only the sheet prints. Follows Configuration (0058): it only
+ * reads, so View is enough.
  */
 export default async function VolunteerAppSheetPage() {
-  await requireAdmin();
+  await requirePage("configuration");
   const url = volunteerAppUrl();
   const label = volunteerAppLabel(url);
   const svg = await volunteerAppQrSvg(url).catch((err) => {

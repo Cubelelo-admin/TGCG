@@ -18,6 +18,8 @@ import BoardShell, { boardDate, updatedAgo, type BoardTab } from "./BoardShell";
  * attention: declined alerts (Seen; they ring until Seen), tasks no active picker can take, shorts with no top-up.
  * Orders × items: packed of due per item with who is on it. Companies, codes and counts only, never runner names.
  * Pack first order and Make top-up open Corporate → Orders; Volunteers opens Configuration → Volunteers.
+ * readOnly (View on the Floor board, 0058): no Seen or Release. corporateLink: the level opens Corporate (else no Pack
+ * first order or Make top-up link).
  */
 
 const ORDERS_PAGE = 8;
@@ -30,7 +32,15 @@ type PageKey = "attention" | "orders" | "pickers" | "done" | "zones" | "floor";
 const clock = (iso: string | null) =>
   iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "–";
 
-export default function CorpBoard({ eventId }: { eventId: string }) {
+export default function CorpBoard({
+  eventId,
+  readOnly = false,
+  corporateLink = true,
+}: {
+  eventId: string;
+  readOnly?: boolean;
+  corporateLink?: boolean;
+}) {
   const [board, setBoard] = useState<Board | null>(null);
   const [kitAlerts, setKitAlerts] = useState<KitAlerts>(NO_ALERTS);
   const [offset, setOffset] = useState(0);
@@ -101,11 +111,11 @@ export default function CorpBoard({ eventId }: { eventId: string }) {
 
   const live = orders.filter((o) => o.status !== "cancelled");
   const subtitle = `Corporate · ${boardDate(serverNow)} · ${live.length} order${live.length === 1 ? "" : "s"} · ${updatedAgo(updatedAt, now)}`;
-  const actions = (
+  const actions = corporateLink ? (
     <Link href={PACKING_ORDERS} className={buttonClass({ variant: "outline" })}>
       Pack first order
     </Link>
-  );
+  ) : undefined;
 
   if (!board) {
     return (
@@ -118,6 +128,7 @@ export default function CorpBoard({ eventId }: { eventId: string }) {
         tab={page}
         onTab={() => undefined}
         connError={connError}
+        readOnly={readOnly}
       >
         <p className="text-14 text-ink-muted">{connError ? "Can't reach the server: retrying…" : "Loading…"}</p>
       </BoardShell>
@@ -174,6 +185,7 @@ export default function CorpBoard({ eventId }: { eventId: string }) {
       tab={page}
       onTab={(k) => setPage(k as PageKey)}
       connError={connError}
+      readOnly={readOnly}
     >
       <ResultBanner banner={banner} />
 
@@ -190,6 +202,7 @@ export default function CorpBoard({ eventId }: { eventId: string }) {
                 alerts={alerts}
                 now={serverNow}
                 busy={busy}
+                readOnly={readOnly}
                 onSeen={(a) => void alertAction(a, "alert-seen")}
                 onRelease={(a) => void alertAction(a, "alert-release")}
               />
@@ -223,12 +236,14 @@ export default function CorpBoard({ eventId }: { eventId: string }) {
                         <span className="font-mono font-semibold tabular-nums text-ink">{elapsed(s.at, serverNow)}</span>
                       </p>
                     </div>
-                    <Link
-                      href={`/admin/corporate?tab=orders&order=${encodeURIComponent(s.order.code)}`}
-                      className={buttonClass({ variant: "dark", size: "sm" })}
-                    >
-                      Make top-up
-                    </Link>
+                    {corporateLink && (
+                      <Link
+                        href={`/admin/corporate?tab=orders&order=${encodeURIComponent(s.order.code)}`}
+                        className={buttonClass({ variant: "dark", size: "sm" })}
+                      >
+                        Make top-up
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>

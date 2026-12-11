@@ -21,11 +21,17 @@ export default function OrdersTab({
   page,
   open,
   filters,
+  readOnly = false,
+  floorLink = true,
 }: {
   eventId: string;
   page: ExpoOrdersPage;
   open: ExpoOrderDetail | null;
   filters: OrderFilterValues;
+  /** View on Expo (0058): the order panel without Cancel order. */
+  readOnly?: boolean;
+  /** The level opens the Floor board. */
+  floorLink?: boolean;
 }) {
   const base = { status: filters.status, q: filters.q, desk: filters.desk };
   const here = { ...base, page: page.page };
@@ -64,7 +70,14 @@ export default function OrdersTab({
 
         {open && (
           <div className="lg:sticky lg:top-[69px] lg:col-span-4">
-            <OrderPanel key={open.id} eventId={eventId} order={open} closeHref={expoHref("orders", here)} />
+            <OrderPanel
+              key={open.id}
+              eventId={eventId}
+              order={open}
+              closeHref={expoHref("orders", here)}
+              readOnly={readOnly}
+              floorLink={floorLink}
+            />
           </div>
         )}
       </div>

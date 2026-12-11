@@ -1,4 +1,4 @@
-import { requireAdmin, VOLUNTEER_ROLES } from "@/lib/admin-auth";
+import { requirePage, VOLUNTEER_ROLES } from "@/lib/admin-auth";
 import Link from "next/link";
 import { listSiteAssets } from "@/lib/site-assets";
 import { getWaGroupSettings } from "@/lib/app-settings";
@@ -15,6 +15,8 @@ import { emailsPendingPinChange } from "@/lib/volunteer-auth-admin";
 import { volunteerAppLabel, volunteerAppQrSvg, volunteerAppUrl } from "@/lib/volunteer-app-qr";
 import { getRaceCategories } from "@/lib/catalog";
 import RaceCategoriesCard from "../RaceCategoriesCard";
+import { ViewTitle } from "../view-only";
+import AccessTab from "./AccessTab";
 
 const TABS = [
   { id: "race-assets", label: "Race Assets" },
@@ -22,30 +24,35 @@ const TABS = [
   { id: "wa-group", label: "WA Group" },
   { id: "volunteers", label: "Volunteers" },
 ] as const;
+/** Configuration → Access (0058): admins only, whatever a level says about Configuration (spec 2.1). */
+const ACCESS_TAB = { id: "access", label: "Access" } as const;
 const TAB_ICONS: Record<TabId, IconName> = {
   "race-assets": "file",
   "race-categories": "list",
   "wa-group": "whatsapp",
   volunteers: "users",
+  access: "lock",
 };
-type TabId = (typeof TABS)[number]["id"];
+type TabId = (typeof TABS)[number]["id"] | typeof ACCESS_TAB.id;
 
 export default async function AdminConfigurationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; view?: string }>;
 }) {
-  await requireAdmin();
-  const { tab } = await searchParams;
-  const activeTab: TabId = TABS.find((t) => t.id === tab)?.id ?? "race-assets";
+  const { session, readOnly } = await requirePage("configuration");
+  const { tab, view } = await searchParams;
+  // The Access tab is hidden for everyone but admins: a staff user's ?tab=access reads as Race Assets.
+  const tabs: readonly { id: TabId; label: string }[] = session.authorized ? [...TABS, ACCESS_TAB] : TABS;
+  const activeTab: TabId = tabs.find((t) => t.id === tab)?.id ?? "race-assets";
 
   return (
     <div>
-      <PageHeader title="Configuration" />
+      <PageHeader title={<ViewTitle title="Configuration" readOnly={readOnly} />} />
 
       {/* Dock underline tabs, rendered as links so the active tab lives in the URL. */}
       <div role="tablist" className="flex gap-5 border-b border-line-secondary">
-        {TABS.map((t) => {
+        {tabs.map((t) => {
           const active = activeTab === t.id;
           return (
             <Link
@@ -59,7 +66,7 @@ export default async function AdminConfigurationPage({
                   : "border-transparent text-ink-tertiary hover:text-ink"
               }`}
             >
-              {/* Icons from sm up: on a phone the four labels only fit without them. */}
+              {/* Icons from sm up: on a phone the labels only fit without them. */}
               <Icon name={TAB_ICONS[t.id]} size={16} className="hidden sm:block" />
               {t.label}
             </Link>
@@ -69,20 +76,22 @@ export default async function AdminConfigurationPage({
 
       <div className="mt-5">
         {activeTab === "race-assets" ? (
-          <RaceAssetsTab />
+          <RaceAssetsTab readOnly={readOnly} />
         ) : activeTab === "race-categories" ? (
-          <RaceCategoriesTab />
+          <RaceCategoriesTab readOnly={readOnly} />
         ) : activeTab === "wa-group" ? (
-          <WaGroupTab />
+          <WaGroupTab readOnly={readOnly} />
+        ) : activeTab === "access" ? (
+          <AccessTab view={view === "levels" ? "levels" : "users"} me={session.email.toLowerCase()} />
         ) : (
-          <VolunteersTab />
+          <VolunteersTab isAdmin={session.authorized} readOnly={readOnly} />
         )}
       </div>
     </div>
   );
 }
 
-async function RaceAssetsTab() {
+async function RaceAssetsTab({ readOnly }: { readOnly: boolean }) {
   const { assets, error } = await listSiteAssets();
 
   return (
@@ -112,7 +121,7 @@ async function RaceAssetsTab() {
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {assets.map((asset) => (
-          <UploadAssetCard key={asset.id} asset={asset} />
+          <UploadAssetCard key={asset.id} asset={asset} readOnly={readOnly} />
         ))}
       </div>
     </div>
@@ -120,7 +129,7 @@ async function RaceAssetsTab() {
 }
 
 /** The same Race categories card as the Dashboard (0052 switches), without the link back here. */
-async function RaceCategoriesTab() {
+async function RaceCategoriesTab({ readOnly }: { readOnly: boolean }) {
   const { event } = await getAdminEvent();
   if (!event) return <EmptyState title="No active event found." />;
   const categories = await getRaceCategories(event.id);
@@ -131,18 +140,18 @@ async function RaceCategoriesTab() {
         change in either place shows in both.
       </p>
       <div className="mt-5">
-        <RaceCategoriesCard categories={categories} />
+        <RaceCategoriesCard categories={categories} readOnly={readOnly} />
       </div>
     </div>
   );
 }
 
-async function WaGroupTab() {
+async function WaGroupTab({ readOnly }: { readOnly: boolean }) {
   const waGroupSettings = await getWaGroupSettings();
-  return <WhatsAppGroupsCard settings={waGroupSettings} />;
+  return <WhatsAppGroupsCard settings={waGroupSettings} readOnly={readOnly} />;
 }
 
-async function VolunteersTab() {
+async function VolunteersTab({ isAdmin, readOnly }: { isAdmin: boolean; readOnly: boolean }) {
   const service = createServiceClient();
   const [{ data, error }, { event }, pendingPin, subs] = await Promise.all([
     service
@@ -205,7 +214,9 @@ async function VolunteersTab() {
     <VolunteersCard
       volunteers={volunteers}
       stations={stations}
-      adminCount={rows.filter((r) => r.role === "admin").length}
+      userCount={rows.filter((r) => r.role === "admin" || r.role === "staff").length}
+      isAdmin={isAdmin}
+      readOnly={readOnly}
       app={{ url: appUrl, label: volunteerAppLabel(appUrl), qrSvg }}
     />
   );

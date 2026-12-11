@@ -1,4 +1,5 @@
-import { requireAdmin } from "@/lib/admin-auth";
+import { requirePage } from "@/lib/admin-auth";
+import { canOpen } from "@/lib/access";
 import { getAdminEvent } from "@/lib/admin-event";
 import { Card, EmptyState } from "@/components/ds";
 import FloorBoard from "./FloorBoard";
@@ -9,8 +10,8 @@ import CorpBoard from "./CorpBoard";
  * header (BoardShell) with the switch between them.
  */
 export default async function KitFloorPage({ searchParams }: { searchParams: Promise<{ board?: string }> }) {
-  // Supervisors only: the board can release tasks and cancel orders.
-  await requireAdmin();
+  // The board releases tasks and cancels orders: those need Edit on the Floor board; View reads it (0058).
+  const { session, readOnly } = await requirePage("floor");
   const [{ event }, { board }] = await Promise.all([getAdminEvent(), searchParams]);
 
   if (!event) {
@@ -20,5 +21,9 @@ export default async function KitFloorPage({ searchParams }: { searchParams: Pro
       </Card>
     );
   }
-  return board === "corporate" ? <CorpBoard eventId={event.id} /> : <FloorBoard eventId={event.id} />;
+  return board === "corporate" ? (
+    <CorpBoard eventId={event.id} readOnly={readOnly} corporateLink={canOpen(session, "corporate")} />
+  ) : (
+    <FloorBoard eventId={event.id} readOnly={readOnly} tvLink={canOpen(session, "expo")} />
+  );
 }

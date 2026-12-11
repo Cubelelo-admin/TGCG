@@ -1,10 +1,11 @@
-import { requireAdmin } from "@/lib/admin-auth";
+import { requirePage } from "@/lib/admin-auth";
 import { getAdminEvent } from "@/lib/admin-event";
 import { EmptyState, PageHeader } from "@/components/ds";
 import HandoverStation from "./HandoverStation";
 
 export default async function KitHandoverPage() {
-  await requireAdmin();
+  // The desk writes handovers: Edit on Corporate (0058); at View the page sends the user back to Corporate.
+  await requirePage("corporate", { need: "edit" });
   const { event } = await getAdminEvent();
   if (!event) return <EmptyState title="No event found." />;
 

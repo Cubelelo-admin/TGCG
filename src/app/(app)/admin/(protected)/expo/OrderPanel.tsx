@@ -15,7 +15,21 @@ import { STATUS_PILL } from "./tabs";
  * can be cancelled here, as on the support desk (support-cancel-order): a reason, then an inline confirm. The parent
  * keys it on the order, so picking another order starts afresh.
  */
-export default function OrderPanel({ eventId, order, closeHref }: { eventId: string; order: ExpoOrderDetail; closeHref: string }) {
+export default function OrderPanel({
+  eventId,
+  order,
+  closeHref,
+  readOnly = false,
+  floorLink = true,
+}: {
+  eventId: string;
+  order: ExpoOrderDetail;
+  closeHref: string;
+  /** View on Expo (0058): no Cancel order. */
+  readOnly?: boolean;
+  /** The level opens the Floor board. */
+  floorLink?: boolean;
+}) {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState("");
@@ -90,24 +104,28 @@ export default function OrderPanel({ eventId, order, closeHref }: { eventId: str
         </ol>
       </section>
 
-      {open && !asking && (
+      {open && !asking && (floorLink || !readOnly) && (
         <div className="flex flex-wrap gap-2 border-t border-line-secondary pt-3">
-          <Link href="/admin/kit/floor" className={buttonClass({ size: "sm" })}>
-            Open on floor board
-          </Link>
-          <Button
-            size="sm"
-            onClick={() => {
-              setAsking(true);
-              setBanner(null);
-            }}
-          >
-            Cancel order
-          </Button>
+          {floorLink && (
+            <Link href="/admin/kit/floor" className={buttonClass({ size: "sm" })}>
+              Open on floor board
+            </Link>
+          )}
+          {!readOnly && (
+            <Button
+              size="sm"
+              onClick={() => {
+                setAsking(true);
+                setBanner(null);
+              }}
+            >
+              Cancel order
+            </Button>
+          )}
         </div>
       )}
 
-      {open && asking && (
+      {open && asking && !readOnly && (
         <div className="flex flex-col gap-2 border-t border-line-secondary pt-3">
           <TextField
             label="Reason"

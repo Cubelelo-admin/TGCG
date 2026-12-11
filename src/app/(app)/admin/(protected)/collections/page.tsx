@@ -1,4 +1,5 @@
-import { requireAdmin } from "@/lib/admin-auth";
+import { requirePage } from "@/lib/admin-auth";
+import { canOpen } from "@/lib/access";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getAdminEvent } from "@/lib/admin-event";
@@ -8,6 +9,7 @@ import { Banner, buttonClass, Card, CHART_COLORS, EmptyState, Icon, KpiCard, Kpi
 import { BreakdownCard } from "./BreakdownCard";
 import { byCategory, byMode, byPoc, byRecorder, inr, summarise, toPaise } from "./breakdowns";
 import { PaymentsTable, type PaymentKindFilter, type PaymentRowView } from "./PaymentsTable";
+import { ViewTitle } from "../view-only";
 
 const PAGE_SIZE = 25;
 const KIND_FILTERS: PaymentKindFilter[] = ["all", "manual", "bulk_import", "category_change"];
@@ -23,14 +25,17 @@ export default async function CollectionsPage({
 }: {
   searchParams: Promise<{ page?: string; type?: string }>;
 }) {
-  await requireAdmin();
+  // Follows Registrations (0058). Contact details off: no runner names, no POC names (choice I).
+  const { session, readOnly, contact } = await requirePage("registrations");
+  const dashboard = canOpen(session, "dashboard");
+  const title = <ViewTitle title="Collected directly (not Razorpay)" readOnly={readOnly} />;
   const { page: rawPage, type: rawType } = await searchParams;
   const { event } = await getAdminEvent();
   if (!event) {
     return (
       <div>
-        <Crumbs />
-        <PageHeader title="Collected directly (not Razorpay)" />
+        <Crumbs dashboard={dashboard} />
+        <PageHeader title={title} />
         <Card>
           <EmptyState title="No active event found." />
         </Card>
@@ -41,7 +46,7 @@ export default async function CollectionsPage({
   const [totals, collections, pocTotals] = await Promise.all([
     getPaymentTotals(event.id),
     getDirectCollections(event.id),
-    getPocTotals(event.id),
+    contact ? getPocTotals(event.id) : Promise.resolve([] as Awaited<ReturnType<typeof getPocTotals>>),
   ]);
   const { payments } = collections;
 
@@ -66,7 +71,10 @@ export default async function CollectionsPage({
   const filtered = filter === "all" ? payments : payments.filter((p) => p.kind === filter);
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const page = Math.min(Math.max(1, Math.floor(Number(rawPage)) || 1), pageCount);
-  const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(toRowView);
+  const pageRows = filtered
+    .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+    .map(toRowView)
+    .map((r) => (contact ? r : { ...r, fullName: "", poc: null }));
   const counts: Record<PaymentKindFilter, number> = {
     all: payments.length,
     manual: sum.manualN,
@@ -80,9 +88,9 @@ export default async function CollectionsPage({
 
   return (
     <div>
-      <Crumbs />
+      <Crumbs dashboard={dashboard} />
       <PageHeader
-        title="Collected directly (not Razorpay)"
+        title={title}
         subtitle={`${event.name} · money taken outside Razorpay: manual overrides, bulk imports and category-change differences`}
         actions={
           <Link href={DIRECT_PAID_HREF} className={buttonClass()}>
@@ -177,21 +185,24 @@ export default async function CollectionsPage({
           breakdown={recorders}
           color={CHART_COLORS.orange}
         />
-        <BreakdownCard
-          title="By POC"
-          description="The group POC responsible for collecting the money: bulk imports, manual overrides that name a POC, and category-change differences."
-          breakdown={pocs}
-          color={CHART_COLORS.orange}
-          footnote={
-            <PocFootnote
-              taggedCount={taggedCount}
-              taggedTotal={taggedTotal}
-              tagged={pocs.razorpayTagged}
-              hasNoPoc={hasNoPoc}
-              mismatches={pocs.mismatches}
-            />
-          }
-        />
+        {/* POC names are runner contact details (choice I): the card and its Razorpay-tagged note go when they're off. */}
+        {contact && (
+          <BreakdownCard
+            title="By POC"
+            description="The group POC responsible for collecting the money: bulk imports, manual overrides that name a POC, and category-change differences."
+            breakdown={pocs}
+            color={CHART_COLORS.orange}
+            footnote={
+              <PocFootnote
+                taggedCount={taggedCount}
+                taggedTotal={taggedTotal}
+                tagged={pocs.razorpayTagged}
+                hasNoPoc={hasNoPoc}
+                mismatches={pocs.mismatches}
+              />
+            }
+          />
+        )}
         <BreakdownCard
           title="By category"
           description="By each runner's current category. A category-change difference counts under the category the runner moved to."
@@ -211,6 +222,7 @@ export default async function CollectionsPage({
           totalItems={filtered.length}
           filter={filter}
           counts={counts}
+          contact={contact}
         />
         <p className="mt-2 text-12 text-ink-tertiary">
           Registrations lists each directly-paid registration once. Category changes appear there as an adjustment on the
@@ -222,12 +234,17 @@ export default async function CollectionsPage({
 }
 
 /** Dock Breadcrumb markup with a real link (the DS Breadcrumb only takes onClick). */
-function Crumbs() {
+function Crumbs({ dashboard }: { dashboard: boolean }) {
   return (
     <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-12">
-      <Link href="/admin" className="text-ink-muted underline decoration-dashed underline-offset-2 hover:text-ink">
-        Dashboard
-      </Link>
+      {/* A link only when the level can open the Dashboard (spec 4.3). */}
+      {dashboard ? (
+        <Link href="/admin" className="text-ink-muted underline decoration-dashed underline-offset-2 hover:text-ink">
+          Dashboard
+        </Link>
+      ) : (
+        <span className="text-ink-muted">Dashboard</span>
+      )}
       <Icon name="chevronRight" size={12} className="text-ink-muted" />
       <span aria-current="page" className="font-medium text-ink">
         Collected directly

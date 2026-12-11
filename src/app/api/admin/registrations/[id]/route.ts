@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAdminSession } from "@/lib/admin-auth";
+import { requireApiPage } from "@/lib/admin-auth";
 import { createServiceClient } from "@/lib/supabase/server";
 import {
   aadharRegex,
@@ -103,10 +103,8 @@ const EDITABLE_REGISTRATION_COLUMNS =
 
 /** Full record for the edit dialog — fetched on open rather than shipping KYC fields for every listed row. */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getAdminSession();
-  if (!session?.authorized) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const gate = await requireApiPage("registrations", "edit");
+  if (gate.refusal) return gate.refusal;
 
   const { id } = await params;
   const supabase = createServiceClient();
@@ -135,10 +133,9 @@ type CurrentCategory = {
 } | null;
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getAdminSession();
-  if (!session?.authorized) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const gate = await requireApiPage("registrations", "edit");
+  if (gate.refusal) return gate.refusal;
+  const session = gate.session;
 
   const { id } = await params;
   const supabase = createServiceClient();
@@ -431,10 +428,9 @@ const deleteSchema = z.object({ reason: z.string().trim().min(3, "Give a reason 
  * is sent. Refused when the kit was collected or the runner is in an active kit order.
  */
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getAdminSession();
-  if (!session?.authorized) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const gate = await requireApiPage("registrations", "edit");
+  if (gate.refusal) return gate.refusal;
+  const session = gate.session;
 
   const parsed = deleteSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {

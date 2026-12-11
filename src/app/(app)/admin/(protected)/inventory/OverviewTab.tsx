@@ -21,8 +21,11 @@ export default function OverviewTab({
   figures,
   retail,
   stock,
+  readOnly = false,
 }: {
   eventId: string;
+  /** View on Inventory (0058): no Change spare %. */
+  readOnly?: boolean;
   /** false until migration 0046 is applied. */
   ready: boolean;
   figures: OverviewFigures;
@@ -55,7 +58,7 @@ export default function OverviewTab({
           caption={learn.length ? learn.join(", ") : "Every item that is scanned has its code"}
         />
       </div>
-      <RetailCard eventId={eventId} retail={retail} />
+      <RetailCard eventId={eventId} retail={retail} readOnly={readOnly} />
       <StockCard ready={ready} stock={stock} />
     </div>
   );
@@ -77,7 +80,7 @@ const STATE_TONE: Record<Exclude<RetailStateKind, "none">, StatusTone> = { short
  * The expo's need against Retail stock (0050, choices B and C): one row per item and T-shirt size; the kit row's
  * Retail is the kits made. Spare % (0 to 50) saves on its own (retail-spare). Moving a box is on Inbound, Correct.
  */
-function RetailCard({ eventId, retail }: { eventId: string; retail: RetailBoard | null }) {
+function RetailCard({ eventId, retail, readOnly }: { eventId: string; retail: RetailBoard | null; readOnly: boolean }) {
   const { busy, alert, setAlert, run } = useAction("inventory");
   const [editing, setEditing] = useState(false);
   const [spare, setSpare] = useState("");
@@ -102,7 +105,7 @@ function RetailCard({ eventId, retail }: { eventId: string; retail: RetailBoard 
     <Card
       title="Retail need for the expo"
       actions={
-        editing ? (
+        readOnly ? undefined : editing ? (
           <form
             className="flex items-end gap-2"
             onSubmit={(e) => {

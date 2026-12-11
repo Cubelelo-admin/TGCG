@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { StatusPill, Tabs } from "@/components/ds";
+import { ViewTitle } from "../../view-only";
 
 /*
  * The frame both floor boards share (0053, choices Q, R): header with the Expo / Corporate switch, six figures,
@@ -28,6 +29,7 @@ export default function BoardShell({
   tab,
   onTab,
   connError,
+  readOnly = false,
   children,
 }: {
   board: "expo" | "corporate";
@@ -38,6 +40,8 @@ export default function BoardShell({
   tab: string;
   onTab: (key: string) => void;
   connError: boolean;
+  /** View on the Floor board (0058): the grey "View only" pill by the title. */
+  readOnly?: boolean;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -45,7 +49,9 @@ export default function BoardShell({
     <div className="flex flex-col gap-3 xl:h-[calc(100dvh-53px-2rem)] xl:min-h-[600px]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-20 font-semibold text-ink">Floor board</h1>
+          <h1 className="text-20 font-semibold text-ink">
+            <ViewTitle title="Floor board" readOnly={readOnly} />
+          </h1>
           <p className="text-14 text-ink-tertiary">
             {subtitle}
             {connError && (

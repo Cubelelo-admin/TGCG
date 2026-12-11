@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/admin-auth";
+import { requirePage } from "@/lib/admin-auth";
 import QRCode from "qrcode";
 import Link from "next/link";
 import { getAdminEvent } from "@/lib/admin-event";
@@ -17,6 +17,7 @@ import {
 import { Card, EmptyState, Icon, PageHeader, buttonClass } from "@/components/ds";
 import PrintButton from "./PrintButton";
 import A6Label, { A6_LIST_CSS, type DrawnLabel } from "./A6Label";
+import { ViewTitle } from "../view-only";
 
 type Format = "a4" | "a6";
 
@@ -45,13 +46,14 @@ export default async function KitLabelsPage({
 }: {
   searchParams: Promise<{ type?: string; from?: string; to?: string; format?: string }>;
 }) {
-  await requireAdmin();
+  // Labels only print (no writes): View and Edit behave the same (0058, spec 7); View shows its pill.
+  const { readOnly } = await requirePage("labels");
   const { type, from, to, format: formatParam } = await searchParams;
   const { event } = await getAdminEvent();
   if (!event) return <EmptyState title="No event found." />;
 
   const kind = KINDS.find((k) => k.type === type);
-  if (!kind) return <KindList />;
+  if (!kind) return <KindList readOnly={readOnly} />;
 
   const format: Format = formatParam === "a6" ? "a6" : "a4";
   const qr = qrFor(format);
@@ -104,7 +106,7 @@ export default async function KitLabelsPage({
       {/* On-screen chrome only: the shell and this header are hidden in print; the labels below are what prints. */}
       <div className="print:hidden">
         <PageHeader
-          title={`${kind.title} labels`}
+          title={<ViewTitle title={`${kind.title} labels`} readOnly={readOnly} />}
           subtitle={
             <>
               {labels.length === 1 ? "1 label" : `${labels.length} labels`}.{" "}
@@ -181,11 +183,11 @@ export default async function KitLabelsPage({
 }
 
 /** No type: the label kinds, each as an A4 sheet or A6 labels. */
-function KindList() {
+function KindList({ readOnly }: { readOnly: boolean }) {
   return (
     <div>
       <PageHeader
-        title="Labels"
+        title={<ViewTitle title="Labels" readOnly={readOnly} />}
         subtitle={
           <>
             A4 sheets print many stickers at once; A6 labels print one per page on the 4 × 6 label printer. New stock boxes, and labels sent

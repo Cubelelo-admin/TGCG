@@ -7,7 +7,7 @@ import type { PrintKind } from "@/lib/inventory-shared";
 import { ResultBanner } from "../kit/ScanInput";
 import { inventoryHref, type ListKey } from "./tabs";
 import { int, useAction, type Action } from "./useAction";
-import { PrintActions, RowPrint } from "./print";
+import { PrintActions, RowPrint, useInventoryPrint } from "./print";
 import { PlainTable, TD } from "./ui";
 
 /**
@@ -81,13 +81,15 @@ function ListCard({
   children: ReactNode;
 }) {
   const [adding, setAdding] = useState(false);
+  // View on Inventory (0058): no add panel (the print buttons hide themselves through the same context).
+  const { readOnly } = useInventoryPrint();
   return (
     <Card
       title={title}
       actions={
         <>
           <PrintActions kind={kind} type={type} refs={refs} setAlert={action.setAlert} />
-          {!adding && (
+          {!readOnly && !adding && (
             <Button
               size="sm"
               variant={addDark ? "dark" : "outline"}
@@ -103,7 +105,7 @@ function ListCard({
       }
     >
       <div className="-mt-2 mb-4 text-14 text-ink-tertiary">{help}</div>
-      {adding && <div className="mb-4 rounded-8 border border-line-secondary bg-surface-secondary p-4">{renderAdd(() => setAdding(false))}</div>}
+      {adding && !readOnly && <div className="mb-4 rounded-8 border border-line-secondary bg-surface-secondary p-4">{renderAdd(() => setAdding(false))}</div>}
       <ResultBanner banner={action.alert} className="mb-3" />
       {children}
     </Card>

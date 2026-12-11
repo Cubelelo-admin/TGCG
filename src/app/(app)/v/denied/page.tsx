@@ -9,6 +9,7 @@ import SignOutButton from "../../admin/(protected)/SignOutButton";
 export default async function VolunteerDeniedPage() {
   const session = await getAdminSession();
   if (!session) redirect("/v/login");
+  if (session.role === "staff") redirect("/admin");
   if (session.role) redirect("/v");
 
   return (

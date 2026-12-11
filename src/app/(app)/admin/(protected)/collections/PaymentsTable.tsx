@@ -53,6 +53,7 @@ export function PaymentsTable({
   totalItems,
   filter,
   counts,
+  contact = true,
 }: {
   rows: PaymentRowView[];
   page: number;
@@ -60,6 +61,8 @@ export function PaymentsTable({
   totalItems: number;
   filter: PaymentKindFilter;
   counts: Record<PaymentKindFilter, number>;
+  /** The level's runner contact details (0058): off = no Name and POC columns (the server already blanked them). */
+  contact?: boolean;
 }) {
   const router = useRouter();
 
@@ -74,7 +77,7 @@ export function PaymentsTable({
     router.push(`/admin/collections${qs ? `?${qs}` : ""}`, { scroll: false });
   }
 
-  const columns: ColumnDef<PaymentRowView>[] = [
+  const allColumns: ColumnDef<PaymentRowView>[] = [
     {
       key: "date",
       header: "Date",
@@ -126,7 +129,7 @@ export function PaymentsTable({
         r.mode || r.reference || r.note ? (
           <span title={r.note ?? undefined} className={r.note ? "cursor-help" : undefined}>
             {r.mode ?? "—"}
-            {r.reference && <span className="block break-all font-mono text-10 text-ink-muted">{r.reference}</span>}
+            {r.reference && <span className="block break-all text-10 text-ink-muted">{r.reference}</span>}
           </span>
         ) : (
           <span className="text-ink-muted">—</span>
@@ -161,6 +164,7 @@ export function PaymentsTable({
       ),
     },
   ];
+  const columns = contact ? allColumns : allColumns.filter((c) => c.key !== "name" && c.key !== "poc");
 
   return (
     <div>
@@ -175,7 +179,7 @@ export function PaymentsTable({
         columns={columns}
         rows={rows}
         rowKey={(r) => r.key}
-        minWidth={1040}
+        minWidth={contact ? 1040 : 840}
         empty={<p className="py-10 text-center text-14 text-ink-muted">No payments of this type.</p>}
       />
       {totalItems > pageSize && (

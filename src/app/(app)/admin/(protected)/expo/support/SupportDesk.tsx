@@ -31,9 +31,15 @@ export default function SupportDesk({
   counts,
   log,
   me = "",
+  readOnly = false,
+  registrationsLink = true,
 }: {
   eventId: string;
   isAdmin?: boolean;
+  /** View on the Support desk (0058): every view without its writes. */
+  readOnly?: boolean;
+  /** The runner card's "Open in Registrations" (the level opens Registrations). */
+  registrationsLink?: boolean;
   /** "admin": four views, the view in the URL (?tab=support&view=…). "volunteer" (/v): Search and Remarks, in state. */
   surface?: "admin" | "volunteer";
   /** Admin: the view from the URL. */
@@ -96,9 +102,27 @@ export default function SupportDesk({
 
       <ResultBanner banner={banner} />
 
-      {shown === "search" && <SearchView eventId={eventId} isAdmin={isAdmin} stacked={!admin} onBanner={show} />}
-      {shown === "remarks" && <RemarksList eventId={eventId} isAdmin={isAdmin} stacked={!admin} onBanner={show} />}
-      {shown === "special" && <SpecialTasksPanel eventId={eventId} me={me} isAdmin={isAdmin} />}
+      {shown === "search" && (
+        <SearchView
+          eventId={eventId}
+          isAdmin={isAdmin}
+          stacked={!admin}
+          onBanner={show}
+          readOnly={readOnly}
+          registrationsLink={registrationsLink}
+        />
+      )}
+      {shown === "remarks" && (
+        <RemarksList
+          eventId={eventId}
+          isAdmin={isAdmin}
+          stacked={!admin}
+          onBanner={show}
+          readOnly={readOnly}
+          registrationsLink={registrationsLink}
+        />
+      )}
+      {shown === "special" && <SpecialTasksPanel eventId={eventId} me={me} isAdmin={isAdmin} readOnly={readOnly} />}
       {shown === "log" && (
         <Card title="Recent changes and rejected scans">
           <ExceptionLog rows={log ?? []} />
@@ -114,11 +138,15 @@ function SearchView({
   isAdmin,
   stacked,
   onBanner,
+  readOnly,
+  registrationsLink,
 }: {
   eventId: string;
   isAdmin: boolean;
   stacked: boolean;
   onBanner: (ok: boolean, message: string) => void;
+  readOnly: boolean;
+  registrationsLink: boolean;
 }) {
   const [term, setTerm] = useState("");
   // The term the shown results answer: after a change, the same search runs again.
@@ -209,6 +237,8 @@ function SearchView({
             eventId={eventId}
             runner={picked}
             isAdmin={isAdmin}
+            readOnly={readOnly}
+            registrationsLink={registrationsLink}
             onDone={(ok, message) => {
               onBanner(ok, message);
               void search(asked, true);

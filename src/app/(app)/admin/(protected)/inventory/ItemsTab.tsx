@@ -16,8 +16,11 @@ export default function ItemsTab({
   items,
   codes,
   heroCode,
+  readOnly = false,
 }: {
   eventId: string;
+  /** View on Inventory (0058): no item Edit, no learning a code. */
+  readOnly?: boolean;
   items: InvItemSetup[];
   codes: TshirtCode[];
   heroCode: string | null;
@@ -25,10 +28,10 @@ export default function ItemsTab({
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-start">
       <div className="xl:col-span-7">
-        <ItemsCard eventId={eventId} items={items} />
+        <ItemsCard eventId={eventId} items={items} readOnly={readOnly} />
       </div>
       <div className="xl:col-span-5">
-        <CodesCard eventId={eventId} codes={codes} heroCode={heroCode} />
+        <CodesCard eventId={eventId} codes={codes} heroCode={heroCode} readOnly={readOnly} />
       </div>
     </div>
   );
@@ -43,7 +46,7 @@ function countedBy(it: InvItemSetup): string {
   return "Counted";
 }
 
-function ItemsCard({ eventId, items }: { eventId: string; items: InvItemSetup[] }) {
+function ItemsCard({ eventId, items, readOnly }: { eventId: string; items: InvItemSetup[]; readOnly: boolean }) {
   const action = useAction("inventory");
   const [open, setOpen] = useState<string | null>(null);
   return (
@@ -60,7 +63,7 @@ function ItemsCard({ eventId, items }: { eventId: string; items: InvItemSetup[] 
               <td className={`${TD} tabular-nums text-ink-secondary`}>{it.lotSizes.length ? it.lotSizes.join(", ") : "—"}</td>
               <td className={`${TD} text-ink-secondary`}>{countedBy(it)}</td>
               <td className={`${TD} text-right`}>
-                {open !== it.item && (
+                {!readOnly && open !== it.item && (
                   <Button
                     size="sm"
                     onClick={() => {
@@ -74,7 +77,7 @@ function ItemsCard({ eventId, items }: { eventId: string; items: InvItemSetup[] 
                 )}
               </td>
             </tr>
-            {open === it.item && (
+            {!readOnly && open === it.item && (
               <tr>
                 <td colSpan={4} className="pb-4">
                   <ItemForm eventId={eventId} item={it} action={action} close={() => setOpen(null)} />
@@ -149,7 +152,17 @@ function ItemForm({ eventId, item, action, close }: { eventId: string; item: Inv
 type CodeKey = Size | "hero";
 
 /** A tile per T-shirt size and one for the SUPERHERO BIB; the picked tile's scan learns (or replaces) its code. */
-function CodesCard({ eventId, codes, heroCode }: { eventId: string; codes: TshirtCode[]; heroCode: string | null }) {
+function CodesCard({
+  eventId,
+  codes,
+  heroCode,
+  readOnly,
+}: {
+  eventId: string;
+  codes: TshirtCode[];
+  heroCode: string | null;
+  readOnly: boolean;
+}) {
   const action = useAction("inventory");
   const [pick, setPick] = useState<CodeKey>(() => (codes.find((c) => !c.code)?.size as Size | undefined) ?? "M");
   const tiles: { key: CodeKey; label: string; code: string | null; at: string | null }[] = [
@@ -191,12 +204,16 @@ function CodesCard({ eventId, codes, heroCode }: { eventId: string; codes: Tshir
           );
         })}
       </div>
-      <div className="mt-4">
-        <ScanInput label={label} onScan={learn} disabled={action.busy} />
-      </div>
-      <p className="mt-2 text-12 text-ink-muted">
-        Pick a tile, then scan one sample (a USB scanner, the camera, or type it). A new scan replaces a learned code.
-      </p>
+      {!readOnly && (
+        <>
+          <div className="mt-4">
+            <ScanInput label={label} onScan={learn} disabled={action.busy} />
+          </div>
+          <p className="mt-2 text-12 text-ink-muted">
+            Pick a tile, then scan one sample (a USB scanner, the camera, or type it). A new scan replaces a learned code.
+          </p>
+        </>
+      )}
       <ResultBanner banner={action.alert} className="mt-3" />
     </Card>
   );

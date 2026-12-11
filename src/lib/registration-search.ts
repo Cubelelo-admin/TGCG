@@ -29,8 +29,27 @@ export const SEARCH_FIELDS = {
 
 export type SearchField = keyof typeof SEARCH_FIELDS;
 
-export function parseSearchField(value: string | null | undefined): SearchField {
-  return value && value in SEARCH_FIELDS ? (value as SearchField) : "all";
+/** Search fields that are runner contact details (0058): gone when the level's contact details are off. */
+export const CONTACT_FIELDS: ReadonlySet<SearchField> = new Set<SearchField>(["name", "phone", "email", "poc", "dob", "kyc"]);
+const CONTACT_COLUMNS = new Set([
+  "full_name",
+  "email",
+  "poc_name",
+  "aadhar_number",
+  "pan_number",
+  "bank_name_location",
+  "bank_account_number",
+  "bank_ifsc",
+]);
+
+/** The field menu for a level (choice J). */
+export const searchFieldsFor = (contact: boolean) =>
+  Object.entries(SEARCH_FIELDS).filter(([k]) => contact || !CONTACT_FIELDS.has(k as SearchField)) as [SearchField, string][];
+
+/** A contact field in the URL reads as All fields when the level's contact details are off. */
+export function parseSearchField(value: string | null | undefined, contact = true): SearchField {
+  const field = value && value in SEARCH_FIELDS ? (value as SearchField) : "all";
+  return !contact && CONTACT_FIELDS.has(field) ? "all" : field;
 }
 
 const PAYMENT_STATUSES = ["pending", "paid", "failed", "refunded", "cancelled"];
@@ -92,15 +111,21 @@ const MATCH_NOTHING = "id.eq.00000000-0000-0000-0000-000000000000";
  * Matches in related tables (category name, booking code, category-change
  * POC/ref/note) are resolved to ids first, since PostgREST can't OR across
  * an embedded resource.
+ *
+ * contact = false (0058, choice J): the level can't see runner contact details, so the search skips them (names,
+ * emails, POC names, phone digits, Aadhar / PAN / bank, date of birth, the booking organiser): otherwise a search for
+ * a phone number would confirm whose it is.
  */
 export async function buildRegistrationSearchFilter(
   supabase: Supabase,
   eventId: string,
   rawTerm: string | null | undefined,
-  field: SearchField = "all"
+  field: SearchField = "all",
+  contact = true
 ): Promise<string | null> {
   const term = (rawTerm ?? "").trim().slice(0, 100);
   if (!term) return null;
+  if (!contact && CONTACT_FIELDS.has(field)) field = "all";
 
   const all = field === "all";
   const parts: string[] = [];
@@ -109,7 +134,7 @@ export async function buildRegistrationSearchFilter(
     // Exact (case-insensitive) — "XL" shouldn't also match XXL / XXXL.
     parts.push(`tshirt_size.ilike.${quote(term)}`);
   } else {
-    for (const col of all ? ALL_TEXT_COLUMNS : (TEXT_COLUMNS[field] ?? [])) {
+    for (const col of (all ? ALL_TEXT_COLUMNS : (TEXT_COLUMNS[field] ?? [])).filter((c) => contact || !CONTACT_COLUMNS.has(c))) {
       parts.push(ilike(col, term));
     }
   }
@@ -117,7 +142,7 @@ export async function buildRegistrationSearchFilter(
   // Phone / Aadhar / account numbers, ignoring spaces, dashes and a +91 prefix.
   const looksNumeric = /^[+\d\s().-]+$/.test(term);
   const digits = term.replace(/\D/g, "");
-  if (looksNumeric && digits.length >= 3) {
+  if (contact && looksNumeric && digits.length >= 3) {
     const phoneDigits = digits.length > 10 && digits.startsWith("91") ? digits.slice(-10) : digits;
     if (all || field === "phone") {
       parts.push(ilike("phone", phoneDigits), ilike("emergency_phone", phoneDigits));
@@ -125,12 +150,12 @@ export async function buildRegistrationSearchFilter(
     if (all || field === "kyc") {
       for (const col of DIGIT_COLUMNS.slice(2)) parts.push(ilike(col, digits));
     }
-  } else if (field === "phone") {
+  } else if (contact && field === "phone") {
     parts.push(ilike("phone", term), ilike("emergency_phone", term));
   }
 
   const date = parseDate(term);
-  if (date && (all || field === "dob")) parts.push(`date_of_birth.eq.${date}`);
+  if (contact && date && (all || field === "dob")) parts.push(`date_of_birth.eq.${date}`);
   if (date && all) {
     // Registered on that (IST) day.
     parts.push(
@@ -163,8 +188,8 @@ export async function buildRegistrationSearchFilter(
   if (all || field === "booking_code") {
     lookups.push(
       (async () => {
-        // "All fields" also matches the booking's organizer (who ran the checkout).
-        const columns = all ? ["booking_code", "organizer_full_name", "organizer_email"] : ["booking_code"];
+        // "All fields" also matches the booking's organizer (who ran the checkout), when contact details are on.
+        const columns = all && contact ? ["booking_code", "organizer_full_name", "organizer_email"] : ["booking_code"];
         const { data } = await supabase
           .from("registration_groups")
           .select("id")
@@ -186,7 +211,9 @@ export async function buildRegistrationSearchFilter(
             ? ["poc_name"]
             : field === "payment"
               ? ["reference", "note", "created_by"]
-              : ["poc_name", "reference", "note", "created_by", "from_category_name", "to_category_name"];
+              : ["poc_name", "reference", "note", "created_by", "from_category_name", "to_category_name"].filter(
+                  (c) => contact || c !== "poc_name"
+                );
         const { data, error } = await supabase
           .from("registration_adjustments")
           .select("registration_id")

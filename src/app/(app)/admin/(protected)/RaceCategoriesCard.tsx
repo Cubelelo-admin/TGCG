@@ -58,7 +58,17 @@ const when = (iso: string) =>
 const inr = (n: number) => Number(n).toLocaleString("en-IN");
 const TH = "bg-surface-secondary px-3 py-2 text-12 font-medium text-ink-tertiary";
 
-export default function RaceCategoriesCard({ categories, configHref }: { categories: Row[]; configHref?: string }) {
+export default function RaceCategoriesCard({
+  categories,
+  configHref,
+  readOnly = false,
+}: {
+  categories: Row[];
+  configHref?: string;
+  /** View on Configuration (0058): the states and the log, no Action column. */
+  readOnly?: boolean;
+}) {
+  const cols = readOnly ? 5 : 6;
   const router = useRouter();
   const [confirming, setConfirming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -127,10 +137,12 @@ export default function RaceCategoriesCard({ categories, configHref }: { categor
               <th className={`${TH} text-right`}>Price</th>
               <th className={`${TH} text-right`}>Sold</th>
               <th className={TH}>Public form</th>
-              <th className={TH}>Last change</th>
-              <th className={`${TH} pr-5`}>
-                <span className="sr-only">Action</span>
-              </th>
+              <th className={`${TH} ${readOnly ? "pr-5" : ""}`}>Last change</th>
+              {!readOnly && (
+                <th className={`${TH} pr-5`}>
+                  <span className="sr-only">Action</span>
+                </th>
+              )}
             </tr>
           </thead>
           {BANDS.map((band) => {
@@ -139,7 +151,7 @@ export default function RaceCategoriesCard({ categories, configHref }: { categor
             return (
               <tbody key={band.title}>
                 <tr>
-                  <td colSpan={6} className="border-t border-line-secondary bg-surface-secondary px-5 py-1.5 text-12 font-medium text-ink-tertiary">
+                  <td colSpan={cols} className="border-t border-line-secondary bg-surface-secondary px-5 py-1.5 text-12 font-medium text-ink-tertiary">
                     {band.title}
                   </td>
                 </tr>
@@ -162,30 +174,32 @@ export default function RaceCategoriesCard({ categories, configHref }: { categor
                             {fixed ? "Not on the form" : open ? "Open" : "Not available"}
                           </StatusPill>
                         </td>
-                        <td className="px-3 text-12 text-ink-tertiary">
+                        <td className={`px-3 text-12 text-ink-tertiary ${readOnly ? "pr-5" : ""}`}>
                           {!fixed && c.public_open_changed_by && c.public_open_changed_at
                             ? `${open ? "Opened" : "Made not available"} by ${c.public_open_changed_by.split("@")[0]} · ${when(c.public_open_changed_at)}`
                             : "—"}
                         </td>
-                        <td className="whitespace-nowrap py-2 pl-3 pr-5 text-right">
-                          {!fixed && !asking && (
-                            <Button
-                              size="sm"
-                              variant={open ? "red" : "green"}
-                              disabled={busy}
-                              onClick={() => {
-                                setBanner(null);
-                                setConfirming(c.id);
-                              }}
-                            >
-                              {open ? "Make not available" : "Open again"}
-                            </Button>
-                          )}
-                        </td>
+                        {!readOnly && (
+                          <td className="whitespace-nowrap py-2 pl-3 pr-5 text-right">
+                            {!fixed && !asking && (
+                              <Button
+                                size="sm"
+                                variant={open ? "red" : "green"}
+                                disabled={busy}
+                                onClick={() => {
+                                  setBanner(null);
+                                  setConfirming(c.id);
+                                }}
+                              >
+                                {open ? "Make not available" : "Open again"}
+                              </Button>
+                            )}
+                          </td>
+                        )}
                       </tr>
-                      {asking && (
+                      {asking && !readOnly && (
                         <tr>
-                          <td colSpan={6} className="px-5 pb-2.5">
+                          <td colSpan={cols} className="px-5 pb-2.5">
                             <div className="flex flex-wrap items-center gap-2 rounded-8 bg-tint-orange px-3 py-2">
                               <p className="min-w-0 flex-1 text-14 text-ink">
                                 {open

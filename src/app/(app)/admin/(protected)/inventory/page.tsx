@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/admin-auth";
+import { requirePage } from "@/lib/admin-auth";
 import Link from "next/link";
 import { getAdminEvent } from "@/lib/admin-event";
 import { listStations, loadHoleCounts, loadStock, loadStockSettings } from "@/lib/expo";
@@ -24,19 +24,21 @@ import InboundTab from "./InboundTab";
 import DesksTab from "./DesksTab";
 import StorageTab from "./StorageTab";
 import ItemsTab from "./ItemsTab";
+import { ViewTitle } from "../view-only";
 
 /**
  * Inventory (docs/inventory-page-design.md; was Kit → Stock & desks): what is in store, at the desks and on the
  * shelves, and the codes and labels behind it. Five tabs in the URL, each loading only its own data; a change reloads
- * the tab (router.refresh). The header's print station is this browser's, shared by every tab. Admins only. No runner
- * names or mobiles: codes, items and counts.
+ * the tab (router.refresh). The header's print station is this browser's, shared by every tab. Admins, and staff by
+ * their level (0058): at View no print station and no form (choice U). No runner names or mobiles: codes, items and
+ * counts.
  */
 export default async function InventoryPage({
   searchParams,
 }: {
   searchParams: Promise<{ tab?: string | string[]; list?: string | string[] }>;
 }) {
-  await requireAdmin();
+  const { readOnly } = await requirePage("inventory");
   const params = await searchParams;
   const tab = parseTab(params.tab);
   const { event } = await getAdminEvent();
@@ -49,15 +51,15 @@ export default async function InventoryPage({
   }
 
   return (
-    <InventoryPrintProvider eventId={event.id}>
+    <InventoryPrintProvider eventId={event.id} readOnly={readOnly}>
       <PageHeader
-        title="Inventory"
+        title={<ViewTitle title="Inventory" readOnly={readOnly} />}
         subtitle={<>{event.name}. What is in store, at the desks and on the shelves, and the codes and labels behind it.</>}
-        actions={<InventoryPrintPicker />}
+        actions={readOnly ? undefined : <InventoryPrintPicker />}
       />
       <TabBar active={tab} />
       <div className="mt-5">
-        <TabBody tab={tab} list={parseList(params.list)} eventId={event.id} />
+        <TabBody tab={tab} list={parseList(params.list)} eventId={event.id} readOnly={readOnly} />
       </div>
     </InventoryPrintProvider>
   );
@@ -87,7 +89,8 @@ function TabBar({ active }: { active: TabKey }) {
   );
 }
 
-async function TabBody({ tab, list, eventId }: { tab: TabKey; list: ListKey; eventId: string }) {
+async function TabBody({ tab, list, eventId, readOnly }: { tab: TabKey; list: ListKey; eventId: string; readOnly: boolean }) {
+  // Inbound and Storage read readOnly from the print provider (one switch with their print buttons).
   switch (tab) {
     case "inbound":
       return <InboundTab eventId={eventId} />;
@@ -98,7 +101,7 @@ async function TabBody({ tab, list, eventId }: { tab: TabKey; list: ListKey; eve
         listStations(eventId),
         loadHoleCounts(eventId),
       ]);
-      return <DesksTab eventId={eventId} settings={settings} stock={stock} stations={stations} holes={holes} />;
+      return <DesksTab eventId={eventId} settings={settings} stock={stock} stations={stations} holes={holes} readOnly={readOnly} />;
     }
     case "storage": {
       const [ready, locations, zones, folders, folderSize] = await Promise.all([
@@ -119,7 +122,7 @@ async function TabBody({ tab, list, eventId }: { tab: TabKey; list: ListKey; eve
         loadHeroCode(eventId),
       ]);
       if (!ready) return <NotReady />;
-      return <ItemsTab eventId={eventId} items={items} codes={codes} heroCode={heroCode} />;
+      return <ItemsTab eventId={eventId} items={items} codes={codes} heroCode={heroCode} readOnly={readOnly} />;
     }
     default: {
       const [ready, retail, desk, stock, folders, codes, heroCode] = await Promise.all([
@@ -138,6 +141,7 @@ async function TabBody({ tab, list, eventId }: { tab: TabKey; list: ListKey; eve
           retail={retail}
           stock={stock}
           figures={overviewFigures({ retail, desk, stock, folders, codes, heroCode })}
+          readOnly={readOnly}
         />
       );
     }

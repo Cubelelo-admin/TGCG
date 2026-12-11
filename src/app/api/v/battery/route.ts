@@ -20,7 +20,8 @@ const bodySchema = z.object({
 
 export async function POST(request: Request) {
   const session = await getAdminSession();
-  if (!session?.role) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // Staff (0058) don't use the volunteer app (choice W).
+  if (!session?.role || session.role === "staff") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

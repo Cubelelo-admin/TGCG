@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAdminSession } from "@/lib/admin-auth";
+import { requireApiPage } from "@/lib/admin-auth";
 import { saveWaGroupSettings } from "@/lib/app-settings";
 
 export const runtime = "nodejs";
@@ -17,10 +17,8 @@ const updateSchema = z.object({
 });
 
 export async function PATCH(request: Request) {
-  const session = await getAdminSession();
-  if (!session?.authorized) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const gate = await requireApiPage("configuration", "edit");
+  if (gate.refusal) return gate.refusal;
 
   const parsed = updateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

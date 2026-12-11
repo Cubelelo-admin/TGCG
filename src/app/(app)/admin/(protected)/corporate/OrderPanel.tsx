@@ -43,12 +43,15 @@ export default function OrderPanel({
   run,
   reload,
   closeHref,
+  readOnly = false,
 }: {
   eventId: string;
   order: CorpOrder;
   run: Run;
   reload: () => Promise<void>;
   closeHref: string;
+  /** View on Corporate (0058): no Pack first, SUPERHERO BIBs Save, Report short, Make top-up or Close short. */
+  readOnly?: boolean;
 }) {
   const open = o.status === "picking" || o.status === "ready";
   const [heroMsg, setHeroMsg] = useState<Answer | null>(null);
@@ -72,11 +75,16 @@ export default function OrderPanel({
           </div>
         </div>
 
-        {open && (
+        {open && !readOnly && (
           <div className="flex flex-wrap items-center gap-2">
             <PackFirst order={o} run={run} />
             <span className="text-12 text-ink-tertiary">Pack first orders are offered to pickers before the rest.</span>
           </div>
+        )}
+        {open && readOnly && o.packFirst !== null && (
+          <p>
+            <StatusPill tone="info">Pack first · {o.packFirst}</StatusPill>
+          </p>
         )}
 
         <Section title="Items · grey = packed, green = dropped in the zone">
@@ -113,15 +121,17 @@ export default function OrderPanel({
 
         {open && (
           <Section title="SUPERHERO BIBs">
-            <HeroesControl
-              key={`${o.id}:${o.heroes.due}`}
-              eventId={eventId}
-              order={o}
-              onSaved={(ok, message) => {
-                setHeroMsg({ ok, message });
-                if (ok) void reload();
-              }}
-            />
+            {!readOnly && (
+              <HeroesControl
+                key={`${o.id}:${o.heroes.due}`}
+                eventId={eventId}
+                order={o}
+                onSaved={(ok, message) => {
+                  setHeroMsg({ ok, message });
+                  if (ok) void reload();
+                }}
+              />
+            )}
             <p className="text-12 text-ink-tertiary">
               For the company&apos;s child runners. {fmt(o.heroes.due)} due · {fmt(o.heroes.packed)} packed.
             </p>
@@ -131,8 +141,10 @@ export default function OrderPanel({
 
         {o.status !== "cancelled" && (
           <Section title="Shorts">
-            <OrderShorts order={o} run={run} />
-            <p className="text-12 text-ink-tertiary">Close asks why there is no top-up. A top-up box goes out in the next part of the handover.</p>
+            <OrderShorts order={o} run={run} readOnly={readOnly} />
+            {!readOnly && (
+              <p className="text-12 text-ink-tertiary">Close asks why there is no top-up. A top-up box goes out in the next part of the handover.</p>
+            )}
           </Section>
         )}
 
@@ -241,7 +253,7 @@ function HeroesControl({
  * An order's shorts (0048, choices K, L, M): each with where it came from and when, and for an open one Make top-up
  * and Close (a reason in place, then Close short). Report short opens ShortForm, as at the desk.
  */
-function OrderShorts({ order, run }: { order: CorpOrder; run: Run }) {
+function OrderShorts({ order, run, readOnly }: { order: CorpOrder; run: Run; readOnly: boolean }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [reporting, setReporting] = useState(false);
@@ -293,6 +305,8 @@ function OrderShorts({ order, run }: { order: CorpOrder; run: Run }) {
                   <StatusPill tone={s.taskStatus === "done" ? "active" : "info"}>{s.taskStatus === "done" ? "Topped up" : "Top-up packing"}</StatusPill>
                 ) : s.status === "closed" ? (
                   <StatusPill tone="pending">Closed: {s.closedReason ?? ""}</StatusPill>
+                ) : readOnly ? (
+                  <StatusPill tone="warning">Open</StatusPill>
                 ) : closing !== s.id ? (
                   <>
                     <Button size="sm" variant="dark" disabled={busy} onClick={() => void act({ action: "topup", shortId: s.id })}>
@@ -312,7 +326,7 @@ function OrderShorts({ order, run }: { order: CorpOrder; run: Run }) {
                   </>
                 ) : null}
               </div>
-              {s.status === "open" && closing === s.id && (
+              {s.status === "open" && closing === s.id && !readOnly && (
                 <div className="mt-2 flex flex-wrap items-end gap-2">
                   <div className="min-w-[220px] flex-1">
                     <TextField
@@ -337,7 +351,7 @@ function OrderShorts({ order, run }: { order: CorpOrder; run: Run }) {
           ))}
         </ul>
       )}
-      {reporting ? (
+      {readOnly ? null : reporting ? (
         <ShortForm
           onSubmit={(s) => void report(s)}
           onCancel={() => {

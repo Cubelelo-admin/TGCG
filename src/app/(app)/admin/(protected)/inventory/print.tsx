@@ -15,6 +15,8 @@ interface InventoryPrint {
   eventId: string;
   print: PrintJobs;
   send: Send;
+  /** View on Inventory (0058): every print is a print-send (a write), so every print button renders nothing. */
+  readOnly: boolean;
 }
 
 const PrintContext = createContext<InventoryPrint | null>(null);
@@ -23,7 +25,15 @@ const PrintContext = createContext<InventoryPrint | null>(null);
  * One print station for the whole Inventory page (spec section 3). The header's picker, every tab's Print buttons
  * and the Inbound tab share this browser's station (tgcg-print-station) and one list of sent labels.
  */
-export function InventoryPrintProvider({ eventId, children }: { eventId: string; children: ReactNode }) {
+export function InventoryPrintProvider({
+  eventId,
+  readOnly = false,
+  children,
+}: {
+  eventId: string;
+  readOnly?: boolean;
+  children: ReactNode;
+}) {
   const print = usePrintJobs(eventId);
   const [station] = usePrintStation();
 
@@ -35,7 +45,7 @@ export function InventoryPrintProvider({ eventId, children }: { eventId: string;
     return alertFrom(res.ok, res.message ?? (res.ok ? "Sent" : "Try again"));
   };
 
-  return <PrintContext.Provider value={{ eventId, print, send }}>{children}</PrintContext.Provider>;
+  return <PrintContext.Provider value={{ eventId, print, send, readOnly }}>{children}</PrintContext.Provider>;
 }
 
 export function useInventoryPrint(): InventoryPrint {
@@ -62,8 +72,9 @@ export function PrintActions({
   refs: string[];
   setAlert: (a: Alert) => void;
 }) {
-  const { send } = useInventoryPrint();
+  const { send, readOnly } = useInventoryPrint();
   const [busy, setBusy] = useState(false);
+  if (readOnly) return null;
   return (
     <>
       <Button
@@ -90,8 +101,9 @@ export function PrintActions({
 
 /** One row's Print button. */
 export function RowPrint({ kind, code, setAlert }: { kind: PrintKind; code: string; setAlert: (a: Alert) => void }) {
-  const { send } = useInventoryPrint();
+  const { send, readOnly } = useInventoryPrint();
   const [busy, setBusy] = useState(false);
+  if (readOnly) return null;
   return (
     <Button
       size="sm"

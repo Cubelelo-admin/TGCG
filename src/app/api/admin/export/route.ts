@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/admin-auth";
+import { requireApiPage } from "@/lib/admin-auth";
+import { CONTACT_REFUSED, seesContact } from "@/lib/access";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getAdminEvent } from "@/lib/admin-event";
 import { buildRegistrationSearchFilter, parseSearchField } from "@/lib/registration-search";
@@ -53,9 +54,11 @@ function csvEscape(value: unknown): string {
 }
 
 export async function GET(request: Request) {
-  const session = await getAdminSession();
-  if (!session?.authorized) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const gate = await requireApiPage("registrations", "view");
+  if (gate.refusal) return gate.refusal;
+  // Export CSV goes with runner contact details, at View too (spec 3.4).
+  if (!seesContact(gate.session)) {
+    return NextResponse.json({ ok: false, error: CONTACT_REFUSED, message: CONTACT_REFUSED }, { status: 403 });
   }
 
   const { event } = await getAdminEvent();

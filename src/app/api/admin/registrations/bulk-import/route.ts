@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/admin-auth";
+import { requireApiPage } from "@/lib/admin-auth";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getBulkImportCategories } from "@/lib/catalog";
 import { CHILD_RUNNER_CATEGORY_NAME } from "@/lib/registration-schema";
@@ -24,10 +24,8 @@ type RowResult =
  * unlike the public /api/register flow.
  */
 export async function POST(request: Request) {
-  const session = await getAdminSession();
-  if (!session?.authorized) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const gate = await requireApiPage("registrations", "edit");
+  if (gate.refusal) return gate.refusal;
 
   const body = await request.json().catch(() => null);
   const rows = body?.rows as BulkRowFields[] | undefined;

@@ -6,10 +6,13 @@ import { getAdminSession } from "@/lib/admin-auth";
 import { ADMIN_EVENT_COOKIE } from "@/lib/admin-event";
 import { listAllEvents } from "@/lib/catalog";
 
-/** Admin header event switcher — remembers the chosen event for this browser. */
+/**
+ * Admin header event switcher — remembers the chosen event for this browser. Staff too (0058): it only picks which
+ * event they look at.
+ */
 export async function selectAdminEvent(formData: FormData) {
   const session = await getAdminSession();
-  if (!session?.authorized) return;
+  if (!session || (session.role !== "admin" && session.role !== "staff")) return;
 
   const slug = String(formData.get("event") ?? "");
   const events = await listAllEvents();

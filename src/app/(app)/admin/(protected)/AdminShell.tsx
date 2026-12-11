@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
-import { usePathname, useSearchParams } from "next/navigation";
-import { Icon, InstallPrompt, Popover, Sidebar, type IconName, type NavItemDef } from "@/components/ds";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Icon, InstallPrompt, Popover, Sidebar, StatusPill, type IconName, type NavItemDef } from "@/components/ds";
+import type { PageKey } from "@/lib/access";
 import EventSwitcher from "./EventSwitcher";
 import SignOutButton from "./SignOutButton";
 import AdminAlertsCard from "./AdminAlertsCard";
@@ -14,14 +15,15 @@ type NavEntry = { key: string; label: string; href: string; icon: IconName; sub?
 
 // One item per page, no sub-items. The Desk and Handover desk stations have no item: volunteers use them in the
 // volunteer app (/v), and admins open them from the Expo and Corporate headers. Support desk stands alone.
-// Pickers work in /v too. Configuration goes below the divider.
+// Pickers work in /v too. Configuration goes below the divider. Keys are the access page keys (src/lib/access.ts):
+// staff see only the items their level opens (0058).
 const NAV: NavEntry[] = [
   { key: "dashboard", label: "Dashboard", href: "/admin", icon: "dashboard" },
   { key: "registrations", label: "Registrations", href: "/admin/registrations", icon: "registrations" },
   { key: "inventory", label: "Inventory", href: "/admin/inventory", icon: "package" },
   { key: "corporate", label: "Corporate", href: "/admin/corporate", icon: "kit" },
   { key: "expo", label: "Expo", href: "/admin/expo", icon: "userCheck" },
-  { key: "expo-support", label: "Support desk", href: "/admin/expo?tab=support", icon: "warning" },
+  { key: "support", label: "Support desk", href: "/admin/expo?tab=support", icon: "warning" },
   { key: "floor", label: "Floor board", href: "/admin/kit/floor", icon: "eye" },
   { key: "labels", label: "Labels", href: "/admin/labels", icon: "label" },
 ];
@@ -87,6 +89,40 @@ function logoFor(collapsed: boolean) {
 }
 
 /**
+ * The layout (and so this shell: sidebar items, level pill) does not re-render on navigation (Next 16 docs, "Layouts
+ * and Pages"). After each in-app click, ask the server for the access fingerprint; if an admin changed this user's
+ * level meanwhile (or removed them), refresh once so the shell is drawn for the new level. Pages are checked on their
+ * own (requirePage), so this only keeps the shell honest. One small request per click; none on the first render.
+ */
+function useLevelSync(sig: string, place: string) {
+  const router = useRouter();
+  const current = useRef(sig);
+  useEffect(() => {
+    current.current = sig;
+  }, [sig]);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    let stale = false;
+    void fetch("/api/admin/access", { cache: "no-store" })
+      .then(async (res) => {
+        if (stale) return;
+        if (res.status === 401) return router.refresh();
+        if (!res.ok) return;
+        const { sig: now } = (await res.json()) as { sig: string | null };
+        if (!stale && now !== current.current) router.refresh();
+      })
+      .catch(() => undefined);
+    return () => {
+      stale = true;
+    };
+  }, [place, router]);
+}
+
+/**
  * Dock app frame for /admin: full-height Sidebar (255px, 54px rail when collapsed) and a 53px topbar
  * (event switcher on the left, account menu on the right) over a 16px-padded white content area.
  * Below md the sidebar becomes an overlay opened from the topbar's menu button.
@@ -94,21 +130,36 @@ function logoFor(collapsed: boolean) {
  */
 export default function AdminShell({
   email,
+  level,
+  isAdmin,
+  pages,
+  accessSig,
   events,
   selectedSlug,
   children,
 }: {
   email: string;
+  /** Staff: their level's name, shown as a grey pill by the email. null for admins. */
+  level: string | null;
+  /** The install prompt and the admin alerts are for admins only (spec 9.7). */
+  isAdmin: boolean;
+  /** The pages the level can open (admins: all). */
+  pages: PageKey[];
+  /** The access fingerprint the shell was drawn with (`accessSig` in lib/access.ts). */
+  accessSig: string;
   events: AdminEventOption[];
   selectedSlug: string | null;
   children: ReactNode;
 }) {
-  const nav = { top: NAV, bottom: BOTTOM_NAV };
+  const visible = (entries: NavEntry[]) => entries.filter((e) => pages.includes(e.key as PageKey));
+  const nav = { top: visible(NAV), bottom: visible(BOTTOM_NAV) };
   const brandName = "TGCG Admin";
   const pathname = usePathname();
   // The admin layout reads the session (cookies), so it is dynamic: no Suspense needed around useSearchParams.
-  const activeKey = activeKeyFor(pathname, useSearchParams().get("tab"));
+  const tab = useSearchParams().get("tab");
+  const activeKey = activeKeyFor(pathname, tab);
   const [collapsed, setCollapsed] = useState(false);
+  useLevelSync(accessSig, `${pathname}?${tab ?? ""}`);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
@@ -174,17 +225,21 @@ export default function AdminShell({
           <div className="min-w-0 flex-1">
             <EventSwitcher events={events} selectedSlug={selectedSlug} />
           </div>
-          <AccountMenu email={email} initial={initial} />
+          <AccountMenu email={email} level={level} initial={initial} />
         </header>
         <main className="min-w-0 flex-1 p-4 print:p-0">
-          <InstallPrompt
-            appId="admin"
-            appName="TGCG Admin"
-            description="Open the dashboard as its own app, from your taskbar, dock or home screen."
-            iconSrc="/app-icons/admin-192.png"
-            className="mb-4 print:hidden"
-          />
-          <AdminAlertsCard className="mb-4 print:hidden" />
+          {isAdmin && (
+            <>
+              <InstallPrompt
+                appId="admin"
+                appName="TGCG Admin"
+                description="Open the dashboard as its own app, from your taskbar, dock or home screen."
+                iconSrc="/app-icons/admin-192.png"
+                className="mb-4 print:hidden"
+              />
+              <AdminAlertsCard className="mb-4 print:hidden" />
+            </>
+          )}
           {children}
         </main>
       </div>
@@ -203,8 +258,11 @@ function Avatar({ initial, size }: { initial: string; size: number }) {
   );
 }
 
-/** Dock account menu: 24px avatar + name + chevron; opens a 322px panel with the user card and Sign out. */
-function AccountMenu({ email, initial }: { email: string; initial: string }) {
+/**
+ * Dock account menu: 24px avatar + name + chevron; opens a 322px panel with the user card and Sign out.
+ * Staff see their level as a grey pill beside the email (choice L).
+ */
+function AccountMenu({ email, level, initial }: { email: string; level: string | null; initial: string }) {
   return (
     <Popover
       align="right"
@@ -219,6 +277,11 @@ function AccountMenu({ email, initial }: { email: string; initial: string }) {
         >
           <Avatar initial={initial} size={24} />
           <span className="hidden max-w-[240px] truncate text-14 font-medium text-ink sm:inline">{email}</span>
+          {level && (
+            <span className="hidden sm:inline-flex">
+              <StatusPill tone="pending">{level}</StatusPill>
+            </span>
+          )}
           <Icon name={open ? "chevronUp" : "chevronDown"} size={14} className="text-ink" />
         </button>
       )}
@@ -230,6 +293,11 @@ function AccountMenu({ email, initial }: { email: string; initial: string }) {
             <div className="ml-1.5 min-w-0">
               <p className="text-12 text-ink-tertiary">Signed in as</p>
               <p className="truncate text-14 font-medium text-ink">{email}</p>
+              {level && (
+                <span className="mt-1 inline-flex">
+                  <StatusPill tone="pending">{level}</StatusPill>
+                </span>
+              )}
             </div>
           </div>
           <div className="my-1.5 h-px bg-line-secondary" />
