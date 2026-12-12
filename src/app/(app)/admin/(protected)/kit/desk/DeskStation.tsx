@@ -160,7 +160,7 @@ export default function DeskStation({
   usePoll(refreshBoard, 3000, fixed || station !== null);
   // 0053 (choice D, H): the desk rings while any of its alerts rings; "accepted it 1:24 ago" counts every second.
   useRinging(alerts.some((a) => a.ringing));
-  usePoll(async () => setNow(Date.now()), 1000, alerts.some((a) => a.kind === "overdue" && !a.ended));
+  usePoll(async () => setNow(Date.now()), 1000, alerts.some((a) => (a.kind === "overdue" || a.kind === "unanswered") && !a.ended));
 
   async function alertAction(a: KitAlert, action: "alert-seen" | "alert-release") {
     setBusy(true);

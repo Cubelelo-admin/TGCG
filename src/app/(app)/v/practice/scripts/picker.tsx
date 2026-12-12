@@ -7,7 +7,7 @@ import type { Step } from "../../../admin/(protected)/kit/picker/steps";
 import { chime } from "../../../admin/(protected)/kit/sound";
 import { PRETEND, type Pretend } from "../practice-codes";
 import type { Coach, RunContext, Script } from "../script";
-import AlarmWait from "./AlarmWait";
+import AlarmWait, { RingStopper, stopRing } from "./AlarmWait";
 import { SHIRTS, bibTask, teeTask } from "./data";
 
 /*
@@ -198,11 +198,13 @@ export const PICKER_SCRIPT: Script<PickerRun> = {
     // 3: the offer rings (choice I)
     {
       say: () => "A task rings: tap Accept",
-      why: () => "Accept it quickly. If you don't, it goes to the next picker.",
+      why: () => "Accept it quickly: it rings until you accept or decline, and after a minute the supervisor is told.",
       ring: true,
       tick: true,
       render: (ctx) => (
         <div className="flex flex-col gap-4">
+          {/* Leave on this step stops the server's ringing (0060). */}
+          <RingStopper />
           <StationCard
             active
             onToggle={() => ctx.coach({ head: "Pause:", text: "for real it hands the ringing task back. Here, tap Accept." })}
@@ -210,10 +212,11 @@ export const PICKER_SCRIPT: Script<PickerRun> = {
           <OfferCard
             task={teeTask("offered", 0)}
             notMine={false}
-            secondsLeft={Math.max(20, 60 - Math.floor((ctx.now - ctx.since) / 1000))}
+            ringingFor={Math.max(0, Math.floor((ctx.now - ctx.since) / 1000))}
             busy={false}
             onAccept={() => {
-              // The practice notification, if it is still in the tray (decision 11).
+              // The server's ringing (0060), and the practice notifications still in the tray (decision 11).
+              stopRing();
               void closeNotifications("/v", "practice-ring");
               ctx.next();
             }}

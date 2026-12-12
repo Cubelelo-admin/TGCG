@@ -781,6 +781,9 @@ export interface PickerTask {
   /** superhero (0049): a corporate SUPERHERO BIB task, offered to BIB pickers. */
   kind: PickerTaskKind;
   status: "offered" | "accepted";
+  /** When the offer was made: the offer card's Ringing timer (0060). */
+  offeredAt: string | null;
+  /** Null since 0060: an offer stands until it is accepted, declined or released. */
   offerExpiresAt: string | null;
   orderCode: string;
   /** expo: bins and a pigeonhole. corporate (0047): the packing screen loads the task from the corporate API. */
@@ -852,7 +855,7 @@ export async function loadPickerState(eventId: string, email: string): Promise<P
   const { data: task } = await supabase
     .from("kit_tasks")
     .select(
-      "id, kind, status, offer_expires_at, order_id, kit_orders!kit_tasks_order_id_fkey!inner(code, kind, kit_group, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label)), kit_order_lines!kit_order_lines_task_id_fkey(id, bin_code, size, status, opened_at, picked_at, registrations(bib_number))"
+      "id, kind, status, offered_at, offer_expires_at, order_id, kit_orders!kit_tasks_order_id_fkey!inner(code, kind, kit_group, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label)), kit_order_lines!kit_order_lines_task_id_fkey(id, bin_code, size, status, opened_at, picked_at, registrations(bib_number))"
     )
     .eq("id", picker.current_task_id)
     .maybeSingle();
@@ -896,6 +899,7 @@ export async function loadPickerState(eventId: string, email: string): Promise<P
       id: task.id,
       kind: task.kind as PickerTaskKind,
       status: task.status,
+      offeredAt: task.offered_at,
       offerExpiresAt: task.offer_expires_at,
       orderCode: order.code,
       orderKind: "corporate",
@@ -958,6 +962,7 @@ export async function loadPickerState(eventId: string, email: string): Promise<P
     id: task.id,
     kind: task.kind as PickerTaskKind,
     status: task.status,
+    offeredAt: task.offered_at,
     offerExpiresAt: task.offer_expires_at,
     orderCode: order.code,
     orderKind: "expo",

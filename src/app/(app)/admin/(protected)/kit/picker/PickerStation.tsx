@@ -135,13 +135,13 @@ export default function PickerStation({
     // An offer that moved on (accepted, declined, ran out) leaves no notification behind (0053, choice J).
     if (next.task?.status !== "offered" && offerShown.current) void closeNotifications(pushScope(), "offer-");
     offerShown.current = next.task?.status === "offered";
-    // Paused by the server: an offer ran out, or the supervisor released the task. (Items removed:
+    // Paused by the server: the supervisor released the task (0060: offers no longer run out). (Items removed:
     // the note says so instead.)
     if (wasActive.current && next.picker && !next.picker.active && !busy && !pausedByMe.current && !itemsRemoved) {
       showBanner({
         tone: "warn",
         title: "You were paused",
-        text: "An offer ran out or the supervisor took the task back. Tap Start when you're ready again.",
+        text: "The supervisor took the task back. Tap Start when you're ready again.",
       });
     }
     // Restock refilled a bin this picker flagged.
@@ -160,13 +160,13 @@ export default function PickerStation({
     setState(next);
   }
   usePoll(refresh, 2000);
-  // A 1 s tick for the countdown between polls.
+  // A 1 s tick for the Ringing timer between polls.
   usePoll(async () => setNow(Date.now()), 1000, state?.task?.status === "offered");
 
-  // 0053 (choice D): the offer card rings until Accept or Decline (or the offer goes); Active keeps the screen awake,
-  // so the 2 s poll keeps running. A push from the service worker polls at once.
+  // 0053 (choice D): the offer card rings until Accept or Decline; since 0060 an offer has no end (only a supervisor's
+  // Release takes it away). Active keeps the screen awake, so the 2 s poll keeps running. A push polls at once.
   const offered = state?.task?.status === "offered" ? state.task : null;
-  useRinging(!!offered && !busy && secondsLeft(offered.offerExpiresAt, now + offset) > 0);
+  useRinging(!!offered && !busy);
   useWakeLock(state?.picker?.active ?? false);
   const refreshRef = useRef(refresh);
   useEffect(() => {
@@ -366,7 +366,7 @@ export default function PickerStation({
           task={task}
           // An expo task's kind is an expo item; only a corporate task can be a SUPERHERO BIB (0049).
           notMine={!task.corp && !(mySpecialties as readonly string[]).includes(task.kind)}
-          secondsLeft={secondsLeft(task.offerExpiresAt, now + offset)}
+          ringingFor={ringingFor(task.offeredAt, now + offset)}
           busy={busy}
           onAccept={() => act({ action: "accept", taskId: task.id }, "done", "Accepted")}
           onDecline={() => act({ action: "decline", taskId: task.id }, "note")}
@@ -381,15 +381,18 @@ function pushScope(): PushScope {
   return window.location.pathname.startsWith("/admin") ? "/admin" : "/v";
 }
 
-function secondsLeft(expiresAt: string | null, serverNow: number) {
-  if (!expiresAt) return 0;
-  return Math.max(0, Math.ceil((Date.parse(expiresAt) - serverNow) / 1000));
+/** Seconds since the offer was made, on the server's clock (0060). */
+function ringingFor(offeredAt: string | null, serverNow: number) {
+  if (!offeredAt) return 0;
+  return Math.max(0, Math.floor((serverNow - Date.parse(offeredAt)) / 1000));
 }
+
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 export function OfferCard({
   task,
   notMine,
-  secondsLeft,
+  ringingFor,
   busy,
   onAccept,
   onDecline,
@@ -397,7 +400,8 @@ export function OfferCard({
   task: PickerTask;
   /** Overflow: a task for an item this picker wasn't given, sent because it waited over 90 s. */
   notMine: boolean;
-  secondsLeft: number;
+  /** Seconds since the offer was made: an offer rings until Accept or Decline (0060). Red from 60 s. */
+  ringingFor: number;
   busy: boolean;
   onAccept: () => void;
   onDecline: () => void;
@@ -432,8 +436,8 @@ export function OfferCard({
           </div>
         )}
         <div className="text-right">
-          <p className={`font-mono text-32 font-semibold tabular-nums ${secondsLeft <= 15 ? "text-[#D92D20]" : "text-ink"}`}>{secondsLeft}s</p>
-          <p className="text-12 text-ink-tertiary">to accept</p>
+          <p className={`text-32 font-semibold tabular-nums ${ringingFor >= 60 ? "text-[#D92D20]" : "text-ink"}`}>{mmss(ringingFor)}</p>
+          <p className="text-12 text-ink-tertiary">Ringing</p>
         </div>
       </div>
       {notMine && (
@@ -443,7 +447,7 @@ export function OfferCard({
         />
       )}
       <div className="mt-5 grid grid-cols-[2fr_1fr] gap-2">
-        <Button variant="dark" onClick={onAccept} disabled={busy || secondsLeft === 0} className="h-14! text-18!">
+        <Button variant="dark" onClick={onAccept} disabled={busy} className="h-14! text-18!">
           <Icon name="check" size={20} />
           Accept
         </Button>

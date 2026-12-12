@@ -4,7 +4,8 @@
  */
 export interface KitAlert {
   id: string;
-  kind: "declined" | "overdue";
+  /** unanswered (0060): an offer that rang alert_after_s with no answer. */
+  kind: "declined" | "overdue" | "unanswered";
   /** A declined alert: the task had been accepted (the picker gave it back). */
   givenBack: boolean;
   orderId: string;
@@ -17,7 +18,7 @@ export interface KitAlert {
   /** The picker who declined or is slow. */
   picker: string | null;
   raisedAt: string;
-  /** Over-60 s: when the task was accepted. */
+  /** Over-60 s: when the task was accepted. Not answered: when the offer was made. */
   startedAt: string | null;
   rings: number;
   seenLabel: string | null;

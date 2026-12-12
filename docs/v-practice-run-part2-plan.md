@@ -461,9 +461,9 @@ The volunteer path (a real push to a locked phone) can't be checked here: Task 9
 
 ### Task 9: Push 1 commit and push (after the user's yes)
 
-- [ ] **Step 1:** Show `git status` and the diff summary; ask the user.
-- [ ] **Step 2:** `git fetch` and `git log HEAD..origin/main --oneline`; if main moved, `git pull --rebase` and run Task 7 Steps 1–3 again.
-- [ ] **Step 3:** Commit (only these files; the spec and this plan go in this first commit):
+- [x] **Step 1:** Show `git status` and the diff summary; ask the user.
+- [x] **Step 2:** `git fetch` and `git log HEAD..origin/main --oneline`; if main moved, `git pull --rebase` and run Task 7 Steps 1–3 again.
+- [x] **Step 3:** Commit (only these files; the spec and this plan go in this first commit):
 
 ```bash
 git add docs/v-practice-run-part2-design.md docs/v-practice-run-part2-plan.md \
@@ -476,7 +476,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 git push
 ```
 
-- [ ] **Step 4:** Check the Vercel deploy is READY; on the live site as an admin, `/v?as=picker` reaches step 2 and rings in the app after ~10 s (read only).
+- [x] **Step 4:** Check the Vercel deploy is READY; on the live site as an admin, `/v?as=picker` reaches step 2 and rings in the app after ~10 s (read only).
 - [ ] **Step 5 (the user, production, spec 12.5):** a test picker volunteer on a real phone: Start → lock the phone → it rings within about 10 s with the screen off → tap → the run is still there at Accept, "It rang:". Then with alerts off on that phone: the in-app ring and "Your phone didn't ring". Then remove the test volunteer.
 
 ---
@@ -3488,3 +3488,5 @@ git push
 | 11 Dec | Task 7 Step 3: `next build --webpack` succeeds; `/api/v/practice/ring` in the route table as ƒ |
 | 11 Dec | Task 8 (Claude in Chrome, admin, `localhost:3000`, fetch wrapper): 1 `/v?as=picker` → menu **Practice run · 3 min** → Begin → Start → "Step 2 of 8", the phone card with its three lines; about 10 s later step 3, the offer rings, coaching "**Admin preview:** the task rings in the app only." (bold head); no request to `/api/v/practice*`; Accept → step 4, then Pretend scans, Pause, Finish practice → "Admin preview: not saved."; 2 Leave (✕) on step 2, 13 s later no dialog, no practice request; 3 the route as an admin → 200, `{ok:true, push:false}`, `Cache-Control: no-store`; 4 the real station under the run kept polling (`picker-state`), no console errors, no server errors; 5 390 px (same-origin iframe): step 2 card, scrollWidth 386 = clientWidth, no sideways scroll |
 | 11 Dec | Not read only in Task 8: Claude's first Start click (matched by text, outside the dialog) hit the **real** picker station's Start, sending `set-active` (active: true) for the admin's account on production. Claude clicked the real Pause straight after (`set-active` false); a reload showed "You're paused", as before. Later clicks stayed inside the practice dialog |
+| 11 Dec | Task 9 Steps 1–3: the user said yes; `git fetch`: main had not moved; committed and pushed 20cf6ef (with the spec and this plan) |
+| 11 Dec | Task 9 Step 4: the Vercel production deploy of 20cf6ef is READY on www.tgcg.run. Live, as an admin (read only, clicks inside the practice dialog only): `/v?as=picker` → **Practice run · 3 min** → Begin → Start → "Step 2 of 8" and the phone card; about 11 s later "Step 3 of 8" with "Admin preview: the task rings in the app only."; no request to `/api/v/practice*`; Leave (✕) → the station still "You're paused"; no console errors. Next: Task 9 Step 5 (the user, a real phone) |

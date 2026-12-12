@@ -116,12 +116,16 @@ export async function sendTestRing(email: string, endpoint?: string): Promise<{ 
 }
 
 /**
- * The picker practice's alarm (docs/v-practice-run-part2-design.md 6.1): one push that looks like a real offer, with
+ * The picker practice's alarm (docs/v-practice-run-part2-design.md 6.1): a push that looks like a real offer, with
  * "· practice" at the end, to each of this email's volunteer-app phones (app 'v', never the admin app; decision 6).
- * The phones are read now, so the route can answer at once; send() rings them (the route calls it in after(), 10 s
- * later) and reports each endpoint to kit_push_result, as the test ring does. No kit table is touched.
+ * The phones are read now, so the route can answer at once; send(n) rings them with ring n's own tag (0060, choice C:
+ * the route rings every 5 s until the phone stops it) and reports each endpoint to kit_push_result, as the test ring
+ * does. No kit table is touched.
  */
-export async function practiceRing(email: string, url: string): Promise<{ phones: number; send: () => Promise<void> }> {
+export async function practiceRing(
+  email: string,
+  url: string,
+): Promise<{ phones: number; send: (n: number) => Promise<void> }> {
   const none = { phones: 0, send: async () => undefined };
   if (!pushReady) return none;
   const { data, error } = await createServiceClient()
@@ -137,24 +141,55 @@ export async function practiceRing(email: string, url: string): Promise<{ phones
     endpoint: r.endpoint as string,
     p256dh: r.p256dh as string,
     auth: r.auth as string,
-    ttl: 30,
+    ttl: 10,
     payload: {
       kind: "practice",
       title: "New T-shirt task",
-      body: "K-0417 · Desk B. Open the app to accept: 58 s left · practice",
-      tag: "practice-ring",
+      body: "K-0417 · Desk B. Open the app to accept or decline · practice",
       renotify: true,
       url,
     },
   }));
   return {
     phones: sends.length,
-    send: async () => {
-      const outcomes = await sendAll(sends);
+    send: async (n) => {
+      const outcomes = await sendAll(sends.map((s) => ({ ...s, payload: { ...s.payload, tag: `practice-ring-${n}` } })));
       // One line per ring so a real-phone try shows its answer in the logs (gone = the push service said 404/410).
-      console.log("practice ring:", sends.map((s, i) => `${s.endpoint.split("/")[2] ?? "?"} ${outcomes[i] ?? "not sent"}`).join(", "));
+      console.log(
+        `practice ring ${n}:`,
+        sends.map((s, i) => `${s.endpoint.split("/")[2] ?? "?"} ${outcomes[i] ?? "not sent"}`).join(", "),
+      );
     },
   };
+}
+
+/**
+ * The practice ring's run (0060, choice K): a new run for this email. Answers its key (the start time), or null when
+ * 0060 isn't applied yet (PGRST202) or the call failed: then the route rings once, as before 0060.
+ */
+export async function practiceRingStart(email: string): Promise<string | null> {
+  const { data, error } = await createServiceClient().rpc("kit_practice_ring_start", { p_email: email });
+  if (error) {
+    if (error.code !== "PGRST202") console.error("kit_practice_ring_start failed", error);
+    return null;
+  }
+  return typeof data === "string" ? data : null;
+}
+
+/** True while that run is the email's latest, not stopped and under 75 s old. An error stops the ringing. */
+export async function practiceRingLive(email: string, started: string): Promise<boolean> {
+  const { data, error } = await createServiceClient().rpc("kit_practice_ring_live", {
+    p_email: email,
+    p_started: started,
+  });
+  if (error) console.error("kit_practice_ring_live failed", error);
+  return data === true;
+}
+
+/** The phone accepted, or left the practice: the run's next check stops the ringing. */
+export async function practiceRingStop(email: string): Promise<void> {
+  const { error } = await createServiceClient().rpc("kit_practice_ring_stop", { p_email: email });
+  if (error && error.code !== "PGRST202") console.error("kit_practice_ring_stop failed", error);
 }
 
 /** How a Seen shows: "Desk A" for a desk volunteer, the person's name (or user ID) for anyone else. */

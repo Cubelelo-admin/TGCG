@@ -7,8 +7,9 @@ import type { TaskKind } from "@/lib/expo";
 import { KIND_LABEL, elapsed } from "./expo-client";
 
 /*
- * Declined and over-60 s alerts (0053, choices F-I) as red cards: the push's title, what happened (live), Seen and,
- * on an over-60 s alert, Release with an inline confirm. The desk screen shows its own desk's; the floor board all.
+ * Declined, over-60 s and (0060) not answered alerts (0053, choices F-I) as red cards: the push's title, what happened
+ * (live), Seen and, on an over-60 s or not answered alert, Release with an inline confirm. The desk screen shows its
+ * own desk's; the floor board all.
  */
 
 const taskLabel = (k: string) => KIND_LABEL[k as TaskKind] ?? k;
@@ -17,6 +18,9 @@ export function alertLine(a: KitAlert, now: number): string {
   const who = a.picker ?? "A picker";
   if (a.kind === "declined") {
     return `${who} ${a.givenBack ? "gave it back" : "declined it"}: ${a.ended ? "taken again" : "back in the queue"}`;
+  }
+  if (a.kind === "unanswered") {
+    return a.startedAt ? `${who} hasn't answered: ringing ${elapsed(a.startedAt, now)}` : `${who} hasn't answered`;
   }
   return a.startedAt ? `${who} accepted it ${elapsed(a.startedAt, now)} ago` : `${who} accepted it`;
 }
@@ -42,7 +46,7 @@ export default function AlertCards({
   return (
     <div className="flex flex-col gap-2" role="alert">
       {alerts.map((a) => {
-        const canRelease = a.kind === "overdue" && !a.ended && !readOnly;
+        const canRelease = (a.kind === "overdue" || a.kind === "unanswered") && !a.ended && !readOnly;
         return (
           <div key={a.id} className="rounded-12 border border-[#FDA29B] bg-tint-red px-4 py-3">
             <div className="flex flex-wrap items-start gap-3">

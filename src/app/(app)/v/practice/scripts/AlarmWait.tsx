@@ -6,8 +6,10 @@ import { onPush } from "@/lib/push-listen";
 import type { Coach } from "../script";
 
 /*
- * The picker practice's alarm (docs/v-practice-run-part2-design.md 2.2): ask the server for one real push, then wait
- * for it with the phone locked. The coaching says how it went. Its only request: POST /api/v/practice/ring.
+ * The picker practice's alarm (docs/v-practice-run-part2-design.md 2.2): ask the server for a real push, then wait
+ * for it with the phone locked. The coaching says how it went. Since 0060 the server keeps ringing every 5 s (60 s at
+ * most) until the phone stops it: on Accept (stopRing), or when the alarm steps go without one (Leave). Its only
+ * request: POST /api/v/practice/ring ({ url } to start, { stop: true } to stop).
  */
 
 /** The server rings this long after the ask; with no push to come, the app rings after the same wait (decision 3). */
@@ -28,7 +30,46 @@ export const PREVIEW_RING: Coach = { head: "Admin preview:", text: "the task rin
 /** The ask in flight. React's dev double effect mounts twice: a second mount within 2 s reuses it (choice E). */
 let lastAsk: { at: number; push: Promise<boolean> } | null = null;
 
-/** Asks for one ring. True = a push is coming; false = none can come (push off, no subscription, an error). */
+/** A stop waiting for a remount: React's dev double effect unmounts and mounts at once, which must not stop it. */
+let pendingStop: ReturnType<typeof setTimeout> | null = null;
+
+/** Stops the server's ringing, once, if this page asked for one. Never in a preview (it never asks). */
+export function stopRing() {
+  if (pendingStop) clearTimeout(pendingStop);
+  pendingStop = null;
+  if (!lastAsk) return;
+  lastAsk = null;
+  void fetch("/api/v/practice/ring", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ stop: true }),
+  }).catch(() => undefined);
+}
+
+/** On unmount: stop soon, unless the same card mounts again first (dev) or the next alarm step takes over. */
+function stopSoon() {
+  if (pendingStop) clearTimeout(pendingStop);
+  pendingStop = setTimeout(stopRing, 500);
+}
+
+function keepRinging() {
+  if (pendingStop) clearTimeout(pendingStop);
+  pendingStop = null;
+}
+
+/**
+ * Picker step 3 draws this beside the ringing offer card: leaving the step any way but Accept (Leave) stops the
+ * server's ringing. Accept stops it at once (stopRing). Draws nothing.
+ */
+export function RingStopper() {
+  useEffect(() => {
+    keepRinging();
+    return stopSoon;
+  }, []);
+  return null;
+}
+
+/** Asks for the rings. True = a push is coming; false = none can come (push off, no subscription, an error). */
 function askRing(): Promise<boolean> {
   const at = Date.now();
   if (lastAsk && at - lastAsk.at < 2_000) return lastAsk.push;
@@ -53,6 +94,7 @@ export default function AlarmWait({ preview, onRing }: { preview: boolean; onRin
   });
 
   useEffect(() => {
+    keepRinging();
     let done = false;
     const ring = (c: Coach) => {
       if (done) return;
@@ -91,6 +133,8 @@ export default function AlarmWait({ preview, onRing }: { preview: boolean; onRin
     });
 
     return () => {
+      // Gone before it rang (Leave): stop the server's ringing. After it rang, step 3's RingStopper takes over.
+      if (!done) stopSoon();
       done = true;
       document.removeEventListener("visibilitychange", onVisibility);
       stopListening();

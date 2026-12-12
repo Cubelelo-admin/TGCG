@@ -14,7 +14,7 @@ import AlertSettings from "./AlertSettings";
 
 /*
  * The Expo floor board (0053, choice Q), as the mockup draws it: six figures and six pages. Needs attention holds the
- * declined and over-60 s alerts (Seen, Release: they ring until Seen) and what the board works out itself (low floor
+ * declined, over-60 s and not answered (0060) alerts (Seen, Release: they ring until Seen) and what the board works out itself (low floor
  * counts with the stock box to take, desks with no free pigeonhole, tasks nobody takes, ready orders not handed
  * over, empty bins): those leave when fixed and have no Seen (choice S). BIB numbers only, never runner names.
  */
@@ -377,7 +377,7 @@ function findIssues(board: Board, extra: FloorExtra | null, alerts: KitAlert[], 
           ? "No picker is active"
           : free.length === 0
             ? "Every active picker is busy"
-            : "Free pickers declined it or let it lapse";
+            : "Free pickers declined it";
         out.push({
           key: `queued:${t.id}`,
           red: false,
@@ -508,22 +508,28 @@ function Attention({
         {alerts.map((a) => {
           const who = a.picker ?? "a picker";
           const overdue = a.kind === "overdue";
-          const canRelease = overdue && !a.ended && !readOnly;
+          // 0060: an offer ringing alert_after_s with no answer.
+          const unanswered = a.kind === "unanswered";
+          const canRelease = (overdue || unanswered) && !a.ended && !readOnly;
           return (
             <li key={a.id} className="rounded-8 bg-tint-red">
               <div className={row}>
-                <StatusPill tone="expired">{overdue ? `Over ${alertSeconds(a)} s` : "Declined"}</StatusPill>
+                <StatusPill tone="expired">{overdue ? `Over ${alertSeconds(a)} s` : unanswered ? "Not answered" : "Declined"}</StatusPill>
                 <div className="min-w-0 flex-1">
                   <p className="text-14 font-semibold text-ink">
                     {a.orderCode} · {taskLabel(a.taskKind)} task{" "}
-                    {overdue ? `with ${who}, not done` : `${a.givenBack ? "given back" : "declined"} by ${who}`}
+                    {overdue
+                      ? `with ${who}, not done`
+                      : unanswered
+                        ? `offered to ${who}, not answered`
+                        : `${a.givenBack ? "given back" : "declined"} by ${who}`}
                   </p>
                   <p className="text-12 text-ink-secondary">
                     Desk {a.station}
                     {a.hole ? `, pigeonhole ${a.hole}` : ""}.{" "}
-                    {overdue ? "Accepted" : a.ended ? "Taken again" : "Back in the queue"} ·{" "}
+                    {overdue ? "Accepted" : unanswered ? "Offered" : a.ended ? "Taken again" : "Back in the queue"} ·{" "}
                     <span className="font-mono font-semibold tabular-nums text-ink">
-                      {elapsed((overdue ? a.startedAt : null) ?? a.raisedAt, now)}
+                      {elapsed((overdue || unanswered ? a.startedAt : null) ?? a.raisedAt, now)}
                     </span>
                   </p>
                 </div>
@@ -626,6 +632,7 @@ function Desks({
         const deskAlerts = alerts.filter((a) => a.station === c.station);
         const overdue = deskAlerts.filter((a) => a.kind === "overdue");
         const declined = deskAlerts.filter((a) => a.kind === "declined");
+        const unanswered = deskAlerts.filter((a) => a.kind === "unanswered");
         const deskIssues = issues.filter((i) => i.station === c.station);
         const bagLow = !!bag && bag.count < bag.threshold;
         const noFree = c.total > 0 && c.free === 0;
@@ -634,19 +641,22 @@ function Desks({
         let pill = "All clear";
         let note = picking + readyOrders.length === 0 ? "Nothing waiting" : "All moving";
         let noteCls = "bg-tint-green text-on-tint-green";
-        if (overdue.length || declined.length) {
+        if (overdue.length || declined.length || unanswered.length) {
           tone = "expired";
           pill = [
             overdue.length > 0 && `${overdue.length} over ${alertSeconds(overdue[0])} s`,
+            unanswered.length > 0 && `${unanswered.length} not answered`,
             declined.length > 0 && `${declined.length} declined`,
           ]
             .filter(Boolean)
             .join(" · ");
-          const a = overdue[0] ?? declined[0];
+          const a = overdue[0] ?? unanswered[0] ?? declined[0];
           note =
             a.kind === "overdue"
               ? `${taskLabel(a.taskKind)} task of ${a.orderCode} with ${a.picker ?? "a picker"} for ${a.startedAt ? elapsed(a.startedAt, now) : "–"}`
-              : `${taskLabel(a.taskKind)} task of ${a.orderCode} ${a.givenBack ? "given back" : "declined"}: ${a.ended ? "taken again" : "back in the queue"}`;
+              : a.kind === "unanswered"
+                ? `${taskLabel(a.taskKind)} task of ${a.orderCode} offered to ${a.picker ?? "a picker"} for ${a.startedAt ? elapsed(a.startedAt, now) : "–"}`
+                : `${taskLabel(a.taskKind)} task of ${a.orderCode} ${a.givenBack ? "given back" : "declined"}: ${a.ended ? "taken again" : "back in the queue"}`;
           noteCls = "bg-tint-red text-on-tint-red";
         } else if (bagLow || noFree || deskIssues.length) {
           tone = "warning";
