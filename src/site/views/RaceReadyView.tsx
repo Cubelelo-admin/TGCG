@@ -10,6 +10,7 @@ import Image from "next/image";
 import PageHero from "@/site/components/PageHero";
 import { raceReady, type Pacer } from "@/site/content/raipur/race-ready";
 import type { EventConfig } from "@/site/content/types";
+import { organiser } from "@/site/content/organiser";
 import { waLink } from "@/site/lib/event";
 import s from "@/site/components/RaceReady.module.css";
 
@@ -284,6 +285,17 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
                   <strong>Keep that message on your phone.</strong> You must show it to collect your BIB and race kit.
                 </li>
               </ol>
+              <p className={s.senderNote}>
+                <span aria-hidden="true">📲</span>
+                <span>
+                  Our WhatsApp messages come from <strong>+91 {organiser.whatsappSenderNumber}</strong>, not from the
+                  helpline number {organiser.whatsappNumber}. Look for that chat on your phone.
+                  <span className="hi">
+                    हमारे WhatsApp संदेश <strong>+91 {organiser.whatsappSenderNumber}</strong> से आते हैं, हेल्पलाइन
+                    नंबर {organiser.whatsappNumber} से नहीं। अपने फ़ोन में यही चैट देखें।
+                  </span>
+                </span>
+              </p>
               <p className="hi">
                 {raceReady.bibMessageDay} को आपका बिब नंबर ईमेल / SMS से आएगा। बिब लेने के लिए यह संदेश दिखाना ज़रूरी है।
               </p>

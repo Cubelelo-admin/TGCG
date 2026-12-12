@@ -321,3 +321,22 @@
   padding-top: 0;
   border-top: 0;
 }
+
+/* "Our WhatsApp messages come from +91 92019 92882, not the helpline" under the BIB steps */
+.senderNote {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 4px 0 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #ecfdf3;
+  border-left: 4px solid #25d366;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.senderNote .hi {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.88rem;
+}

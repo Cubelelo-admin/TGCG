@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { organiser } from "@/site/content/organiser";
 
 type Runner = { id: string; name: string; race: string; bib: string | null; phoneMasked: string | null; corporate?: boolean };
 type ResendState = { busy?: boolean; sentTo?: string; error?: string };
@@ -132,7 +133,12 @@ export default function BibSearch({ event, corporateViaHr = false }: { event: st
               {busy ? "Sending…" : "Get code"}
             </button>
           </div>
-          <p className="bib-search-hint muted">We&apos;ll send a 6-digit code to this number on WhatsApp.</p>
+          <p className="bib-search-hint muted">
+            We&apos;ll send a 6-digit code to this number on WhatsApp from <strong>+91 {organiser.whatsappSenderNumber}</strong>{" "}
+            (not the helpline number).
+            <br />
+            <span lang="hi">कोड WhatsApp पर +91 {organiser.whatsappSenderNumber} से आएगा, हेल्पलाइन नंबर से नहीं।</span>
+          </p>
         </form>
       )}
 
