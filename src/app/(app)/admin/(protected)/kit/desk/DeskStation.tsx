@@ -5,7 +5,7 @@ import { Banner, Button, Card, Checkbox, EmptyState, Icon, Modal, SegmentedContr
 import type { DeskBoard, DeskLookup, DeskOrder, DeskRunner } from "@/lib/expo";
 import { kitText } from "@/lib/support-shared";
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
-import { KIND_LABEL, buzz, chime, elapsed, postExpo, useLatestReply, usePoll, useRinging } from "../expo-client";
+import { KIND_LABEL, buzz, chime, elapsed, postExpo, scanRefused, useLatestReply, usePoll, useRinging, type ScanVerdict } from "../expo-client";
 import AlertCards from "../AlertCards";
 import type { KitAlert, KitAlerts } from "@/lib/alerts-shared";
 import { closeNotifications } from "@/lib/push-client";
@@ -172,7 +172,8 @@ export default function DeskStation({
     void refreshBoard();
   }
 
-  async function onScan(raw: string) {
+  /** One scan at the desk. Accepted (beep) = a runner or a pigeonhole found, even with an amber note (plan choice I). */
+  async function onScan(raw: string): Promise<ScanVerdict> {
     if (!station) return;
     const value = raw.trim();
     const heroCode = board?.open.find((o) => o.heroCode)?.heroCode ?? null;
@@ -183,7 +184,7 @@ export default function DeskStation({
         text: "Scan the pigeonhole first, then the bag box and the SUPERHERO BIBs.",
       });
       buzz();
-      return;
+      return false;
     }
     setBusy(true);
     if (HANDOVER_CODE.test(value)) {
@@ -192,12 +193,12 @@ export default function DeskStation({
       if (!res.ok || !res.order) {
         setBanner(alertFrom(false, res.message ?? "No open order"));
         buzz();
-        return;
+        return false;
       }
       setBanner(null);
       // Scanning the pigeonhole label is the handover's 1st scan; the order code is not.
       setPreview({ order: res.order, holeScanned: value.toUpperCase() === res.order.crate?.toUpperCase() });
-      return;
+      return true;
     }
 
     const res = await postExpo<{ lookup?: DeskLookup }>({ action: "desk-lookup", eventId, code: value });
@@ -206,7 +207,7 @@ export default function DeskStation({
       setBanner(alertFrom(false, res.message ?? "Runner not found"));
       setLookup(null);
       buzz();
-      return;
+      return false;
     }
     setLookup(res.lookup);
     setSelected(held(res.lookup.scanned) ? [] : [res.lookup.scanned.registrationId]);
@@ -220,6 +221,7 @@ export default function DeskStation({
           ? { tone: "warn", title: name, text: "Has a desk remark: send them to the support desk." }
           : null
     );
+    return true;
   }
 
   /** The desk takes no item changes since 0051 (choice H): the support desk sets a runner's kit. */
@@ -296,6 +298,7 @@ export default function DeskStation({
     if (!res.ok) {
       setBanner(alertFrom(false, res.message ?? "Could not hand over"));
       buzz();
+      scanRefused(); // the runner QR beeped when the pop-up took it (plan choice J)
     }
     void refreshBoard();
   }
@@ -698,20 +701,24 @@ export function HandoverModal({
   const expected =
     step === "hole" ? hole : step === "bags" ? box : step === "heroes" ? (heroCode ?? "") : (order.runners[0]?.registrationCode ?? "");
 
-  function wrong(title: string, text: string) {
+  /** A refused scan: the red line and a buzz; answers false for the low tone. */
+  function wrong(title: string, text: string): false {
     setAlert({ tone: "error", title, text });
     buzz();
+    return false;
   }
 
-  function onScan(raw: string) {
+  /** One scan in the hand-over: true = it moved the hand-over on (beep), false = refused (low tone). */
+  function onScan(raw: string): ScanVerdict {
     const v = raw.trim().toUpperCase();
     if (step === "hole") {
       if (v === hole || v === order.code.toUpperCase()) {
         setStep(afterHole);
         setAlert({ tone: "done", title: `Pigeonhole ${hole} ✓` });
-      } else if (HANDOVER_CODE.test(v)) wrong(`Wrong pigeonhole: ${v}`, `This order is in ${hole}.`);
-      else wrong(`Scan pigeonhole ${hole} first`, thenText);
-      return;
+        return true;
+      }
+      if (HANDOVER_CODE.test(v)) return wrong(`Wrong pigeonhole: ${v}`, `This order is in ${hole}.`);
+      return wrong(`Scan pigeonhole ${hole} first`, thenText);
     }
     if (step === "bags") {
       if (v === box) {
@@ -720,39 +727,33 @@ export function HandoverModal({
         if (n >= need) setStep(afterBags);
         const next = heroNeed > 0 ? "Now scan the SUPERHERO BIB once for each child." : "Now scan the runner's QR.";
         setAlert({ tone: "done", title: `Bag ${n} of ${need} ✓`, text: n >= need ? next : undefined });
-      } else if (/^BAG-/.test(v)) wrong(`Wrong bag box: ${v}`, `Bags for desk ${order.station} come from ${box}.`);
-      else wrong(`Scan the bag box ${box}`, `Once for each bag: ${need - bags} to go.`);
-      return;
+        return true;
+      }
+      if (/^BAG-/.test(v)) return wrong(`Wrong bag box: ${v}`, `Bags for desk ${order.station} come from ${box}.`);
+      return wrong(`Scan the bag box ${box}`, `Once for each bag: ${need - bags} to go.`);
     }
     if (step === "heroes") {
       if (!heroCode) {
-        wrong("The SUPERHERO BIB code isn't learned yet", "An admin learns it on the Inventory page.");
-        return;
+        return wrong("The SUPERHERO BIB code isn't learned yet", "An admin learns it on the Inventory page.");
       }
       if (v === heroCode) {
         const n = heroes + 1;
         setHeroes(n);
         if (n >= heroNeed) setStep("runner");
         setAlert({ tone: "done", title: `SUPERHERO BIB ${n} of ${heroNeed} ✓`, text: n >= heroNeed ? "Now scan the runner's QR." : undefined });
-      } else if (v === box) wrong(`All ${need} bag${need === 1 ? "" : "s"} already scanned`, "Now scan the SUPERHERO BIB once for each child.");
-      else wrong("That isn't the SUPERHERO BIB code", `Scan the barcode on a SUPERHERO BIB once for each child: ${heroNeed - heroes} to go.`);
-      return;
+        return true;
+      }
+      if (v === box) return wrong(`All ${need} bag${need === 1 ? "" : "s"} already scanned`, "Now scan the SUPERHERO BIB once for each child.");
+      return wrong("That isn't the SUPERHERO BIB code", `Scan the barcode on a SUPERHERO BIB once for each child: ${heroNeed - heroes} to go.`);
     }
     // step === "runner"
-    if (v === box) {
-      wrong(`All ${need} bag${need === 1 ? "" : "s"} already scanned`, "Now scan the runner's QR.");
-      return;
-    }
-    if (heroCode && v === heroCode) {
-      wrong(`All ${heroNoun(heroNeed)} already scanned`, "Now scan the runner's QR.");
-      return;
-    }
+    if (v === box) return wrong(`All ${need} bag${need === 1 ? "" : "s"} already scanned`, "Now scan the runner's QR.");
+    if (heroCode && v === heroCode) return wrong(`All ${heroNoun(heroNeed)} already scanned`, "Now scan the runner's QR.");
     const match = order.runners.some((r) => r.registrationCode?.toUpperCase() === v || r.bookingCode?.toUpperCase() === v);
-    if (!match) {
-      wrong(`Not a runner of ${order.code}: ${v}`, "Scan the QR on the runner's ticket (or their booking).");
-      return;
-    }
+    if (!match) return wrong(`Not a runner of ${order.code}: ${v}`, "Scan the QR on the runner's ticket (or their booking).");
+    // The server call runs after the pop-up closes; a refusal there plays the low tone in handOver (plan choice J).
     onConfirm(order, bags, heroes, v);
+    return true;
   }
 
   const steps: { key: HandoverStep; label: string; done: boolean }[] = [

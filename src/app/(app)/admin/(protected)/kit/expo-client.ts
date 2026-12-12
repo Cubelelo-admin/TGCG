@@ -4,7 +4,8 @@ import { useEffect, useRef } from "react";
 import type { TaskKind } from "@/lib/expo";
 
 // The sounds live in ./sound (the practice run uses them without this API client); every caller still imports them here.
-export { buzz, chime, useRinging } from "./sound";
+export { buzz, chime, scanOk, scanRefused, scanSound, useRinging } from "./sound";
+export type { ScanVerdict } from "./sound";
 
 export const KIND_LABEL: Record<TaskKind, string> = {
   bib: "BIB",

@@ -139,12 +139,12 @@ Checks:
 
 ## Task 9: Commit and push (after the user's yes)
 
-- [ ] `git fetch`; commit the files of the map plus `docs/v-practice-run-part2-plan.md`; push; wait for the deploy to be READY.
-- [ ] Then the user applies 0060 on production and runs `0060_continuous_ring_test.sql` → "TEST REPORT: 0 failed".
+- [x] `git fetch`; commit the files of the map plus `docs/v-practice-run-part2-plan.md`; push; wait for the deploy to be READY.
+- [x] Then the user applies 0060 on production and runs `0060_continuous_ring_test.sql` → "TEST REPORT: 0 failed".
 
 ## Task 10: Phone checks (the user)
 
-- [ ] First, the iPhone must take pushes at all (the open problem from push 1; the 4a4453b log line shows why).
+- [x] First, the iPhone must take pushes at all (the open problem from push 1; the 4a4453b log line shows why).
 - [ ] Practice on the iPhone, phone locked: a ring about every 5 s until you open the app and Accept; then no more rings and no banners left.
 - [ ] A real offer on a test picker: locked, rings every ~5 s past 60 s; at 60 s the Floor board shows "Not answered" and admins' phones ring; Release pauses the picker and the task moves on; Decline and Accept each stop the ring.
 
@@ -162,3 +162,6 @@ Checks:
 | 2026-12-11 | Task 6: push.ts `send(n)` with `practice-ring-<n>`, TTL 10, the new body; `practiceRingStart/Live/Stop`; route loop (`maxDuration = 90`, 10 s then 13 rings 5 s apart while live; one ring before 0060); AlarmWait `stopRing()` / `RingStopper` (a 500 ms delayed stop so React's dev remount doesn't stop it); Accept calls `stopRing()`. |
 | 2026-12-11 | Task 7: tsc 0; eslint 0 on every changed file; LF [] on all 15; practice safety: the only fetches are /api/v/practice and /api/v/practice/ring, no kit API client in v/practice; `next build --webpack` exit 0. |
 | 2026-12-11 | Task 8 (Claude in Chrome, localhost:3000, admin; a dev server from this repo was already running on 3000 and was used, not stopped): /v?as=picker practice preview: Begin, practice Start (clicks inside `[role=dialog]` only) → step 2 → ~10 s → step 3 "Admin preview: the task rings in the app only.", offer card "0:07 Ringing" counting up; at 1:07 the timer is red and Accept is enabled; Accept → step 4; Leave on step 3 closes the run. No /api/v/practice* request in either run (85 other /api requests recorded: tracking on). The real station stayed "You're paused" throughout. Floor board (Needs attention, Desks) renders; no console errors. 390 px: the practice step 3 fits (scrollWidth 388 = clientWidth). The "Not answered" row needs 0060 and an unanswered offer on production: checked in Task 10. |
+| 2026-12-12 | Task 9 Step 1: pushed 6c47894 (rebased onto 8cbb966, which touched none of these files); deploy dpl_615h5t9jPrdMBwswF7CcLKxQ7ByF READY, aliased to www.tgcg.run. Next: the user applies 0060 on production and runs its test. |
+| 2026-12-12 | Task 9 Step 2: the user applied 0060 on production and ran 0060_continuous_ring_test.sql: TEST REPORT: 0 failed. Task 9 done. Next: Task 10 phone checks (the user). |
+| 2026-12-12 | Task 10 Step 1: the iPhone takes pushes again. kit_push_subs has two iPhone rows (app v, web.push.apple.com, saved 9 Dec and 11 Dec, 0 fails). The practice try (phone locked, 11:16:47–11:17:49 UTC): Vercel logs "practice ring 1" to "practice ring 12", about 5.6 s apart, each "web.push.apple.com ok, web.push.apple.com ok", then no more; the lock screen showed the stacked "New T-shirt task" banners. The user's ask after it: a call-like ring (or a long SOS sound) instead of one standard chime per push. |

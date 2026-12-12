@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/ds";
 import CameraScanner from "./CameraScanner";
-import { buzz } from "./sound";
+import { buzz, scanRefused, scanSound, type ScanVerdict } from "./sound";
 import { fromPractice, isPracticeCode, PRACTICE_REFUSED, type Pretend } from "../../../v/practice/practice-codes";
 
 /** Touch-first device (phone / tablet): focusing a field would pop the keyboard over the screen. */
@@ -26,7 +26,8 @@ export default function ScanInput({
   pretend = null,
 }: {
   label: string;
-  onScan: (value: string) => void | Promise<void>;
+  /** Its answer sets the sound: true = accepted (beep), false = refused (low tone), nothing = no sound. */
+  onScan: (value: string) => ScanVerdict | Promise<ScanVerdict>;
   disabled?: boolean;
   placeholder?: string;
   /**
@@ -56,13 +57,14 @@ export default function ScanInput({
         // Answered on the phone, never sent, not logged.
         setRefused(true);
         buzz();
+        scanRefused();
         if (!isTouchFirst()) ref.current?.focus();
         return;
       }
       v = fromPractice(v);
     }
     setRefused(false);
-    await onScan(v);
+    scanSound(await onScan(v));
     if (!isTouchFirst()) ref.current?.focus();
   }
 

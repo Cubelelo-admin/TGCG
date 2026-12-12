@@ -8,7 +8,7 @@ import { CORP_ITEMS, PICKER_ITEM_LABEL, fmt, type CorpItem } from "@/lib/corpora
 import { NO_ALERTS, type KitAlert, type KitAlerts } from "@/lib/alerts-shared";
 import { closeNotifications } from "@/lib/push-client";
 import { ResultBanner, type Banner } from "../ScanInput";
-import { buzz, chime, elapsed, postExpo, useLatestReply, usePoll } from "../expo-client";
+import { buzz, chime, elapsed, postExpo, useLatestReply, usePoll, useRinging } from "../expo-client";
 import { postCorp } from "../corporate-client";
 import AlertCards from "../AlertCards";
 import BoardShell, { boardDate, updatedAgo, type BoardTab } from "./BoardShell";
@@ -77,6 +77,7 @@ export default function CorpBoard({
   const serverNow = now + offset;
   // The corporate board's pushed alerts: the expo ones are on the Expo board.
   const alerts = kitAlerts.alerts.filter((a) => a.orderKind === "corporate");
+  useRinging(alerts.some((a) => a.ringing));
   const orders = board?.orders ?? [];
   const noPicker = orders.flatMap((o) => o.noPicker.map((t) => ({ order: o, ...t })));
   const shorts = orders.flatMap((o) => o.openShorts.map((s) => ({ order: o, ...s })));

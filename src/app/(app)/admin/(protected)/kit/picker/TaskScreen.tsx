@@ -5,7 +5,7 @@ import { Button, Icon, StatusPill } from "@/components/ds";
 import InlineConfirm from "@/components/InlineConfirm";
 import type { PickerBin, PickerTask } from "@/lib/expo";
 import { PretendScan, REFUSED_ALERT, ResultBanner, isTouchFirst, type Alert } from "../ScanInput";
-import { buzz } from "../sound";
+import { buzz, scanRefused, scanSound } from "../sound";
 import { fromPractice, isPracticeCode, type Pretend } from "../../../../v/practice/practice-codes";
 import TaskCamera from "./TaskCamera";
 import { cameraLine, currentStep, progress, takeWhat, taskSteps, type Step } from "./steps";
@@ -97,13 +97,16 @@ export default function TaskScreen({
       if (!practice) {
         setRefused(REFUSED_ALERT);
         buzz();
+        scanRefused();
         return;
       }
       value = fromPractice(value);
     }
     if (fromCamera && usedCodes.current.has(value)) return;
     setRefused(null);
-    if ((await onScan(value)) && task.kind !== "tshirt") usedCodes.current.add(value);
+    const moved = await onScan(value);
+    scanSound(moved);
+    if (moved && task.kind !== "tshirt") usedCodes.current.add(value);
   }
 
   return (

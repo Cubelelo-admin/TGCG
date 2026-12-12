@@ -4,7 +4,6 @@ import { ResultBanner, type Alert } from "../../../admin/(protected)/kit/ScanInp
 import { OfferCard } from "../../../admin/(protected)/kit/picker/PickerStation";
 import TaskScreen from "../../../admin/(protected)/kit/picker/TaskScreen";
 import type { Step } from "../../../admin/(protected)/kit/picker/steps";
-import { chime } from "../../../admin/(protected)/kit/sound";
 import { PRETEND, type Pretend } from "../practice-codes";
 import type { Coach, RunContext, Script } from "../script";
 import AlarmWait, { RingStopper, stopRing } from "./AlarmWait";
@@ -79,7 +78,6 @@ function teeScan(ctx: RunContext<PickerRun>, code: string): boolean {
       return false;
     }
     const n = shirts + 1;
-    chime();
     const alert: Alert = { tone: "done", title: `T-shirt M ${n} of ${SHIRTS} ✓` };
     if (n >= SHIRTS) ctx.next({ shirts: n, alert: { ...alert, text: "Now put them in pigeonhole B4 and scan its label." } });
     else {

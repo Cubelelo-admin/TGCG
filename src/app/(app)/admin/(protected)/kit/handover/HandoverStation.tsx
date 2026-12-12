@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Button, Card, DataTable, EmptyState, Icon, StatusPill, type ColumnDef } from "@/components/ds";
 import ScanInput, { ResultBanner, postKit, type Banner } from "../ScanInput";
-import { chime, useLatestReply, usePoll } from "../expo-client";
+import { chime, useLatestReply, usePoll, type ScanVerdict } from "../expo-client";
 import {
   CORP_ITEM_LABEL,
   boxLineText,
@@ -207,14 +207,22 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
   const allScanned = partCodes.length > 0 && scannedNow.length === partCodes.length;
   const pct = partCodes.length ? Math.round((scannedNow.length / partCodes.length) * 100) : 0;
 
-  function scanOut(raw: string) {
+  /** One box scanned out: true = counted (beep), false = refused (low tone). */
+  function scanOut(raw: string): ScanVerdict {
     const code = raw.trim().toUpperCase();
     if (!code || !order) return;
-    if (!partCodes.includes(code)) return setBanner({ ok: false, text: `${code} isn't waiting for this handover` });
-    if (scannedNow.includes(code)) return setBanner({ ok: false, text: `${code} already scanned` });
+    if (!partCodes.includes(code)) {
+      setBanner({ ok: false, text: `${code} isn't waiting for this handover` });
+      return false;
+    }
+    if (scannedNow.includes(code)) {
+      setBanner({ ok: false, text: `${code} already scanned` });
+      return false;
+    }
     const next = [...scannedNow, code];
     setScanned(next);
     setBanner({ ok: true, text: `${next.length} of ${partCodes.length} boxes scanned out` });
+    return true;
   }
 
   async function recordShort(s: ShortInput) {

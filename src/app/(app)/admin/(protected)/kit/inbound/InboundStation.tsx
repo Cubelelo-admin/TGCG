@@ -19,7 +19,7 @@ import {
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
 import PrintPicker from "../print/PrintPicker";
 import { postInventory, usePrintJobs, usePrintStation, type PrintJobs } from "../inventory-client";
-import { buzz, usePoll } from "../expo-client";
+import { buzz, usePoll, type ScanVerdict } from "../expo-client";
 import PackingList, { MadeList, SidePill, WIDE_GRID, madeAlert, splitText } from "./PackingList";
 import MakeKits from "./MakeKits";
 
@@ -483,7 +483,8 @@ function PlaceTab({
   // Reprint a label: the scan reprints instead of putting away, until Back.
   const [reprinting, setReprinting] = useState(false);
 
-  async function hold(code: string) {
+  /** The first scan of a put-away: true = the box or folder is in hand (beep). */
+  async function hold(code: string): Promise<boolean> {
     setBusy(true);
     const res = await postInventory<{ box?: StockBoxDetail; folder?: { code: string; range: string; category: string | null; location: string | null } }>({
       action: "stock-lookup",
@@ -495,7 +496,7 @@ function PlaceTab({
       buzzFor(false);
       setHeld(null);
       setBanner(alertFrom(false, res.message ?? "Try again"));
-      return;
+      return false;
     }
     let text: string;
     if (res.box) {
@@ -507,9 +508,10 @@ function PlaceTab({
     }
     setHeld({ code, text });
     setBanner({ tone: "note", title: text, text: "Now scan the location." });
+    return true;
   }
 
-  async function place(box: string, location: string) {
+  async function place(box: string, location: string): Promise<boolean> {
     setBusy(true);
     const res = await postInventory<{ result?: string }>({ action: "stock-place", eventId, box, location });
     setBusy(false);
@@ -517,15 +519,17 @@ function PlaceTab({
     setBanner(alertFrom(res.ok, res.message ?? (res.ok ? "Done" : "Try again")));
     const msg = res.message ?? "";
     // A wrong location keeps the box in hand: scan the right one. Anything else starts over.
-    if (!res.ok && /^(Scan a location|Unknown location)/.test(msg)) return;
+    if (!res.ok && /^(Scan a location|Unknown location)/.test(msg)) return false;
     setHeld(null);
     if (res.ok) {
       setDone((d) => [{ key: Date.now(), text: msg }, ...d].slice(0, 8));
       if (res.result !== "same") onPlaced();
     }
+    return res.ok;
   }
 
-  async function onScan(raw: string) {
+  /** One put-away scan: true = taken (beep), false = refused (low tone). */
+  async function onScan(raw: string): Promise<ScanVerdict> {
     const v = raw.trim().toUpperCase();
     if (/^(SB|BF)-/.test(v)) return hold(v);
     if (!held) {
@@ -535,18 +539,18 @@ function PlaceTab({
           ? { tone: "error", title: "Scan the box first, then the location" }
           : { tone: "error", title: "Scan a stock box (SB-…) or BIB folder (BF-…) label" }
       );
-      return;
+      return false;
     }
-    await place(held.code, v);
+    return place(held.code, v);
   }
 
   /** Reprint a label: the box or folder must exist (stock-lookup), then its label prints again. */
-  async function reprintScan(raw: string) {
+  async function reprintScan(raw: string): Promise<ScanVerdict> {
     const v = raw.trim().toUpperCase();
     if (!/^(SB|BF)-/.test(v)) {
       buzzFor(false);
       setBanner({ tone: "error", title: "Scan a stock box (SB-…) or BIB folder (BF-…) label" });
-      return;
+      return false;
     }
     setBusy(true);
     const found = await postInventory({ action: "stock-lookup", eventId, code: v });
@@ -554,6 +558,7 @@ function PlaceTab({
     setBusy(false);
     buzzFor(sent.tone === "done");
     setBanner(sent);
+    return sent.tone === "done";
   }
 
   const scan = (
@@ -672,11 +677,12 @@ function CorrectTab({
   const n = int(counted);
   const valid = box !== null && n !== null && n <= 100000 && reason.trim().length >= 3;
 
-  async function look(code: string) {
+  /** One count scan: true = the box is shown (beep), false = refused (low tone). */
+  async function look(code: string): Promise<ScanVerdict> {
     const v = code.trim().toUpperCase();
     if (v.startsWith("BF-")) {
       setBanner({ tone: "error", title: "BIB folders have no count", text: "Scan a stock box (SB-…)." });
-      return;
+      return false;
     }
     setBusy(true);
     const res = await postInventory<{ box?: StockBoxDetail }>({ action: "stock-lookup", eventId, code: v });
@@ -685,12 +691,13 @@ function CorrectTab({
       buzzFor(false);
       setBox(null);
       setBanner(alertFrom(false, res.message ?? "Try again"));
-      return;
+      return false;
     }
     setBox(res.box);
     setCounted("");
     setReason("");
     setBanner(null);
+    return true;
   }
 
   /**

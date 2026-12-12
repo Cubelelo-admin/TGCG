@@ -5,7 +5,7 @@ import { Button, Card, EmptyState, Icon, StatusPill, TextField } from "@/compone
 import type { BinAlert, RefillRow, RefillSource, RestockBoard, StockBox } from "@/lib/expo";
 import { ITEM_NAME, type InvItem } from "@/lib/inventory-shared";
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
-import { buzz, chime, elapsed, postExpo, useLatestReply, usePoll } from "../expo-client";
+import { buzz, chime, elapsed, postExpo, useLatestReply, usePoll, type ScanVerdict } from "../expo-client";
 
 /** Waiting longer than this turns the timer red. */
 const URGENT_SECONDS = 120;
@@ -88,9 +88,11 @@ export default function RestockStation({ eventId }: { eventId: string }) {
   const stock = board?.stock ?? [];
   const stockByCode = new Map(stock.map((b) => [b.code, b]));
 
-  function refuse(message: string) {
+  /** A refusal: the buzz and the red line; answers false, so a scan path can return it (low tone). */
+  function refuse(message: string): false {
     buzz();
     setBanner(alertFrom(false, message));
+    return false;
   }
 
   function clearBox() {
@@ -99,16 +101,17 @@ export default function RestockStation({ eventId }: { eventId: string }) {
     setQty("");
   }
 
-  async function refilled(bin: string) {
+  async function refilled(bin: string): Promise<boolean> {
     setBusy(true);
     const res = await postExpo({ action: "bin-refilled", eventId, bin: bin.trim().toUpperCase() });
     setBusy(false);
     if (!res.ok) buzz();
     setBanner(alertFrom(res.ok, res.message ?? (res.ok ? "Refilled" : "Try again")));
     await refresh();
+    return res.ok;
   }
 
-  async function openBox(code: string) {
+  async function openBox(code: string): Promise<boolean> {
     setBusy(true);
     const res = await postExpo<{ box?: BoxInfo }>({ action: "refill-box-info", eventId, box: code });
     setBusy(false);
@@ -124,6 +127,7 @@ export default function RestockStation({ eventId }: { eventId: string }) {
     setTo(null);
     setQty("");
     setBanner(null);
+    return true;
   }
 
   async function refill(n: number) {
@@ -166,7 +170,8 @@ export default function RestockStation({ eventId }: { eventId: string }) {
     await refresh();
   }
 
-  async function onScan(raw: string) {
+  /** One scan: true = taken (beep), false = refused (low tone). */
+  async function onScan(raw: string): Promise<ScanVerdict> {
     const v = raw.trim().toUpperCase();
     if (CARTON.test(v)) return refuse("Cartons are retired: scan a stock box (SB-…)");
     if (STOCK_BOX.test(v)) return openBox(v);
@@ -177,13 +182,13 @@ export default function RestockStation({ eventId }: { eventId: string }) {
         if (floor.kind !== stack.kind) return refuse(`${v} isn't a desk's ${box.item === "kit" ? "kit" : "SUPERHERO"} stack`);
         setTo(v);
         setBanner(null);
-        return;
+        return true;
       }
       if (box) return refuse(`${box.code} goes into ${box.item === "tshirt" ? `TS-${box.size ?? "?"}` : "a desk stack"}, not ${v}`);
       return refuse(`Scan a stock box (SB-…) first: ${v} is refilled from it`);
     }
     // A BIB folder or another flagged bin: its label marks it refilled.
-    await refilled(v);
+    return refilled(v);
   }
 
   if (!board) {

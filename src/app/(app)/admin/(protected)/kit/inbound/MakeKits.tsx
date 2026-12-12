@@ -288,7 +288,8 @@ function OpenBuild({
             onScan={async (code) => {
               setQty("");
               setGrams("");
-              await act({ action: "kit-build-source", buildId: build.id, box: code }, false);
+              const res = await act({ action: "kit-build-source", buildId: build.id, box: code }, false);
+              return res?.ok ?? false;
             }}
           />
           {src && (

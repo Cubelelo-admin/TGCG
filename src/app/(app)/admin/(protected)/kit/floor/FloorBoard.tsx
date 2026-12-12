@@ -8,7 +8,7 @@ import { NO_ALERTS, type KitAlert, type KitAlerts } from "@/lib/alerts-shared";
 import { closeNotifications } from "@/lib/push-client";
 import { ResultBanner, type Banner } from "../ScanInput";
 import { CancelModal } from "../desk/DeskStation";
-import { KIND_LABEL, buzz, chime, elapsed, postExpo, useLatestReply, usePoll } from "../expo-client";
+import { KIND_LABEL, buzz, chime, elapsed, postExpo, useLatestReply, usePoll, useRinging } from "../expo-client";
 import BoardShell, { boardDate, updatedAgo, type BoardTab } from "./BoardShell";
 import AlertSettings from "./AlertSettings";
 
@@ -107,6 +107,7 @@ export default function FloorBoard({
   const pickerName = new Map((board?.pickers ?? []).map((p) => [p.id, p.name]));
   // The expo board's pushed alerts: corporate ones are on the Corporate board.
   const alerts = kitAlerts.alerts.filter((a) => a.orderKind === "expo");
+  useRinging(alerts.some((a) => a.ringing));
   const issues = board ? findIssues(board, extra, alerts, serverNow) : [];
 
   // Chime when something new turns red (not on the first load): a new pushed alert, or a red issue.

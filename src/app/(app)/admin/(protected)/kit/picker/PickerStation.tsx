@@ -221,9 +221,8 @@ export default function PickerStation({
     const res = await postExpo<ScanAnswer>({ action: "task-scan", taskId: t.id, code });
     setBusy(false);
     const alert = scanAlert(res);
+    // The sound (beep or low tone) comes from TaskScreen; a shirt no longer chimes as well (plan choice K).
     if (alert.tone === "error") buzz();
-    // A shirt picked (0051): a short chime, so the picker can keep their eyes on the shirts.
-    else if (res.result === "shirt") chime();
     showBanner(alert);
     // The next step shows when this lands; the camera already reads the next code meanwhile.
     void refresh();

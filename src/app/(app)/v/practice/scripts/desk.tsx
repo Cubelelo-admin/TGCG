@@ -96,9 +96,13 @@ export const DESK_SCRIPT: Script<DeskRun> = {
               practice
               pretend={pretendFor(PRETEND.pass)}
               onScan={(v) => {
-                if (v === PRETEND.pass) ctx.next({ selected: [ASHA.registrationId] });
-                else if (v === PRETEND.hole) ctx.coach("That's the pigeonhole label. Scan Asha's runner pass first.");
+                if (v === PRETEND.pass) {
+                  ctx.next({ selected: [ASHA.registrationId] });
+                  return true;
+                }
+                if (v === PRETEND.hole) ctx.coach("That's the pigeonhole label. Scan Asha's runner pass first.");
                 else ctx.coach("Scan Asha's runner pass: PRACTICE-PASS-ASHA on the sheet.");
+                return false;
               }}
             />
           </Card>
@@ -150,10 +154,14 @@ export const DESK_SCRIPT: Script<DeskRun> = {
               practice
               pretend={pretendFor(PRETEND.hole)}
               onScan={(v) => {
-                if (v === PRETEND.hole || v === READY_ORDER.code) ctx.next({ holeScanned: true });
-                else if (v === PRETEND.pass)
+                if (v === PRETEND.hole || v === READY_ORDER.code) {
+                  ctx.next({ holeScanned: true });
+                  return true;
+                }
+                if (v === PRETEND.pass)
                   ctx.coach("That's Asha's pass. Scan the pigeonhole label B4 first; her pass is the last scan.");
                 else ctx.coach("Scan pigeonhole B4's label: PRACTICE-HOLE-B4 on the sheet.");
+                return false;
               }}
             />
           </Card>

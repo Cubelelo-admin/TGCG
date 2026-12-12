@@ -171,8 +171,8 @@ function CodesCard({
   ];
   const label = pick === "hero" ? (heroCode ? "Scan a SUPERHERO BIB to replace the code" : "Scan a SUPERHERO BIB") : `Scan a size ${pick} shirt`;
 
-  async function learn(code: string) {
-    await action.run(pick === "hero" ? { action: "hero-learn", eventId, code } : { action: "tshirt-learn", eventId, size: pick, code });
+  async function learn(code: string): Promise<boolean> {
+    return (await action.run(pick === "hero" ? { action: "hero-learn", eventId, code } : { action: "tshirt-learn", eventId, size: pick, code })).ok;
   }
 
   return (

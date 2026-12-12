@@ -16,7 +16,7 @@ import {
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
 import PrintPicker from "../print/PrintPicker";
 import { usePrintJobs, usePrintStation } from "../inventory-client";
-import { buzz, useLatestReply, usePoll } from "../expo-client";
+import { buzz, useLatestReply, usePoll, type ScanVerdict } from "../expo-client";
 import { postCorp } from "../corporate-client";
 
 type Job = { id: string; ref: string };
@@ -115,9 +115,11 @@ export default function CorporateTask({
   // Now, then every 15 s: other pickers take stock from the same boxes.
   usePoll(load, 15_000);
 
-  function say(ok: boolean, message: string) {
+  /** The alert and the buzz; answers ok, so a scan path can return it as its sound (true = beep, false = low tone). */
+  function say(ok: boolean, message: string): boolean {
     buzzFor(ok);
     setAlert(alertFrom(ok, message));
+    return ok;
   }
 
   /** One packing action. The answer's task redraws the screen; its message is the alert. */
@@ -163,18 +165,18 @@ export default function CorporateTask({
     }
   }
 
-  async function scanDrop(v: string) {
+  async function scanDrop(v: string): Promise<boolean> {
     if (/^Z-/.test(v)) {
       setZoneScanned(v);
-      say(true, `Zone ${v}: now scan each packed box`);
-      return;
+      return say(true, `Zone ${v}: now scan each packed box`);
     }
     if (!zoneScanned) return say(false, `Scan the zone label first (${task!.zone ?? "Z-…"}), then each box`);
     const res = await act({ action: "drop", zone: zoneScanned, box: v });
     if (!res.ok && /^Wrong zone/.test(res.message ?? "")) setZoneScanned(null);
+    return res.ok;
   }
 
-  async function scanBib(v: string) {
+  async function scanBib(v: string): Promise<boolean> {
     if (v.startsWith("BF-")) {
       setBib({ ...NO_BIB, folder: v });
       return say(true, `Folder ${v}: now scan the first BIB of the run`);
@@ -185,16 +187,18 @@ export default function CorporateTask({
       setBib({ ...NO_BIB, folder: bib.folder, first: v });
       return say(true, `First BIB ${v}: now scan the last BIB of the run`);
     }
-    await checkRun(bib.first, v);
+    return checkRun(bib.first, v);
   }
 
-  async function checkRun(first: string, last: string) {
+  async function checkRun(first: string, last: string): Promise<boolean> {
     const res = await act({ action: "bib", folder: bib.folder, first, last, count: null });
     if (res.ok && res.result === "count") setBib({ folder: bib.folder, first, last, count: res.count ?? null });
     else setBib({ ...NO_BIB, folder: bib.folder });
+    return res.ok;
   }
 
-  async function onScan(raw: string) {
+  /** One scan in the packing task: true = taken (beep), false = refused (low tone). */
+  async function onScan(raw: string): Promise<ScanVerdict> {
     const v = raw.trim().toUpperCase();
     if (!v) return;
     if (showDrop) return scanDrop(v);
@@ -202,14 +206,14 @@ export default function CorporateTask({
       case "new-box":
         return say(false, "Tap New box first: its label prints, then scan it");
       case "label":
-        return void (await act({ action: "box-label", code: v }));
+        return (await act({ action: "box-label", code: v })).ok;
       case "choose":
         if (!mode) return say(false, "Tap Whole stock box or Count into this box first");
-        return void (await act({ action: mode === "whole" ? "whole" : "source", code: v }));
+        return (await act({ action: mode === "whole" ? "whole" : "source", code: v })).ok;
       case "count":
         if (hasWhole) return say(false, "The box holds a whole stock box: close it");
-        if (v.startsWith("SB-")) return void (await act({ action: "source", code: v }));
-        if (task!.item === "tshirt") return void (await act({ action: "shirt", code: v }));
+        if (v.startsWith("SB-")) return (await act({ action: "source", code: v })).ok;
+        if (task!.item === "tshirt") return (await act({ action: "shirt", code: v })).ok;
         return say(false, "Scan a stock box (SB-…): type the quantity below");
       case "bib":
         return scanBib(v);
@@ -221,7 +225,7 @@ export default function CorporateTask({
         if (!manifest) return say(false, "Scan the manifest first (MF-…), then the box label");
         const res = await act({ action: "check", manifest, box: v });
         if (!res.ok && /manifest/i.test(res.message ?? "")) setManifest(null);
-        return;
+        return res.ok;
       }
       case "packed":
         return say(false, task!.total.left > 0 ? "Tap New box or Drop boxes" : "Tap Drop boxes");
