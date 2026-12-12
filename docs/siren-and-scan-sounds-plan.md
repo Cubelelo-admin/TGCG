@@ -343,8 +343,8 @@ Sound can't be heard here. Before each check, run in the page console (javascrip
 
 ## Task 11: Commit and push (after the user's yes)
 
-- [ ] **Step 1:** `git fetch`; rebase if `main` moved. One commit with the code, this plan, and the `docs/continuous-ring-plan.md` ticks. Message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- [ ] **Step 2:** push; check that the Vercel deploy is READY.
+- [x] **Step 1:** `git fetch`; rebase if `main` moved. One commit with the code, this plan, and the `docs/continuous-ring-plan.md` ticks. Message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- [x] **Step 2:** push; check that the Vercel deploy is READY.
 
 ## Task 12: Phone checks (the user)
 
@@ -353,6 +353,15 @@ Sound can't be heard here. Before each check, run in the page console (javascrip
 - [ ] **Step 3 (Android):** the same, plus vibration with the siren.
 - [ ] **Step 4:** a real offer on a test picker with the app open: the siren runs until Accept or Decline. A desk alert and a Floor board alert run the siren until Seen.
 - [ ] **Step 5 (event checklist):** volunteers turn up the **media** volume (the ringer volume doesn't set it), and keep the app open on screen during their shift.
+
+## Task 13: iPhone unlock fix (after the user's iPhone heard nothing, 12 Dec)
+
+The user's iPhone (home-screen app, reopened after the deploy, media volume up) played no siren and no scan beep in the picker practice. Decision in chat: no native app and no lock-screen siren (a web app can't sound while locked or in the background); volunteers keep the app on screen; the 5 s pushes stay as the locked-phone ring.
+
+- [x] **Step 1 (`kit/sound.ts`):** unlock on `pointerdown`, `pointerup`, `touchend`, `click` and `keydown` (on a phone the lift of the finger is the tap, not the press); iPhone only, a silent looping `<audio>` (a 0.1 s WAV built in the page as a blob URL) starts on a tap while the app is on screen and pauses when hidden, so iOS treats the app as media (the silent switch doesn't mute it on any iOS version, and a context that went quiet while "running" after the app came back, WebKit bug 291892, wakes); `chime`, `scanOk` and `scanRefused` go through `play()`, which waits up to 1 s for a resume started by a tap under 1 s ago instead of skipping the sound. The siren and `useRinging` are unchanged.
+- [x] **Step 2:** tsc 0, eslint 0, LF; localhost (the user's Chrome): with no earlier gesture, one real Enter on `PRACTICE-B4` in the real desk field plays the two 220 Hz squares (before: skipped); the silent WAV decodes (0.1 s) and plays; `next build --webpack` exit 0.
+- [ ] **Step 3:** commit + push (after the user's yes); deploy READY.
+- [ ] **Step 4 (the user, iPhone):** fully close the app, reopen, Practice run: the first Pretend scan beeps, the ring step sirens until Accept; then the same with the silent switch ON. If it's still silent, say the iOS version (Settings > General > About).
 
 ## Spec coverage
 
@@ -372,3 +381,5 @@ Sound can't be heard here. Before each check, run in the page console (javascrip
 | 2026-12-12 | Plan approved. Tasks 1–6 DONE (uncommitted): sound.ts engine + siren + scan sounds, expo-client re-exports; ScanInput + TaskScreen play the verdict; verdicts in Desk (+ hand-over pop-up, handOver refusal tone), desk practice, CorporateTask (`say` answers ok), PickerStation (shirt chime dropped), picker practice (chime dropped), Handover, Restock (`refuse` answers false), Inbound (hold/place/reprintScan/look), MakeKits. tsc 0 and eslint 0 after each task. DeskStation, HandoverStation, PickerStation and v/practice/scripts/picker.tsx were CRLF in the working tree: written back LF. Session ended by the user before Task 7 (ItemsTab `learn`: return `(await action.run(…)).ok`; `useAction.run` returns `res`) and Task 8 (FloorBoard line ~109 and CorpBoard line 79: `useRinging(alerts.some((a) => a.ringing))`, add `useRinging` to their `../expo-client` import). |
 | 2026-12-12 | Tasks 7–9 DONE (uncommitted): ItemsTab `learn` returns `(await action.run(…)).ok` (Promise<boolean>), so a learned code beeps and a refused one gives the low tone; FloorBoard and CorpBoard call `useRinging(alerts.some((a) => a.ringing))` (FloorBoard was CRLF in the working tree: written back LF). Whole checks: tsc 0, eslint 0 on all 16 changed files, no CR in any changed file, v/practice imports no kit API client (sound.ts imports only react) and fetches only /api/v/practice and /api/v/practice/ring, `next build --webpack` exit 0. Next: Task 10 browser checks after the user's yes. |
 | 2026-12-12 | Task 10 DONE (read only, the user's Chrome on http://localhost:3000, admin; recorder wrapped OscillatorNode start/stop). Step 5: fresh /v load, no touch: 0 oscillators, no errors. Step 1 (picker practice, dialog buttons only; the real station stayed paused): the siren (square 865 Hz + square LFO 1.11 Hz) started once ~10 s after Start and never restarted over ~15 s of ringing; Accept stopped both within 4 ms; each shirt and the pigeonhole: one 1800 Hz sine; wrong code: two 220 Hz squares; no 880/1320 chime at all. Step 2 (desk practice + hand-over pop-up): pass, pigeonhole, bag box and pass each one 1800 Hz sine; wrong code two 220 Hz squares (both in the page and the pop-up); left with Leave. Step 3: PRACTICE-B4 in the real desk field: two 220 Hz squares + "That's a practice code", nothing sent. Step 4: Floor (Expo) and Corporate boards render, no console errors; production has no kit alerts (the 14 Expo items are low-stock issues), so no siren: "not seen" live. A ringing alert injected into the board poll response in the page only: the siren started once on each board and stopped when it went away; the boards' existing new-red chime (880/1320) plays once with it. |
+| 2026-12-12 | Task 11 DONE: main had not moved; one commit 3aa7ad3 (16 code files + both plans), pushed; Vercel production deploy READY. Left: Task 12 phone checks (the user). |
+| 2026-12-12 | Task 13 Steps 1-2 DONE (uncommitted): iPhone unlock fix in sound.ts (silent <audio> loop on iOS while on screen, unlock on the finger's lift and click, scan sounds wait up to 1 s for the tap's resume). Decision: app on screen + 5 s pushes; no native app. |
