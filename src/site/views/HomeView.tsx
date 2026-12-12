@@ -17,6 +17,7 @@ import CoursePreview from "@/site/components/CoursePreview";
 import EventJsonLd from "@/site/components/EventJsonLd";
 import RaceReadyTeaser from "@/site/components/RaceReadyTeaser";
 import RegistrationHaltNotice from "@/site/components/RegistrationHaltNotice";
+import RegistrationLimitNotice from "@/site/components/RegistrationLimitNotice";
 
 export default function HomeView({ e }: { e: EventConfig }) {
   const gallery = e.galleryImages ?? [];
@@ -76,6 +77,17 @@ export default function HomeView({ e }: { e: EventConfig }) {
                 </span>
               </p>
             )}
+            {canRegister && e.registrationLimit && (
+              <p className="reg-closes">
+                <span aria-hidden="true">🏃</span>
+                <span>
+                  <strong>{e.registrationLimit.title}.</strong> {e.registrationLimit.short}
+                  <span className="hi">
+                    {e.registrationLimit.titleHi}। {e.registrationLimit.shortHi}
+                  </span>
+                </span>
+              </p>
+            )}
             {canRegister && e.registrationDeadline && (
               <p className="reg-closes">
                 <span aria-hidden="true">📅</span>
@@ -93,7 +105,7 @@ export default function HomeView({ e }: { e: EventConfig }) {
             <div className="hero-actions">
               {canRegister ? (
                 <Link href={`${e.basePath}/register`} className="btn btn-primary btn-lg">
-                  <Bi en="Register now" hi="पंजीकरण" />
+                  {e.registrationLimit ? <Bi en="Register for 21K / 42K" hi="पंजीकरण" /> : <Bi en="Register now" hi="पंजीकरण" />}
                 </Link>
               ) : status === "paused" && e.registrationHalt ? (
                 <a href={e.registrationHalt.waitlistHref} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-lg">
@@ -131,6 +143,14 @@ export default function HomeView({ e }: { e: EventConfig }) {
         </section>
       )}
 
+      {canRegister && e.registrationLimit && (
+        <section className="section section-sand">
+          <div className="container narrow center">
+            <RegistrationLimitNotice limit={e.registrationLimit} registerHref={`${e.basePath}/register`} />
+          </div>
+        </section>
+      )}
+
       {e.slug === "raipur" && <RaceReadyTeaser e={e} />}
 
       {/* ---------- Races ---------- */}
@@ -147,7 +167,7 @@ export default function HomeView({ e }: { e: EventConfig }) {
               </p>
             )}
           </div>
-          <RaceCards races={e.races} basePath={e.basePath} canRegister={canRegister} prices={racePrices(e)} />
+          <RaceCards races={e.races} basePath={e.basePath} canRegister={canRegister} prices={racePrices(e)} openRaceSlugs={e.registrationLimit?.openRaceSlugs} />
           {e.races.length > 0 && (
             <div className="center mt">
               <Link href={`${e.basePath}/races`} className="btn btn-dark">

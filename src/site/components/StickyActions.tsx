@@ -18,6 +18,7 @@ export default function StickyActions({
   status,
   notifyHref,
   waitlistHref,
+  limitLabel,
 }: {
   basePath: string;
   whatsappHref: string;
@@ -26,6 +27,8 @@ export default function StickyActions({
   status: "soon" | "open" | "paused" | "closed";
   notifyHref: string;
   waitlistHref?: string;
+  /** Open for some races only: shown under the price instead of the date. */
+  limitLabel?: string;
 }) {
   const pathname = usePathname();
   const onRegister = pathname.startsWith(`${basePath}/register`);
@@ -35,7 +38,9 @@ export default function StickyActions({
       : status === "closed"
         ? "Registration closed"
         : priceLabel
-          ? dateLabel
+          ? status === "open" && limitLabel
+            ? limitLabel
+            : dateLabel
           : "Registration opening soon";
 
   return (

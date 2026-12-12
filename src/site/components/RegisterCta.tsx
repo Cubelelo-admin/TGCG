@@ -19,6 +19,12 @@ export default function RegisterCta({ e }: { e: EventConfig }) {
                   {e.registrationHalt.titleHi}। {e.registrationHalt.shortHi}
                 </span>
               </>
+            ) : canRegister && e.registrationLimit ? (
+              <>
+                <strong>{e.registrationLimit.short}</strong>{" "}
+                {e.registrationDeadline && <>Last day: {e.registrationDeadline}. </>}
+                <span className="hi">{e.registrationLimit.shortHi}</span>
+              </>
             ) : status === "closed" ? (
               <>
                 Registration is closed. {e.shortName} · {e.dateLabel}
@@ -37,7 +43,7 @@ export default function RegisterCta({ e }: { e: EventConfig }) {
         </div>
         {canRegister ? (
           <Link href={`${e.basePath}/register`} className="btn btn-light btn-lg">
-            <Bi en="Register now" hi="पंजीकरण" />
+            {e.registrationLimit ? <Bi en="Register for 21K / 42K" hi="पंजीकरण" /> : <Bi en="Register now" hi="पंजीकरण" />}
           </Link>
         ) : status === "paused" && e.registrationHalt ? (
           <a href={e.registrationHalt.waitlistHref} target="_blank" rel="noopener noreferrer" className="btn btn-light btn-lg">

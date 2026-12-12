@@ -1,4 +1,4 @@
-import { RAIPUR_REGISTRATION_HALT } from "@/lib/registration-halt";
+import { RAIPUR_REGISTRATION_HALT, RAIPUR_REGISTRATION_LIMIT } from "@/lib/registration-halt";
 import { organiser } from "../organiser";
 import type { EventConfig } from "../types";
 import { raipurPastResults } from "./past-results";
@@ -21,10 +21,11 @@ export const raipur: EventConfig = {
   durationHours: 6.5,
   dateLabel: "Sunday, 20 December 2026",
   dateLabelHi: "रविवार, 20 दिसम्बर 2026",
-  registrationDeadline: "10 December 2026",
-  registrationDeadlineHi: "अंतिम पंजीकरण तिथि: 10 दिसम्बर 2026",
-  registrationDeadlineDate: "2026-12-10T23:59:59+05:30",
-  registrationHalt: RAIPUR_REGISTRATION_HALT, // paused 11 Dec while entries are consolidated; may reopen Sat 12 Dec late evening
+  registrationDeadline: "14 December 2026, 11:59 PM",
+  registrationDeadlineHi: "अंतिम पंजीकरण तिथि: 14 दिसम्बर 2026, रात 11:59 बजे",
+  registrationDeadlineDate: "2026-12-14T23:59:59+05:30", // reopened 12 Dec for 21K and 42K only
+  registrationHalt: RAIPUR_REGISTRATION_HALT, // paused 11 Dec; lifted (null) 12 Dec
+  registrationLimit: RAIPUR_REGISTRATION_LIMIT, // 21 KM and 42 KM only; 10 KM and 6 KM full
   logo: { src: img("logo-tgcg-raipur.png"), width: 2067, height: 862 },
   venue: {
     name: "CBD Square",

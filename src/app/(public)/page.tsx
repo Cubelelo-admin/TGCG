@@ -143,6 +143,19 @@ export default function ChooseEvent() {
                       )}
                     </dd>
                   </div>
+                  {canRegister && e.registrationLimit && (
+                    <div className="event-fact-limit">
+                      <dt>
+                        <Bi en="Registration" hi="पंजीकरण" stack />
+                      </dt>
+                      <dd>
+                        <Bi en="Open for 21 KM and 42 KM" hi="21 KM और 42 KM के लिए खुला" stack />
+                        <small>
+                          <Bi en="10 KM and 6 KM are full." hi="10 KM और 6 KM भर चुकी हैं।" stack />
+                        </small>
+                      </dd>
+                    </div>
+                  )}
                   {status === "paused" && e.registrationHalt && (
                     <div className="event-fact-paused">
                       <dt>
@@ -160,7 +173,7 @@ export default function ChooseEvent() {
                 <div className="event-actions">
                   {canRegister ? (
                     <Link href={`${e.basePath}/register`} className="btn btn-primary">
-                      <Bi en={`Register for ${e.city}`} hi="पंजीकरण करें" stack />
+                      <Bi en={e.registrationLimit ? "Register for 21K / 42K" : `Register for ${e.city}`} hi="पंजीकरण करें" stack />
                     </Link>
                   ) : status === "paused" && e.registrationHalt ? (
                     <a href={e.registrationHalt.waitlistHref} target="_blank" rel="noopener noreferrer" className="btn btn-primary">

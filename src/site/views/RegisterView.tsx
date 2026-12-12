@@ -4,6 +4,7 @@ import DaysChip from "@/site/components/DaysChip";
 import PageHero from "@/site/components/PageHero";
 import RegisterFrame from "@/site/components/RegisterFrame";
 import RegistrationHaltNotice from "@/site/components/RegistrationHaltNotice";
+import RegistrationLimitNotice from "@/site/components/RegistrationLimitNotice";
 import type { EventConfig } from "@/site/content/types";
 import { inr, registrationStatus, waLink } from "@/site/lib/event";
 
@@ -35,6 +36,11 @@ export default function RegisterView({ e, extraLinks = [] }: { e: EventConfig; e
         <div className="container narrow">
           {url ? (
             <>
+              {e.registrationLimit && (
+                <div className="register-limit">
+                  <RegistrationLimitNotice limit={e.registrationLimit} registerHref={`${e.basePath}/register`} showButton={false} />
+                </div>
+              )}
               {e.fees.length > 0 && (
                 <div className="register-summary">
                   {e.fees.map((f) => (

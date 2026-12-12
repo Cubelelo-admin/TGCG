@@ -5,7 +5,7 @@
  * only env var NAMES for the AiSensy campaigns, resolved server-side).
  */
 
-import { RAIPUR_REGISTRATION_HALT, type RegistrationHalt } from "./registration-halt";
+import { RAIPUR_REGISTRATION_HALT, RAIPUR_REGISTRATION_LIMIT, type RegistrationHalt, type RegistrationLimit } from "./registration-halt";
 
 export const DEFAULT_EVENT_SLUG = "tgcg-2026";
 
@@ -64,6 +64,8 @@ export type EventProfile = {
   priceNote: string | null;
   /** Registration paused (src/lib/registration-halt.ts): the form shows this notice and /api/register refuses bookings. null = open. */
   registrationHalt: RegistrationHalt | null;
+  /** Open for some races only (src/lib/registration-halt.ts): the rest show "Not available" and /api/register refuses them. null = all races. */
+  registrationLimit: RegistrationLimit | null;
 };
 
 /** Amount including GST, rounded to the paisa. Shared by the checkout summary and /api/register so both agree. */
@@ -100,6 +102,7 @@ const PROFILES: Record<string, EventProfile> = {
     gstPercent: 0, // live pricing (₹1,750 / ₹1,450) is charged as-is — don't change without the organiser's say-so
     priceNote: "Prices are excluding GST and Booking Fees",
     registrationHalt: RAIPUR_REGISTRATION_HALT,
+    registrationLimit: RAIPUR_REGISTRATION_LIMIT,
   },
 
   // Keep in sync with the events row (supabase/migrations/0034_raigarh_2027_details.sql) and the public
@@ -122,6 +125,7 @@ const PROFILES: Record<string, EventProfile> = {
     gstPercent: 0, // flat ₹500 per race, no tax line (organiser, 2 Dec 2026)
     priceNote: null,
     registrationHalt: null,
+    registrationLimit: null,
   },
 };
 

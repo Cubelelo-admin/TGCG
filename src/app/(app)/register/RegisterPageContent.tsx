@@ -1,5 +1,6 @@
 import { getAddons, getChildRunnerCategory, getEvent, getTicketCategories } from "@/lib/catalog";
 import { DEFAULT_EVENT_SLUG, getEventProfile } from "@/lib/event-profiles";
+import { isOpenUnderLimit } from "@/lib/registration-halt";
 import RegisterFlow from "./RegisterFlow";
 
 /**
@@ -59,15 +60,36 @@ export default async function RegisterPageContent({
     );
   }
 
-  const [categories, addons, childCategory] = await Promise.all([
+  const [allCategories, addons, allChildCategory] = await Promise.all([
     getTicketCategories(event.id),
     getAddons(event.id),
     getChildRunnerCategory(event.id),
   ]);
 
+  // Open for some races only (src/lib/registration-halt.ts): the rest show "Not available", like an admin switch-off.
+  const limit = getEventProfile(event.slug).registrationLimit;
+  const categories = allCategories.map((c) =>
+    isOpenUnderLimit(limit, c.name) ? c : { ...c, public_open: false }
+  );
+  const childCategory =
+    allChildCategory && !isOpenUnderLimit(limit, allChildCategory.name)
+      ? { ...allChildCategory, public_open: false }
+      : allChildCategory;
+
   return (
     <main className="bg-white px-4 py-6 sm:px-8 sm:py-8">
       <div className="mx-auto max-w-5xl">
+        {limit && (
+          <div className="mb-6 rounded-lg border border-[#bbf7d0] bg-[#f0fdf4] px-4 py-3 text-sm leading-relaxed text-[#14532d]">
+            <p className="font-bold">
+              {limit.title} / <span lang="hi">{limit.titleHi}</span>
+            </p>
+            <p className="mt-1">{limit.message}</p>
+            <p className="mt-1" lang="hi">
+              {limit.messageHi}
+            </p>
+          </div>
+        )}
         <RegisterFlow
           categories={categories}
           addons={addons}

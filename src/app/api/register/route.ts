@@ -3,6 +3,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { getChildRunnerCategory } from "@/lib/catalog";
 import { getRazorpayClient } from "@/lib/razorpay";
 import { addGst, getEventProfile } from "@/lib/event-profiles";
+import { isOpenUnderLimit } from "@/lib/registration-halt";
 import { uploadKycFileToDrive } from "@/lib/drive";
 import { OTP_VERIFIED_FRESHNESS_MINUTES } from "@/lib/otp";
 import {
@@ -220,12 +221,21 @@ export async function POST(request: Request) {
   }
 
   // Registration paused (src/lib/registration-halt.ts): no new bookings, even from a form opened before the halt.
-  const { gstPercent, registrationHalt } = getEventProfile(openEvent.slug);
+  const { gstPercent, registrationHalt, registrationLimit } = getEventProfile(openEvent.slug);
   if (registrationHalt) {
     return NextResponse.json(
       { error: `${registrationHalt.title}. ${registrationHalt.message} / ${registrationHalt.titleHi}। ${registrationHalt.messageHi}` },
       { status: 403 }
     );
+  }
+
+  // Open for some races only (src/lib/registration-halt.ts): the other races are full, whatever the admin switches say.
+  const fullErrors = priced
+    .map((p, index) => ({ index, name: p.ticketCategory.name }))
+    .filter((p) => !isOpenUnderLimit(registrationLimit, p.name))
+    .map((p) => ({ index: p.index, error: `"${p.name}" is full / भर चुकी है. ${registrationLimit!.short}` }));
+  if (fullErrors.length > 0) {
+    return NextResponse.json({ error: "Validation failed", attendeeErrors: fullErrors }, { status: 400 });
   }
 
   // GST on top of the category/add-on prices (e.g. Raigarh: ₹500 + 18% = ₹590).
@@ -244,7 +254,7 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (childCategory.public_open === false) {
+    if (childCategory.public_open === false || !isOpenUnderLimit(registrationLimit, childCategory.name)) {
       return NextResponse.json(
         { error: `"${childCategory.name}" is not available / उपलब्ध नहीं` },
         { status: 400 }

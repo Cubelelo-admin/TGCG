@@ -2992,6 +2992,28 @@ html .event-card {
   font-size: 0.82rem;
 }
 
+/* "Open for 21 KM and 42 KM" row on the chooser card and the notice above the register form (registrationLimit) */
+.event-fact-limit dd {
+  color: #15803d;
+}
+.event-fact-limit dd small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.82rem;
+}
+.register-limit {
+  margin-bottom: 24px;
+}
+.race-card-cta.race-card-full {
+  color: #b91c1c;
+}
+.race-card-full .hi {
+  display: block;
+  font-weight: 600;
+}
+
 /* ---------- Mobile optimisation ---------- */
 html {
   -webkit-text-size-adjust: 100%;

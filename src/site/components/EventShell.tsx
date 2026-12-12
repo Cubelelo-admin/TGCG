@@ -35,6 +35,7 @@ export default function EventShell({ e, children }: { e: EventConfig; children: 
         dateLabel={e.dateLabel.replace(/^\w+, /, "")}
         status={status}
         waitlistHref={e.registrationHalt?.waitlistHref}
+        limitLabel={e.registrationLimit ? "21K & 42K only · 10K, 6K full" : undefined}
       />
       <BackToTop />
       <RevealObserver />
