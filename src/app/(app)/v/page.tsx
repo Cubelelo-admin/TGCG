@@ -1,6 +1,7 @@
 import { requireVolunteerApp, VOLUNTEER_ROLES, type VolunteerRole } from "@/lib/admin-auth";
 import { getAdminEvent } from "@/lib/admin-event";
-import { listStations } from "@/lib/expo";
+import { listStations, loadSirenAfterS } from "@/lib/expo";
+import { DEFAULT_SIREN_AFTER_S } from "@/lib/alerts-shared";
 import { loadPractised } from "@/lib/practice";
 import { hasPracticeScript } from "@/lib/practice-shared";
 import Link from "next/link";
@@ -52,6 +53,8 @@ export default async function VolunteerAppPage({
   const hasScript = hasPracticeScript(view);
   // An admin's preview is never saved, so it never counts as practised (the menu item stays).
   const practised = session.role !== "admin" && hasScript ? await loadPractised(session.email, view) : false;
+  // 0061: the picker practice's ring step waits like a real offer.
+  const sirenAfterS = view === "picker" && event ? await loadSirenAfterS(event.id) : DEFAULT_SIREN_AFTER_S;
 
   return (
     <VolunteerApp
@@ -65,6 +68,7 @@ export default async function VolunteerAppPage({
       specialTasks={session.role === "admin" || session.superUser}
       practised={practised}
       hasScript={hasScript}
+      sirenAfterS={sirenAfterS}
     />
   );
 }

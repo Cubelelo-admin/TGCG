@@ -6,6 +6,7 @@ import type { ExpoKind, PickerState, PickerTask, TaskScanResult } from "@/lib/ex
 import { ResultBanner, alertFrom, type Alert, type AlertTone } from "../ScanInput";
 import { KIND_LABEL, buzz, chime, postExpo, useLatestReply, usePoll, useRinging, useWakeLock } from "../expo-client";
 import { closeNotifications, onPush, type PushScope } from "@/lib/push-client";
+import { DEFAULT_SIREN_AFTER_S } from "@/lib/alerts-shared";
 import { PICKER_ITEMS, isCorpItem, itemNoun } from "@/lib/corporate-shared";
 import TaskScreen from "./TaskScreen";
 import CorporateTask from "./CorporateTask";
@@ -56,6 +57,8 @@ export default function PickerStation({
   const [state, setState] = useState<PickerState | null>(null);
   const [offset, setOffset] = useState(0);
   const [now, setNow] = useState(() => Date.now());
+  // 0061: the offer sirens once it is this many seconds old; until then one chime and one buzz.
+  const [sirenAfterS, setSirenAfterS] = useState(DEFAULT_SIREN_AFTER_S);
   const [banner, setBanner] = useState<Alert | null>(null);
   const [busy, setBusy] = useState(false);
   const [specialties, setSpecialties] = useState<ExpoKind[] | null>(null);
@@ -86,7 +89,7 @@ export default function PickerStation({
   async function refresh() {
     const ticket = latest.begin();
     const sent = Date.now();
-    const res = await postExpo<{ state?: PickerState; now?: string; assigned?: ExpoKind[] | null }>({
+    const res = await postExpo<{ state?: PickerState; now?: string; assigned?: ExpoKind[] | null; sirenAfterS?: number }>({
       action: "picker-state",
       eventId,
     });
@@ -101,6 +104,8 @@ export default function PickerStation({
     setConnError(false);
     // Server-vs-phone clock difference, so the offer countdown matches the server's 60 s.
     if (res.now) setOffset(Date.parse(res.now) - (sent + received) / 2);
+    const delay = res.sirenAfterS ?? DEFAULT_SIREN_AFTER_S;
+    setSirenAfterS(delay);
 
     const next = res.state;
     // The admin changed this picker's items (0033). Not on the first poll: that's just loading.
@@ -128,7 +133,14 @@ export default function PickerStation({
     assignedSeen.current = nextAssigned;
     setAssigned(nextAssigned);
     if (next.task?.status === "offered" && next.task.id !== lastTaskId.current) {
-      // The ringing itself is useRinging's (0053): it starts with the card.
+      // 0061: a young offer chimes and buzzes once; the siren (useRinging below) waits until it is `delay` s old.
+      // An offer already that old, or a delay of 0, goes straight to the siren. Ages by the server's clock.
+      const serverNow = res.now ? Date.parse(res.now) : received;
+      const age = next.task.offeredAt ? (serverNow - Date.parse(next.task.offeredAt)) / 1000 : 0;
+      if (delay > 0 && age < delay) {
+        chime();
+        buzz(300);
+      }
       // "Task done" from the last task (or any older message) doesn't belong to this offer.
       if (Date.now() - bannerAt.current > 4000) setBanner(null);
     }
@@ -164,9 +176,10 @@ export default function PickerStation({
   usePoll(async () => setNow(Date.now()), 1000, state?.task?.status === "offered");
 
   // 0053 (choice D): the offer card rings until Accept or Decline; since 0060 an offer has no end (only a supervisor's
-  // Release takes it away). Active keeps the screen awake, so the 2 s poll keeps running. A push polls at once.
+  // Release takes it away); since 0061 the siren waits until the offer is sirenAfterS s old (the 1 s tick moves now).
+  // Active keeps the screen awake, so the 2 s poll keeps running. A push polls at once.
   const offered = state?.task?.status === "offered" ? state.task : null;
-  useRinging(!!offered && !busy);
+  useRinging(!!offered && !busy && ringingFor(offered.offeredAt, now + offset) >= sirenAfterS);
   useWakeLock(state?.picker?.active ?? false);
   const refreshRef = useRef(refresh);
   useEffect(() => {

@@ -38,3 +38,7 @@ export interface KitAlerts {
 }
 
 export const NO_ALERTS: KitAlerts = { afterS: 60, alerts: [] };
+
+/** The picker siren delay (0061): an open offer sirens once it is this many seconds old. 0 = at once. */
+export const DEFAULT_SIREN_AFTER_S = 10;
+export const SIREN_AFTER_MAX_S = 60;

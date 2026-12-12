@@ -6,9 +6,10 @@ import { Banner, EmptyState, Icon, PageHeader } from "@/components/ds";
 import UploadAssetCard from "./UploadAssetCard";
 import WhatsAppGroupsCard from "./WhatsAppGroupsCard";
 import VolunteersCard, { type Volunteer } from "./VolunteersCard";
+import PickerRingCard from "./PickerRingCard";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getAdminEvent } from "@/lib/admin-event";
-import { listStations } from "@/lib/expo";
+import { listStations, loadSirenAfterS } from "@/lib/expo";
 import type { IconName } from "@/components/ds";
 import { volunteerUserId } from "@/lib/volunteer-account";
 import { emailsPendingPinChange } from "@/lib/volunteer-auth-admin";
@@ -186,6 +187,8 @@ async function VolunteersTab({ isAdmin, readOnly }: { isAdmin: boolean; readOnly
   }
   // The desks a desk volunteer can be given: this event's pigeonhole stations.
   const stations = event ? await listStations(event.id) : [];
+  // 0061: the Picker ring card's value (10 before 0061 or on a failure).
+  const sirenAfterS = event ? await loadSirenAfterS(event.id) : null;
   const rows = (data ?? []) as {
     email: string;
     role: string;
@@ -215,13 +218,18 @@ async function VolunteersTab({ isAdmin, readOnly }: { isAdmin: boolean; readOnly
     return null;
   });
   return (
-    <VolunteersCard
-      volunteers={volunteers}
-      stations={stations}
-      userCount={rows.filter((r) => r.role === "admin" || r.role === "staff").length}
-      isAdmin={isAdmin}
-      readOnly={readOnly}
-      app={{ url: appUrl, label: volunteerAppLabel(appUrl), qrSvg }}
-    />
+    <div className="flex flex-col gap-4">
+      <VolunteersCard
+        volunteers={volunteers}
+        stations={stations}
+        userCount={rows.filter((r) => r.role === "admin" || r.role === "staff").length}
+        isAdmin={isAdmin}
+        readOnly={readOnly}
+        app={{ url: appUrl, label: volunteerAppLabel(appUrl), qrSvg }}
+      />
+      {event && sirenAfterS !== null && (
+        <PickerRingCard eventId={event.id} sirenAfterS={sirenAfterS} readOnly={readOnly} />
+      )}
+    </div>
   );
 }

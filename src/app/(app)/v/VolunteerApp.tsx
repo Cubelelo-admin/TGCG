@@ -58,6 +58,7 @@ export default function VolunteerApp({
   specialTasks,
   practised,
   hasScript,
+  sirenAfterS,
 }: {
   email: string;
   /** The signed-in user's real role. */
@@ -75,6 +76,8 @@ export default function VolunteerApp({
   practised: boolean;
   /** The role on screen has a practice run (Part 1: desk, picker). */
   hasScript: boolean;
+  /** 0061: the picker practice's siren waits this many seconds (Configuration -> Volunteers). */
+  sirenAfterS: number;
 }) {
   const router = useRouter();
   const isAdmin = role === "admin";
@@ -297,6 +300,7 @@ export default function VolunteerApp({
         {running === "picker" && view === "picker" && (
           <PracticeRunner
             script={PICKER_SCRIPT}
+            sirenAfterS={sirenAfterS}
             save={!isAdmin}
             attention={attention}
             onLeave={() => setRunning(null)}

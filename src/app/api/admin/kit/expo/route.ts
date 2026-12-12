@@ -12,6 +12,7 @@ import {
   loadDeskBoard,
   loadFloorBoard,
   loadPickerState,
+  loadSirenAfterS,
   loadRestockBoard,
   loadSpecialTasks,
 } from "@/lib/expo";
@@ -49,7 +50,7 @@ export const runtime = "nodejs";
  * prints the QR with a reason (support-print-qr: the log line first, then the sheet; no name or mobile on the sheet).
  * Alerts and screens (0053): every request with an event id runs the push sweep after its answer (offers ring,
  * alerts ring; throttled in SQL). decline goes through kit_task_decline (the decline alert). alert-seen and
- * alert-release: admins, and desk volunteers on their own desk's alerts; alert-settings: admins. The desk board
+ * alert-release: admins, and desk volunteers on their own desk's alerts; alert-settings: admins; siren-settings (0061): admins, staff with Edit on Configuration. The desk board
  * carries its desk's open alerts. A desk refusal that sends a runner to the support desk is logged (sent-to-support).
  * 0058: staff by their level's page (ACTION_PAGE); inside a case they act as admins, and see mobiles by contact details.
  */
@@ -119,6 +120,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("alert-seen"), eventId, alertId: uuid }),
   z.object({ action: z.literal("alert-release"), eventId, alertId: uuid }),
   z.object({ action: z.literal("alert-settings"), eventId, seconds: z.number().int() }),
+  z.object({ action: z.literal("siren-settings"), eventId, seconds: z.number().int() }),
   // picker
   z.object({ action: z.literal("picker-state"), eventId }),
   z.object({ action: z.literal("set-active"), eventId, active: z.boolean(), specialties: z.array(kind).min(1).max(7).optional() }),
@@ -262,6 +264,7 @@ const ACTION_PAGE: Record<Body["action"], ActionRule> = {
   "alert-seen": needEdit("floor"),
   "alert-release": needEdit("floor"),
   "alert-settings": needEdit("floor"),
+  "siren-settings": needEdit("configuration"),
   "bin-refilled": needEdit("floor"),
   // The Support desk.
   "support-search": needView("support"),
@@ -597,6 +600,9 @@ export async function POST(request: Request) {
     case "alert-settings":
       return rpc("kit_alert_settings", { p_event_id: body.eventId, p_seconds: body.seconds, p_admin: email });
 
+    case "siren-settings":
+      return rpc("kit_siren_settings", { p_event_id: body.eventId, p_seconds: body.seconds, p_admin: email });
+
     case "release-task":
       return rpc("kit_release_task", { p_task: body.taskId, p_admin: email });
 
@@ -607,6 +613,8 @@ export async function POST(request: Request) {
         state: await loadPickerState(body.eventId, email),
         // Lets the phone correct its clock for the 60 s offer countdown.
         now: new Date().toISOString(),
+        // 0061: an open offer sirens once it is this many seconds old (Configuration -> Volunteers).
+        sirenAfterS: await loadSirenAfterS(body.eventId),
         // Volunteer pickers: the items the admin assigned (0033). null = an admin, who ticks them on the screen.
         assigned: role === "picker" ? session.items : null,
       });

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Button, Icon } from "@/components/ds";
-import { buzz, useRinging } from "../../admin/(protected)/kit/sound";
+import { buzz, chime, useRinging } from "../../admin/(protected)/kit/sound";
+import { DEFAULT_SIREN_AFTER_S } from "@/lib/alerts-shared";
 import type { Coach, RunContext, Script } from "./script";
 
 type Phase = "intro" | "run" | "finish";
@@ -22,6 +23,7 @@ export default function PracticeRunner<S>({
   attention,
   onLeave,
   onSaved,
+  sirenAfterS = DEFAULT_SIREN_AFTER_S,
 }: {
   script: Script<S>;
   /** A volunteer's run is saved; an admin's preview never is (nothing is sent). */
@@ -31,6 +33,8 @@ export default function PracticeRunner<S>({
   onLeave: () => void;
   /** Saved: the page re-reads its data, so the card and the menu item go. */
   onSaved: () => void;
+  /** 0061: a ring step chimes once, then sirens after this many seconds. */
+  sirenAfterS?: number;
 }) {
   const [phase, setPhase] = useState<Phase>("intro");
   const [index, setIndex] = useState(0);
@@ -42,7 +46,15 @@ export default function PracticeRunner<S>({
   const total = script.steps.length;
   const step = phase === "run" ? script.steps[index] : null;
 
-  useRinging(!!step?.ring);
+  // 0061: a ring step chimes and buzzes once, then sirens once it has rung sirenAfterS seconds (0 = at once).
+  // The ring step ticks every second (tick: true), so now moves on; since is the step's start.
+  const ringing = !!step?.ring;
+  useRinging(ringing && (now - since) / 1000 >= sirenAfterS);
+  useEffect(() => {
+    if (!ringing || sirenAfterS <= 0) return;
+    chime();
+    buzz(300);
+  }, [ringing, sirenAfterS]);
 
   const tick = !!step?.tick;
   useEffect(() => {

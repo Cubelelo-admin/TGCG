@@ -2,6 +2,7 @@ import "server-only";
 import { createServiceClient } from "@/lib/supabase/server";
 import { SIZES as TSHIRT_SIZES_ORDER } from "@/lib/inventory-shared";
 import { loadHeroCode } from "@/lib/inventory";
+import { DEFAULT_SIREN_AFTER_S } from "@/lib/alerts-shared";
 import type { PickerItem } from "@/lib/corporate-shared";
 
 /*
@@ -539,6 +540,20 @@ export async function loadStockSettings(eventId: string): Promise<StockSettings>
         thresholdPct: row.threshold_pct,
       }
     : { ...DEFAULT_STOCK_SETTINGS };
+}
+
+/**
+ * The picker siren delay (0061, kit_stock_settings.siren_after_s). DEFAULT_SIREN_AFTER_S when the event has no
+ * settings row, before 0061 (the column is missing: 42703, not logged) or on a failure.
+ */
+export async function loadSirenAfterS(eventId: string): Promise<number> {
+  const { data, error } = await createServiceClient()
+    .from("kit_stock_settings")
+    .select("siren_after_s")
+    .eq("event_id", eventId)
+    .maybeSingle();
+  if (error && error.code !== "42703") console.error("loadSirenAfterS failed", error);
+  return (data as { siren_after_s?: number } | null)?.siren_after_s ?? DEFAULT_SIREN_AFTER_S;
 }
 
 const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
