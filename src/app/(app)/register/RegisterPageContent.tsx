@@ -22,7 +22,7 @@ export default async function RegisterPageContent({
       <main className="flex items-center justify-center bg-white px-6 py-16">
         <div className="w-full max-w-xl text-center">
           <p className="text-3xl" aria-hidden="true">
-            ⏸️
+            {halt.closed ? "🏁" : "⏸️"}
           </p>
           <h1 className="mt-3 text-xl font-bold text-[#111827]">{halt.title}</h1>
           <p className="mt-1 text-lg font-semibold text-[#111827]" lang="hi">
@@ -32,14 +32,25 @@ export default async function RegisterPageContent({
           <p className="mt-3 text-sm leading-relaxed text-[#374151]" lang="hi">
             {halt.messageHi}
           </p>
-          <a
-            href={halt.waitlistHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-6 inline-flex items-center justify-center rounded-lg bg-[#25D366] px-5 py-3 text-sm font-bold text-white hover:bg-[#1ebe5b]"
-          >
-            Join the waitlist on WhatsApp / वेटलिस्ट से जुड़ें
-          </a>
+          {halt.waitlistHref ? (
+            <a
+              href={halt.waitlistHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-6 inline-flex items-center justify-center rounded-lg bg-[#25D366] px-5 py-3 text-sm font-bold text-white hover:bg-[#1ebe5b]"
+            >
+              Join the waitlist on WhatsApp / वेटलिस्ट से जुड़ें
+            </a>
+          ) : halt.readyHref ? (
+            // target _top: this page is also embedded (iframe) on the event sites
+            <a
+              href={halt.readyHref}
+              target="_top"
+              className="mt-6 inline-flex items-center justify-center rounded-lg bg-[#111827] px-5 py-3 text-sm font-bold text-white hover:bg-[#374151]"
+            >
+              Race ready / रेस की तैयारी
+            </a>
+          ) : null}
           <p className="mt-4 text-xs text-[#6b7280]">
             Already registered? Your ticket and BIB details are in your WhatsApp and email.
             <br />

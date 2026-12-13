@@ -5,7 +5,7 @@ import DaysChip from "@/site/components/DaysChip";
 import RevealObserver from "@/site/components/RevealObserver";
 import { events } from "@/site/content/events";
 import { organiser } from "@/site/content/organiser";
-import { registrationStatus, SITE_URL, waLink } from "@/site/lib/event";
+import { closedCta, registrationStatus, SITE_URL, waLink } from "@/site/lib/event";
 
 // Event chooser — the first thing runners see. Each card leads into a fully separate event section.
 // All text is shown in English and Hindi together.
@@ -156,7 +156,7 @@ export default function ChooseEvent() {
                       </dd>
                     </div>
                   )}
-                  {status === "paused" && e.registrationHalt && (
+                  {e.registrationHalt && (
                     <div className="event-fact-paused">
                       <dt>
                         <Bi en="Registration" hi="पंजीकरण" stack />
@@ -180,8 +180,8 @@ export default function ChooseEvent() {
                       <Bi en="Paused · Join the waitlist" hi="पंजीकरण रुका · वेटलिस्ट से जुड़ें" stack />
                     </a>
                   ) : status === "closed" ? (
-                    <Link href={`${e.basePath}/race-day`} className="btn btn-primary">
-                      <Bi en="Race day guide" hi="रेस डे गाइड" stack />
+                    <Link href={closedCta(e).href} className="btn btn-primary">
+                      <Bi en={closedCta(e).en} hi={closedCta(e).hi} stack />
                     </Link>
                   ) : (
                     <a

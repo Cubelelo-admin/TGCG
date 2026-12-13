@@ -24,8 +24,8 @@ export const raipur: EventConfig = {
   registrationDeadline: "14 December 2026, 11:59 PM",
   registrationDeadlineHi: "अंतिम पंजीकरण तिथि: 14 दिसम्बर 2026, रात 11:59 बजे",
   registrationDeadlineDate: "2026-12-14T23:59:59+05:30", // reopened 12 Dec for 21K and 42K only
-  registrationHalt: RAIPUR_REGISTRATION_HALT, // paused 11 Dec; lifted (null) 12 Dec
-  registrationLimit: RAIPUR_REGISTRATION_LIMIT, // 21 KM and 42 KM only; 10 KM and 6 KM full
+  registrationHalt: RAIPUR_REGISTRATION_HALT, // paused 11 Dec; lifted 12 Dec; full and closed 13 Dec (RAIPUR_FULL)
+  registrationLimit: RAIPUR_REGISTRATION_LIMIT, // 21 KM and 42 KM only 12 to 13 Dec; none since
   logo: { src: img("logo-tgcg-raipur.png"), width: 2067, height: 862 },
   venue: {
     name: "CBD Square",
@@ -247,6 +247,7 @@ export const raipur: EventConfig = {
     clipsVideo: "abkvxg_-cPA",
   },
   raceDay: {
+    courseVideo: "InNi0dAfr40", // course guide (the user's link, 13 Dec 2026)
     // From the course map (course-map/data/config.js → places)
     parking: ["Car, bike & bus parking next to the Start / Finish at CBD Square"],
     parkingMap: "https://maps.app.goo.gl/Zj2QNejofLHAUkP16",

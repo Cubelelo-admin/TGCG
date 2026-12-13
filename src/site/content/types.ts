@@ -176,6 +176,7 @@ export type EventConfig = {
     baggageCounter?: { lat: number; lng: number; hours?: string }; // baggage counter + lost & found pin and opening hours (Race day, Race ready, Rules)
     // "What to wear and bring" on the race-day page (#wear), one card per group
     wearBring?: { icon: string; title: string; titleHi?: string; items: { en: string; hi?: string }[] }[];
+    courseVideo?: string; // YouTube id of the course guide video (Race day page, Race ready pop-ups)
   };
   training?: {
     video?: string;

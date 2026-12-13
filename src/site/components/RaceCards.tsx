@@ -40,6 +40,7 @@ export default function RaceCards({
   canRegister = true,
   prices,
   openRaceSlugs,
+  allFull = false,
 }: {
   races: Race[];
   basePath: string;
@@ -47,6 +48,8 @@ export default function RaceCards({
   prices?: Prices;
   /** Registration open for these races only (registrationLimit); the others show "Full" and link to the races page. */
   openRaceSlugs?: string[];
+  /** Every race full and registration closed (a closed halt): every card shows "Full". */
+  allFull?: boolean;
 }) {
   if (!races.length) {
     return (
@@ -64,9 +67,10 @@ export default function RaceCards({
     <div className="race-grid">
       {races.map((r, i) => {
         const full =
-          canRegister &&
+          allFull ||
+          (canRegister &&
           openRaceSlugs !== undefined &&
-          !openRaceSlugs.includes(r.slug);
+          !openRaceSlugs.includes(r.slug));
         const register = canRegister && !full;
         return (
           <Link

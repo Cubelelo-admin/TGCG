@@ -4,7 +4,7 @@ import Header from "@/site/components/Header";
 import RevealObserver from "@/site/components/RevealObserver";
 import StickyActions from "@/site/components/StickyActions";
 import type { EventConfig } from "@/site/content/types";
-import { inr, minFee, registrationStatus, waLink } from "@/site/lib/event";
+import { closedCta, inr, minFee, registrationStatus, waLink } from "@/site/lib/event";
 
 // Wraps an event section with its own header, footer and colour theme (see [data-event] in globals.css).
 export default function EventShell({ e, children }: { e: EventConfig; children: React.ReactNode }) {
@@ -16,7 +16,7 @@ export default function EventShell({ e, children }: { e: EventConfig; children: 
       : status === "paused"
         ? { label: "Join waitlist", href: `${e.basePath}/register` }
         : status === "closed"
-          ? { label: "Race day guide", href: `${e.basePath}/race-day` }
+          ? { label: closedCta(e).en, href: closedCta(e).href }
           : { label: "Get notified", href: `${e.basePath}/register` };
 
   return (
@@ -36,6 +36,8 @@ export default function EventShell({ e, children }: { e: EventConfig; children: 
         status={status}
         waitlistHref={e.registrationHalt?.waitlistHref}
         limitLabel={e.registrationLimit ? "21K & 42K only · 10K, 6K full" : undefined}
+        full={!!e.registrationHalt?.closed}
+        closedCta={closedCta(e)}
       />
       <BackToTop />
       <RevealObserver />

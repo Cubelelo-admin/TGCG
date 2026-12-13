@@ -5,6 +5,9 @@ import Bi from "@/site/components/Bi";
 import BibSearch from "@/site/components/BibSearch";
 import BibVenue from "@/site/components/BibVenue";
 import BibClipsVideo from "@/site/components/BibClipsVideo";
+import InfoPopups, { type InfoPopup } from "@/site/components/InfoPopups";
+import { hasNotes, LeaveHomeChecklist, MorningTimeline, NotePoints, WearBring } from "@/site/components/RaceMorning";
+import YouTube from "@/site/components/YouTube";
 import { directionsUrl, hasVenueMap } from "@/site/components/VenueMap";
 import Image from "next/image";
 import PageHero from "@/site/components/PageHero";
@@ -142,18 +145,6 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
       cta: "Read the guide",
       more: ruleLink("general", "Race rules"),
     },
-    ...(e.raceDay?.wearBring
-      ? [
-          {
-            icon: "👟",
-            title: "What to wear and bring",
-            titleHi: "क्या पहनें, क्या लाएँ",
-            text: "Shoes, BIB and timing chip, a layer for the morning chill, and what to leave at home.",
-            href: `${p}/race-day#wear`,
-            cta: "See the list",
-          },
-        ]
-      : []),
     ...(baggage
       ? [
           {
@@ -245,6 +236,62 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
       : []),
   ];
 
+  // Race morning, in pop-ups (the same blocks as the Race day page), so this page stays short.
+  const morning: InfoPopup[] = [
+    {
+      id: "when",
+      icon: "⏰",
+      title: "When to be where",
+      titleHi: "कब, कहाँ पहुँचें",
+      text: "Assembly, warm-up and flag-off time for your race.",
+      body: <MorningTimeline e={e} />,
+    },
+    ...(hasNotes(e)
+      ? [
+          {
+            id: "note",
+            icon: "⚠️",
+            title: "Pay attention to the following points",
+            titleHi: "ध्यान दें",
+            text: "Start point, punctuality, the tracks and the rules.",
+            body: <NotePoints e={e} />,
+          },
+        ]
+      : []),
+    {
+      id: "leave",
+      icon: "✅",
+      title: "Before you leave home",
+      titleHi: "घर से निकलने से पहले",
+      text: "BIB, timing chip, breakfast and the checklist for race morning.",
+      body: <LeaveHomeChecklist />,
+    },
+    ...(e.raceDay?.wearBring
+      ? [
+          {
+            id: "wear",
+            icon: "👟",
+            title: "What to wear and bring",
+            titleHi: "क्या पहनें, क्या लाएँ",
+            text: "Shoes, BIB and timing chip, a layer for the morning chill, and what to leave at home.",
+            body: <WearBring e={e} />,
+          },
+        ]
+      : []),
+    ...(e.raceDay?.courseVideo
+      ? [
+          {
+            id: "course-video",
+            icon: "🎬",
+            title: "Course guide video",
+            titleHi: "कोर्स गाइड वीडियो",
+            text: "Watch the route before you run it.",
+            body: <YouTube id={e.raceDay.courseVideo} title={`${e.shortName} course guide`} />,
+          },
+        ]
+      : []),
+  ];
+
   return (
     <>
       <PageHero
@@ -253,6 +300,7 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
         subtitle="Your BIB number, where to collect it, the race venue, your pacers and ambassadors, and the tools to plan your race. पंजीकरण के बाद की पूरी जानकारी।"
       >
         <nav className="jump-links" aria-label="On this page">
+          <a href="#race-morning">Race morning</a>
           <a href="#your-bib">Your BIB number</a>
           <a href="#collect">BIB collection</a>
           <a href="#pacers">Pacers</a>
@@ -262,8 +310,20 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
         </nav>
       </PageHero>
 
+      {/* ---------- Race morning, in pop-ups ---------- */}
+      <section className="section section-tight-top" id="race-morning">
+        <div className="container">
+          <div className="section-head reveal">
+            <p className="eyebrow">Race morning · रेस की सुबह</p>
+            <h2>Know your race morning</h2>
+            <p className="muted">Tap a card to open it. कार्ड पर टैप करें।</p>
+          </div>
+          <InfoPopups items={morning} />
+        </div>
+      </section>
+
       {/* ---------- 1. BIB number ---------- */}
-      <section className="section section-tight-top" id="your-bib">
+      <section className="section" id="your-bib">
         <div className="container">
           <div className="section-head reveal">
             <p className="eyebrow">Step 1 · बिब नंबर</p>

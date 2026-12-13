@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { EventConfig } from "@/site/content/types";
-import { registrationStatus, waLink } from "@/site/lib/event";
+import { closedCta, registrationStatus, waLink } from "@/site/lib/event";
 import Bi from "./Bi";
 
 export default function RegisterCta({ e }: { e: EventConfig }) {
@@ -12,7 +12,7 @@ export default function RegisterCta({ e }: { e: EventConfig }) {
         <div>
           <h2>See you at the start line in {e.city}.</h2>
           <p>
-            {status === "paused" && e.registrationHalt ? (
+            {e.registrationHalt ? (
               <>
                 <strong>{e.registrationHalt.title}.</strong> {e.registrationHalt.short}{" "}
                 <span className="hi">
@@ -50,8 +50,8 @@ export default function RegisterCta({ e }: { e: EventConfig }) {
             <Bi en="Join the waitlist" hi="वेटलिस्ट से जुड़ें" />
           </a>
         ) : status === "closed" ? (
-          <Link href={`${e.basePath}/race-day`} className="btn btn-light btn-lg">
-            <Bi en="Race day guide" hi="रेस डे गाइड" />
+          <Link href={closedCta(e).href} className="btn btn-light btn-lg">
+            <Bi en={closedCta(e).en} hi={closedCta(e).hi} />
           </Link>
         ) : (
           <a

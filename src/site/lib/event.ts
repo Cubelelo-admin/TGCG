@@ -55,16 +55,22 @@ export function racePrices(e: EventConfig) {
 // "soon":   no registration form yet  → "Notify me" buttons
 // "open":   form exists and the deadline (if any) hasn't passed
 // "paused": registrationHalt is set   → halt notice and "Join the waitlist" WhatsApp buttons
-// "closed": the deadline has passed   → no register buttons, no embedded form
+// "closed": the deadline has passed, or a closed halt (full) → no register buttons, no embedded form
 // Pages are re-rendered hourly (revalidate in app/layout.tsx), so this flips within an hour of the deadline.
 export type RegistrationStatus = "soon" | "open" | "paused" | "closed";
 
 export function registrationStatus(e: EventConfig, now = Date.now()): RegistrationStatus {
   if (!e.links.register) return "soon";
-  if (e.registrationHalt) return "paused";
+  if (e.registrationHalt) return e.registrationHalt.closed ? "closed" : "paused";
   if (e.registrationDeadlineDate && now > new Date(e.registrationDeadlineDate).getTime()) return "closed";
   return "open";
 }
+
+/** Where "closed" buttons point: the Race ready page where the event has one (Raipur), else the race-day guide. */
+export const closedCta = (e: EventConfig) =>
+  e.slug === "raipur"
+    ? { href: `${e.basePath}/race-ready`, en: "Race ready", hi: "रेस की तैयारी" }
+    : { href: `${e.basePath}/race-day`, en: "Race day guide", hi: "रेस डे गाइड" };
 
 export const isRegistrationOpen = (e: EventConfig, now = Date.now()) => registrationStatus(e, now) === "open";
 

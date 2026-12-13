@@ -1,6 +1,8 @@
 /**
  * Registration halt: registration stops while entries are counted, and a
- * "Join the waitlist" WhatsApp button takes its place. Read by the
+ * "Join the waitlist" WhatsApp button takes its place. A closed halt
+ * (closed: true, e.g. RAIPUR_FULL) says "full and closed" with no waitlist:
+ * the site shows its "closed" state, its buttons going to the race-day guide. Read by the
  * registration form (/register), POST /api/register (which refuses new
  * bookings) and the public Raipur site. No imports, so both sides can use it.
  *
@@ -17,8 +19,12 @@ export type RegistrationHalt = {
   /** One line for tight spots (hero, CTA band). */
   short: string;
   shortHi: string;
-  /** WhatsApp chat with the organiser, the waitlist request already typed in. */
-  waitlistHref: string;
+  /** WhatsApp chat with the organiser, the waitlist request already typed in. Not on a closed halt. */
+  waitlistHref?: string;
+  /** Full and closed for good: no waitlist button; the site shows its "closed" state with this notice. */
+  closed?: boolean;
+  /** The closed notice's button on /register (which has no event basePath): the Race ready page. */
+  readyHref?: string;
 };
 
 const WAITLIST_TEXT = [
@@ -29,10 +35,6 @@ const WAITLIST_TEXT = [
   "Race / दौड़ (42K / 21K / 10K / 6K):",
   "Number of runners / धावकों की संख्या:",
 ].join("\n");
-
-// Lifted 12 Dec 2026: registration reopened for 21K and 42K only (RAIPUR_REGISTRATION_LIMIT below).
-// The paused text is kept: to pause again, set RAIPUR_REGISTRATION_HALT to RAIPUR_PAUSED.
-export const RAIPUR_REGISTRATION_HALT: RegistrationHalt | null = null;
 
 export const RAIPUR_PAUSED: RegistrationHalt = {
   title: "Registration is paused",
@@ -45,6 +47,24 @@ export const RAIPUR_PAUSED: RegistrationHalt = {
   shortHi: "स्लॉट बचे तो शनिवार, 12 दिसम्बर की देर शाम फिर खुलेगा।",
   waitlistHref: `https://api.whatsapp.com/send?phone=918305387786&text=${encodeURIComponent(WAITLIST_TEXT)}`,
 };
+
+export const RAIPUR_FULL: RegistrationHalt = {
+  closed: true,
+  title: "Registration is full and closed",
+  titleHi: "पंजीकरण पूर्ण हो गया है और बंद है",
+  message:
+    "Every race of TGCG Raipur 2026 is full, and registration is now closed. Thank you, Raipur! See you at the start line on Sunday, 20 December.",
+  messageHi:
+    "TGCG रायपुर 2026 की सभी दौड़ें भर चुकी हैं, और पंजीकरण अब बंद है। धन्यवाद रायपुर! रविवार, 20 दिसम्बर को स्टार्ट लाइन पर मिलते हैं।",
+  short: "All races are full. Thank you, Raipur!",
+  shortHi: "सभी दौड़ें भर चुकी हैं। धन्यवाद रायपुर!",
+  readyHref: "/raipur/race-ready",
+};
+
+// Closed 13 Dec 2026 (the user's request): every race full, registration closed, no waitlist.
+// Before: paused 11 Dec (RAIPUR_PAUSED); reopened 12 Dec for 21K and 42K only (RAIPUR_21K_42K_ONLY below).
+// To pause with a waitlist instead, set this to RAIPUR_PAUSED; to reopen, set it to null.
+export const RAIPUR_REGISTRATION_HALT: RegistrationHalt | null = RAIPUR_FULL;
 
 /**
  * Registration open for some races only; every other race is full and closed. The public form shows the rest
@@ -70,10 +90,13 @@ export function isOpenUnderLimit(limit: RegistrationLimit | null | undefined, ca
   return !limit || limit.openCategory.test(categoryName);
 }
 
-// Reopened 12 Dec 2026 (the user's request): 21 KM and 42 KM, Competitive and Non Competitive. 10 KM, 6 KM and
-// Child Runner are full. Category names: "42 KM Marathon Competitive", "21 KM Half Marathon Non Competitive", ...
-// To open every race again, set this to null.
-export const RAIPUR_REGISTRATION_LIMIT: RegistrationLimit | null = {
+// Closed 13 Dec 2026 (RAIPUR_FULL above), so no limit. To reopen 21K and 42K only, set this to RAIPUR_21K_42K_ONLY
+// and RAIPUR_REGISTRATION_HALT to null.
+export const RAIPUR_REGISTRATION_LIMIT: RegistrationLimit | null = null;
+
+// 12 to 13 Dec 2026: 21 KM and 42 KM, Competitive and Non Competitive; 10 KM, 6 KM and Child Runner full.
+// Category names: "42 KM Marathon Competitive", "21 KM Half Marathon Non Competitive", ...
+export const RAIPUR_21K_42K_ONLY: RegistrationLimit = {
   openCategory: /^(21|42)\s*KM\b/i,
   openRaceSlugs: ["marathon", "half-marathon"],
   title: "Registration reopened for 21 KM and 42 KM only",

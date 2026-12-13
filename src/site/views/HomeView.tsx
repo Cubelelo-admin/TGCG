@@ -12,7 +12,7 @@ import StatNumber from "@/site/components/StatNumber";
 import Testimonials from "@/site/components/Testimonials";
 import YouTube from "@/site/components/YouTube";
 import type { EventConfig } from "@/site/content/types";
-import { raceWindow, racePrices, registrationStatus, waLink } from "@/site/lib/event";
+import { closedCta, raceWindow, racePrices, registrationStatus, waLink } from "@/site/lib/event";
 import CoursePreview from "@/site/components/CoursePreview";
 import EventJsonLd from "@/site/components/EventJsonLd";
 import RaceReadyTeaser from "@/site/components/RaceReadyTeaser";
@@ -66,9 +66,9 @@ export default function HomeView({ e }: { e: EventConfig }) {
               </div>
             </div>
             <Countdown to={e.date} end={raceEnd} resultsHref={`${e.basePath}/results`} />
-            {status === "paused" && e.registrationHalt && (
+            {e.registrationHalt && (
               <p className="reg-closes">
-                <span aria-hidden="true">⏸️</span>
+                <span aria-hidden="true">{e.registrationHalt.closed ? "🏁" : "⏸️"}</span>
                 <span>
                   <strong>{e.registrationHalt.title}.</strong> {e.registrationHalt.short}
                   <span className="hi">
@@ -112,8 +112,8 @@ export default function HomeView({ e }: { e: EventConfig }) {
                   <Bi en="Join the waitlist" hi="वेटलिस्ट से जुड़ें" />
                 </a>
               ) : status === "closed" ? (
-                <Link href={`${e.basePath}/race-day`} className="btn btn-primary btn-lg">
-                  <Bi en="Race day guide" hi="रेस डे गाइड" />
+                <Link href={closedCta(e).href} className="btn btn-primary btn-lg">
+                  <Bi en={closedCta(e).en} hi={closedCta(e).hi} />
                 </Link>
               ) : (
                 <a href={notify} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-lg">
@@ -135,10 +135,10 @@ export default function HomeView({ e }: { e: EventConfig }) {
         <div className="waves waves-bottom" aria-hidden="true" />
       </section>
 
-      {status === "paused" && e.registrationHalt && (
+      {e.registrationHalt && (
         <section className="section section-sand">
           <div className="container narrow center">
-            <RegistrationHaltNotice halt={e.registrationHalt} raceDayHref={`${e.basePath}/race-day`} />
+            <RegistrationHaltNotice halt={e.registrationHalt} cta={closedCta(e)} />
           </div>
         </section>
       )}
@@ -167,7 +167,7 @@ export default function HomeView({ e }: { e: EventConfig }) {
               </p>
             )}
           </div>
-          <RaceCards races={e.races} basePath={e.basePath} canRegister={canRegister} prices={racePrices(e)} openRaceSlugs={e.registrationLimit?.openRaceSlugs} />
+          <RaceCards races={e.races} basePath={e.basePath} canRegister={canRegister} prices={racePrices(e)} openRaceSlugs={e.registrationLimit?.openRaceSlugs} allFull={!!e.registrationHalt?.closed} />
           {e.races.length > 0 && (
             <div className="center mt">
               <Link href={`${e.basePath}/races`} className="btn btn-dark">

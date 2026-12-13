@@ -19,6 +19,8 @@ export default function StickyActions({
   notifyHref,
   waitlistHref,
   limitLabel,
+  full = false,
+  closedCta,
 }: {
   basePath: string;
   whatsappHref: string;
@@ -29,6 +31,10 @@ export default function StickyActions({
   waitlistHref?: string;
   /** Open for some races only: shown under the price instead of the date. */
   limitLabel?: string;
+  /** Full and closed (a closed halt). */
+  full?: boolean;
+  /** The closed-state button (Race ready, or the race-day guide). */
+  closedCta?: { href: string; en: string };
 }) {
   const pathname = usePathname();
   const onRegister = pathname.startsWith(`${basePath}/register`);
@@ -36,7 +42,9 @@ export default function StickyActions({
     status === "paused"
       ? "Registration paused · पंजीकरण रुका"
       : status === "closed"
-        ? "Registration closed"
+        ? full
+          ? "Full · Registration closed"
+          : "Registration closed"
         : priceLabel
           ? status === "open" && limitLabel
             ? limitLabel
@@ -68,8 +76,8 @@ export default function StickyActions({
               Join waitlist
             </a>
           ) : status === "closed" ? (
-            <Link href={`${basePath}/race-day`} className="btn btn-primary">
-              Race day
+            <Link href={closedCta?.href ?? `${basePath}/race-day`} className="btn btn-primary">
+              {closedCta?.en ?? "Race day"}
             </Link>
           ) : (
             <a href={notifyHref} target="_blank" rel="noopener noreferrer" className="btn btn-primary">

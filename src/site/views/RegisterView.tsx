@@ -6,7 +6,7 @@ import RegisterFrame from "@/site/components/RegisterFrame";
 import RegistrationHaltNotice from "@/site/components/RegistrationHaltNotice";
 import RegistrationLimitNotice from "@/site/components/RegistrationLimitNotice";
 import type { EventConfig } from "@/site/content/types";
-import { inr, registrationStatus, waLink } from "@/site/lib/event";
+import { closedCta, inr, registrationStatus, waLink } from "@/site/lib/event";
 
 export default function RegisterView({ e, extraLinks = [] }: { e: EventConfig; extraLinks?: { href: string; label: string }[] }) {
   const status = registrationStatus(e);
@@ -19,13 +19,13 @@ export default function RegisterView({ e, extraLinks = [] }: { e: EventConfig; e
         title="Registration / पंजीकरण"
         subtitle={url ? "Fill in the form below to register. पंजीकरण के लिए नीचे प्रपत्र भरें।" : undefined}
       >
-        {status !== "paused" && e.registrationDeadline && (
+        {status === "open" && e.registrationDeadline && (
           <p className="deadline">
             Last day to register: <strong>{e.registrationDeadline}</strong>
             {e.registrationDeadlineHi && <span className="hi"> · {e.registrationDeadlineHi}</span>}
           </p>
         )}
-        {status !== "paused" && e.registrationDeadlineDate && (
+        {status === "open" && e.registrationDeadlineDate && (
           <div className="hero-chip">
             <DaysChip to={e.registrationDeadlineDate} mode="deadline" />
           </div>
@@ -76,8 +76,8 @@ export default function RegisterView({ e, extraLinks = [] }: { e: EventConfig; e
                 ))}
               </div>
             </>
-          ) : status === "paused" && e.registrationHalt ? (
-            <RegistrationHaltNotice halt={e.registrationHalt} raceDayHref={`${e.basePath}/race-day`} />
+          ) : e.registrationHalt ? (
+            <RegistrationHaltNotice halt={e.registrationHalt} cta={closedCta(e)} />
           ) : status === "closed" ? (
             <div className="coming-soon">
               <span className="coming-soon-icon" aria-hidden="true">🏁</span>
