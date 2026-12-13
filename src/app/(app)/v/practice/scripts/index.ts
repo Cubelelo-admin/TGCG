@@ -3,6 +3,7 @@ import type { Script } from "../script";
 import { DESK_SCRIPT } from "./desk";
 import { HANDOVER_SCRIPT } from "./handover";
 import { PICKER_SCRIPT } from "./picker";
+import { RESTOCK_SCRIPT } from "./restock";
 
 /** A script with its state type hidden: the runner never looks inside the state. */
 const run = <S>(script: Script<S>) => script as unknown as Script<unknown>;
@@ -15,4 +16,5 @@ export const SCRIPTS: Record<PracticeRole, Script<unknown>> = {
   desk: run(DESK_SCRIPT),
   picker: run(PICKER_SCRIPT),
   handover: run(HANDOVER_SCRIPT),
+  restock: run(RESTOCK_SCRIPT),
 };

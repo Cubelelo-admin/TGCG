@@ -1992,8 +1992,8 @@ Mock nothing; watch the network: during the runs, no request may carry a `handov
 
 ### Task 22: Push 2 commit and push (after the user's yes)
 
-- [ ] **Step 1–2:** as Task 9 Steps 1–2 (ask; `git fetch`; rebase and re-check if main moved).
-- [ ] **Step 3:**
+- [x] **Step 1–2:** as Task 9 Steps 1–2 (ask; `git fetch`; rebase and re-check if main moved).
+- [x] **Step 3:**
 
 ```bash
 git add docs/v-practice-run-part2-plan.md eslint.config.mjs src/lib/practice-shared.ts src/app/api/v/me/route.ts \
@@ -2006,7 +2006,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 git push
 ```
 
-- [ ] **Step 4:** Vercel deploy READY; live as an admin: `/v?as=handover` opens the practice from the menu; Volunteers shows the sheet menu (read only).
+- [x] **Step 4:** Vercel deploy READY; live as an admin: `/v?as=handover` opens the practice from the menu; Volunteers shows the sheet menu (read only).
 - [ ] **Step 5 (the user, spec 12.5):** a test handover volunteer: finish the run (card and menu item go; Volunteers shows "Handover · <time>"), Practise again (card back in ~10 s), remove the test volunteer. A real handover is tried at the rehearsal.
 
 ---
@@ -2019,7 +2019,7 @@ git push
 - Create: `kit/time.ts`
 - Modify: `kit/expo-client.ts:98-106`
 
-- [ ] **Step 1: `kit/time.ts`** — this header, then `elapsed` (expo-client lines 98–106, its doc comment included) moved **unchanged**:
+- [x] **Step 1: `kit/time.ts`** — this header, then `elapsed` (expo-client lines 98–106, its doc comment included) moved **unchanged**:
 
 ```ts
 /*
@@ -2028,13 +2028,13 @@ git push
  */
 ```
 
-- [ ] **Step 2: `expo-client.ts`** — delete the moved lines; after the sound re-export line:
+- [x] **Step 2: `expo-client.ts`** — delete the moved lines; after the sound re-export line:
 
 ```ts
 export { elapsed } from "./time";
 ```
 
-- [ ] **Step 3: Check** — tsc (AlertCards, DeskStation, CorpBoard, FloorBoard, SpecialTasksPanel still import it from expo-client); eslint on both → silent.
+- [x] **Step 3: Check** — tsc (AlertCards, DeskStation, CorpBoard, FloorBoard, SpecialTasksPanel still import it from expo-client); eslint on both → silent.
 
 ---
 
@@ -2044,7 +2044,7 @@ export { elapsed } from "./time";
 - Create: `kit/restock/RestockView.tsx`
 - Modify: `kit/restock/RestockStation.tsx`, `v/VolunteerApp.tsx`
 
-- [ ] **Step 1: `RestockView.tsx`** — the block below; then **move** `RestockStation.tsx` lines 321–453 (`RecentCard`, `AlertRow`, `StockCard`, `levels`) **unchanged** to the end of it:
+- [x] **Step 1: `RestockView.tsx`** — the block below; then **move** `RestockStation.tsx` lines 321–453 (`RecentCard`, `AlertRow`, `StockCard`, `levels`) **unchanged** to the end of it:
 
 ```tsx
 "use client";
@@ -2254,7 +2254,7 @@ export function RestockView({
 // ↓ RecentCard, AlertRow, StockCard, levels: moved unchanged from RestockStation.tsx
 ```
 
-- [ ] **Step 2: `RestockStation.tsx`** — the file becomes the loader. Imports:
+- [x] **Step 2: `RestockStation.tsx`** — the file becomes the loader. Imports:
 
 ```tsx
 import { useEffect, useRef, useState } from "react";
@@ -2326,11 +2326,11 @@ After `onScan`, the end of the component:
 
 Remove `stock` / `stockByCode` lines only if the handlers no longer use them (`onScan` does use `stockByCode`: keep both).
 
-- [ ] **Step 3: `VolunteerApp.tsx`** — `<RestockStation key="restock" eventId={eventId} onAttention={setAttention} />`.
+- [x] **Step 3: `VolunteerApp.tsx`** — `<RestockStation key="restock" eventId={eventId} onAttention={setAttention} />`.
 
-- [ ] **Step 4: Check** — tsc; eslint on the 4 files → silent (the view block passes).
+- [x] **Step 4: Check** — tsc; eslint on the 4 files → silent (the view block passes).
 
-- [ ] **Step 5: Diff review** — `git diff -w` on `kit/restock`: every `postExpo` body (`restock-board`, `bin-refilled`, `refill-box-info`, `refill-box`, `refill-undo`) unchanged. Note it in Progress.
+- [x] **Step 5: Diff review** — `git diff -w` on `kit/restock`: every `postExpo` body (`restock-board`, `bin-refilled`, `refill-box-info`, `refill-box`, `refill-undo`) unchanged. Note it in Progress.
 
 ---
 
@@ -2339,14 +2339,14 @@ Remove `stock` / `stockByCode` lines only if the handlers no longer use them (`o
 **Files:**
 - Modify: `v/practice/practice-codes.ts`, `v/practice/scripts/data.ts`
 
-- [ ] **Step 1: `PRETEND`** — after `handoverCode`:
+- [x] **Step 1: `PRETEND`** — after `handoverCode`:
 
 ```ts
   /** Restock (Part 2): bin TS-M is low; it is refilled from this stock box on Rack A. */
   teeBox: "SB-000417",
 ```
 
-- [ ] **Step 2: The code** — insert **before** the `PRACTICE-BIN-BIB` entry (so the Restock page lists the box first; the Desk page is unchanged):
+- [x] **Step 2: The code** — insert **before** the `PRACTICE-BIN-BIB` entry (so the Restock page lists the box first; the Desk page is unchanged):
 
 ```ts
   {
@@ -2363,7 +2363,7 @@ Remove `stock` / `stockByCode` lines only if the handlers no longer use them (`o
 
 and `PRACTICE-BIN-BIB`'s `sheet` becomes `["desk", "restock"]`; its `use` becomes `"Picker: opens the BIB bin. Restock: closes its alert."`.
 
-- [ ] **Step 3: `data.ts`** — the expo type import gains `BinAlert`, `RefillRow`, `RestockBoard`, `StockBox`; add `import type { BoxInfo } from "../../../admin/(protected)/kit/restock/RestockView";` and at the end:
+- [x] **Step 3: `data.ts`** — the expo type import gains `BinAlert`, `RefillRow`, `RestockBoard`, `StockBox`; add `import type { BoxInfo } from "../../../admin/(protected)/kit/restock/RestockView";` and at the end:
 
 ```ts
 /* ------------------------------------------------- Restock (Part 2 spec 2.4) */
@@ -2413,7 +2413,7 @@ export function restockBoard(moment: "tee" | "bib" | "done", raisedAt: string): 
 }
 ```
 
-- [ ] **Step 4: Check** — tsc; eslint on both → silent.
+- [x] **Step 4: Check** — tsc; eslint on both → silent.
 
 ---
 
@@ -2423,7 +2423,7 @@ export function restockBoard(moment: "tee" | "bib" | "done", raisedAt: string): 
 - Create: `v/practice/scripts/restock.tsx`
 - Modify: `src/lib/practice-shared.ts`, `v/practice/scripts/index.ts`
 
-- [ ] **Step 1: `scripts/restock.tsx`**
+- [x] **Step 1: `scripts/restock.tsx`**
 
 ```tsx
 import { Card } from "@/components/ds";
@@ -2593,16 +2593,16 @@ export const RESTOCK_SCRIPT: Script<RestockRun> = {
 };
 ```
 
-- [ ] **Step 2: Join** — `PRACTICE_ROLES = ["desk", "picker", "handover", "restock"] …`; `index.ts` imports `RESTOCK_SCRIPT` from `./restock` and adds `restock: run(RESTOCK_SCRIPT),`.
+- [x] **Step 2: Join** — `PRACTICE_ROLES = ["desk", "picker", "handover", "restock"] …`; `index.ts` imports `RESTOCK_SCRIPT` from `./restock` and adds `restock: run(RESTOCK_SCRIPT),`.
 
-- [ ] **Step 3: Check** — tsc; eslint on the 3 files → silent. (`screen(…)` returns a plain render function, like Part 1's `teeScreen`, so step 4 may call it.)
+- [x] **Step 3: Check** — tsc; eslint on the 3 files → silent. (`screen(…)` returns a plain render function, like Part 1's `teeScreen`, so step 4 may call it.)
 
 ---
 
 ### Task 27: Push 3 whole checks
 
-- [ ] **Step 1–4:** as Task 7 Steps 1–4.
-- [ ] **Step 5:** Safety sweep as Task 20 Step 5, plus `grep -n "postExpo\|fetch(" "src/app/(app)/admin/(protected)/kit/restock/RestockView.tsx"` → no hits.
+- [x] **Step 1–4:** as Task 7 Steps 1–4.
+- [x] **Step 5:** Safety sweep as Task 20 Step 5, plus `grep -n "postExpo\|fetch(" "src/app/(app)/admin/(protected)/kit/restock/RestockView.tsx"` → no hits.
 
 ---
 
@@ -3495,3 +3495,8 @@ git push
 | 13 Dec | Tasks 17–19: Handover codes (`PRACTICE-KB-1`, `PRACTICE-KB-2`, page `handover`), Acme / Northwind / Ravi / Meena data, the pretend receiver check, the Handover script (eight steps); its `scanBox` returns true / false (beep / low tone), as the push 1 scripts do. `PRACTICE_ROLES` gains handover (0059's check already allows the role: no migration) |
 | 13 Dec | Task 20: tsc clean; eslint clean on every changed and new file; line endings `[]`; `next build --webpack` succeeds, `/admin/assets/practice-sheet` ƒ; sweep: only push 1's `fetch` calls in `v/practice` (finish, ring); no kit client, `postKit` or `handover/handover-api` in `v/practice`; no `postKit` or `fetch(` in `HandoverViews.tsx` or `ReceiverCheck.tsx` |
 | 13 Dec | Task 21 (Claude in Chrome, admin, `localhost:3000`, fetch wrapper, clicks inside the practice dialog only): 1 `/v?as=handover` → **Practice run · 3 min** → intro → Begin; step 1 Acme pulses, "In progress: 2 of 3 items ready", "2 boxes in Z-03"; Northwind → tip; Acme → step 2 (BIB 60, Bag 60, T-shirt XL 20 to come); wrong code → "KB-000777 isn't waiting…" banner and coaching; Pretend scan → step 3; wrong → "KB-000901 already scanned. Scan the other box."; Pretend scan → 2 of 2, All boxes scanned; Report short and All orders → tips; Meena → Send code → "Ravi is the one at the desk: pick Ravi."; Ravi → Send code → step 5 with the WhatsApp bubble; Try a wrong code → 4 tries left; 111111 → 3 tries left; admin code → tip; 482913 → step 6; Pretend photo → grey placeholder, step 7; Sign off → the orange part confirm; Cancel → tip; Hand over these 2 → step 8 → Finish → "Admin preview: not saved." Requests during the run: only the real station's reads (`handover-orders`, `special-list`), `/api/v/me` and `/api/v/battery`; no `handover-*` write, no `short`, no photo upload. 2 production has no corporate order, so the real station shows "No corporate order yet." and has no scan field (the practice-code refusal is ScanInput's, checked in push 1). 3 desk and picker: menu "3 min", both runs start; desk column 1024 px (max-w-5xl), picker max-w-lg. 4 Volunteers: pill "Practised: 0 of 1 volunteer" (one picker on production, so "Practice coming" / "Not needed" not seen on data); **Practice sheet ▾** → All pages (2), Desk and Picker, Handover; the Handover page: 2 QR codes and its how-to; `?role=desk` 1 page (6 codes); none, `bogus`, `restock` → both pages (8 codes). 5 390 px (iframe): no step of the Handover run scrolls sideways; What to count's table scrolls inside its own box, as at the real desk. 6 no console errors |
+| 13 Dec | Task 22 Steps 1–4: the user said yes; `git fetch`: main had not moved; committed and pushed 3e3720f (with the siren-delay plan's Task 11 ticks). The Vercel production deploy is READY. Live, as an admin (read only, clicks inside the practice dialog only): `/v?as=handover` → **Practice run · 3 min** → Begin → "Step 1 of 8" with Acme Labs, Leave (✕); Configuration → Volunteers: **Practice sheet ▾** → All pages (2), Desk and Picker, Handover; pill "Practised: 0 of 1 volunteer"; no console errors. Next: Step 5 (the user, a test handover volunteer on a real phone), then push 3 (Restock) |
+| 13 Dec | Push 3 started on the user's yes. Task 23: `kit/time.ts` holds `elapsed` (moved unchanged); `expo-client.ts` re-exports it, so AlertCards, DeskStation, CorpBoard, FloorBoard and SpecialTasksPanel are untouched. Task 24: `RestockView.tsx` (`RestockView`, `BoxInfo`, `stackFor`, `time`, and the moved `RecentCard`, `AlertRow`, `StockCard`, `levels`, byte-identical); `RestockStation` is the loader with `onAttention`; VolunteerApp passes `setAttention`. Change from the plan: since 3aa7ad3 (scan sounds) `RestockView.onScan` returns a `ScanVerdict` or a promise of one (type from `../sound`, allowed in view files), so the beep / low tone stay. Diff review (Step 5): the view's markup is the old render with each call swapped for a callback (`onRefill`, `onQty`, `onClearBox`, `onUndo`, `onConfirmUndo`, `onRefilled`); every `postExpo` body (`restock-board`, `bin-refilled`, `refill-box-info`, `refill-box`, `refill-undo`) unchanged; `expo-client.ts` changed only by the move |
+| 13 Dec | Tasks 25–26: `teeBox` SB-000417, the code `PRACTICE-SB-TEE` (page `restock`, before `PRACTICE-BIN-BIB`, which now also lists `restock`), TS-M / SB-000417 / BIB folder data, the Restock script (4 steps). Changes from the plan: its `scan` returns true / false (beep / low tone) like the other scripts; `screen()` returns a named `function restockScreen` (eslint `react/display-name`). `PRACTICE_ROLES` gains restock (0059's check already allows it: no migration). Prettier reports style differences in `restock.tsx` and `data.ts`; the repo has no prettier config, so not applied |
+| 13 Dec | Task 27: tsc clean; eslint clean on every changed and new file; line endings `[]`; `next build --webpack` succeeds, `/admin/assets/practice-sheet` ƒ; sweep: only push 1's `fetch` calls in `v/practice`; no kit client in `v/practice`; no `postExpo` or `fetch(` in `RestockView.tsx`, `time.ts`, `HandoverViews.tsx` or `ReceiverCheck.tsx` |
+| 13 Dec | Task 28 (Claude in Chrome, admin, `localhost:3000`, fetch wrapper, clicks inside the practice dialog only): 1 `/v?as=restock` → **Practice run · 3 min** → Begin; step 1 "1 to refill", TS-M 3 left, "Take from: SB-000417 · 40 left · Rack A", timer from 0:07; wrong code → box-first coaching; Pretend scan → step 2; 15 → Refill → "Here, type 20."; Whole box and Clear → tips; 20 → Refill → step 3: Undo "TS-M +20 from SB-000417", the BF-10201-10300 row with Refilled, TS-M 23/60; Undo → "Take 20 back out of TS-M and into SB-000417?" → Yes, undo → tip; SB-000999 → "Unknown stock box SB-000999. Scan the BIB folder's own label."; Pretend scan → step 4 "BF-10201-10300 refilled", "Nothing to refill…" → Finish → "Admin preview: not saved." (step 3's done banner fades after 3 s, as ResultBanner does). Requests during the run: only `restock-board`, `special-list`, `/api/v/me`; no `refill-box-info`, `refill-box`, `refill-undo` or `bin-refilled`. 2 production had 14 open bin alerts: the blue "A real task is waiting" bar showed during the run. 3 the real restock screen with the run closed: `PRACTICE-SB-TEE` → the practice-code alert, only a `special-list` poll. 4 **Practice sheet ▾** → All pages (3), Desk and Picker, Handover, Restock; `?role=restock`: SB-000417 then BF-10201-10300 and its how-to; `?role=desk` still 6 codes; no role → 3 pages. Restock volunteers' "Not yet" not seen on data (production has one picker volunteer only). 5 390 px (iframe): no step scrolls sideways; no console errors |

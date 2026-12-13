@@ -1,5 +1,6 @@
-import type { DeskLookup, DeskOrder, DeskRunner, PickerTask } from "@/lib/expo";
+import type { BinAlert, DeskLookup, DeskOrder, DeskRunner, PickerTask, RefillRow, RestockBoard, StockBox } from "@/lib/expo";
 import type { HandoverOrderRow, HandoverOrderView } from "@/lib/corporate-shared";
+import type { BoxInfo } from "../../../admin/(protected)/kit/restock/RestockView";
 import { PRETEND } from "../practice-codes";
 
 /*
@@ -178,3 +179,49 @@ export const ACME_ORDER: HandoverOrderView = {
   shorts: [],
   parts: [],
 };
+
+/* ------------------------------------------------- Restock (Part 2 spec 2.4) */
+
+/** Bin TS-M: 3 left, below the refill level. */
+export const TEE_FLOOR: StockBox = { code: "TS-M", kind: "tshirt", size: "M", station: null, count: 3, threshold: 10, cap: 60 };
+
+/** SB-000417, as refill-box-info answers it. */
+export const TEE_BOX: BoxInfo = {
+  code: PRETEND.teeBox,
+  item: "tshirt",
+  size: "M",
+  qtyLeft: 40,
+  status: "stock",
+  retail: true,
+  location: "Rack A",
+};
+
+export const REFILL_QTY = 20;
+
+/** The restock board at each moment of the run. raisedAt: 5 s before the step began, so the timer reads 0:05. */
+export function restockBoard(moment: "tee" | "bib" | "done", raisedAt: string): RestockBoard {
+  const refill: RefillRow = { id: "practice-refill", floor: TEE_FLOOR.code, box: PRETEND.teeBox, qty: REFILL_QTY, at: raisedAt, undone: false };
+  const bib: BinAlert = { id: "practice-bib-alert", bin: PRETEND.bibBin, raisedAt, reports: 1, resolvedAt: null, system: false };
+  if (moment === "tee") {
+    return {
+      open: [
+        {
+          id: "practice-tee-alert",
+          bin: TEE_FLOOR.code,
+          raisedAt,
+          reports: 1,
+          resolvedAt: null,
+          system: true,
+          sources: [{ code: PRETEND.teeBox, qty: TEE_BOX.qtyLeft, location: "Rack A", open: false, retail: true }],
+        },
+      ],
+      recent: [],
+      stock: [TEE_FLOOR],
+      myLastRefill: null,
+      recentRefills: [],
+    };
+  }
+  const stock = [{ ...TEE_FLOOR, count: TEE_FLOOR.count + REFILL_QTY }];
+  if (moment === "bib") return { open: [{ ...bib, sources: null }], recent: [], stock, myLastRefill: refill, recentRefills: [refill] };
+  return { open: [], recent: [{ ...bib, resolvedAt: raisedAt }], stock, myLastRefill: refill, recentRefills: [refill] };
+}

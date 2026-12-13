@@ -28,6 +28,8 @@ export const PRETEND = {
   box1: "KB-000901",
   box2: "KB-000902",
   handoverCode: "482913",
+  /** Restock (Part 2): bin TS-M is low; it is refilled from this stock box on Rack A. */
+  teeBox: "SB-000417",
 } as const;
 
 export type PracticeCode = {
@@ -88,14 +90,24 @@ export const PRACTICE_CODES: readonly PracticeCode[] = [
     sheet: ["desk"],
   },
   {
+    code: "PRACTICE-SB-TEE",
+    stands: PRETEND.teeBox,
+    kind: "Stock box",
+    name: "SB-000417 · T-shirt M",
+    use: "Restock: scan it, type how many, Refill.",
+    pretendLabel: "stock box SB-000417",
+    wrong: "TS-M",
+    sheet: ["restock"],
+  },
+  {
     code: "PRACTICE-BIN-BIB",
     stands: PRETEND.bibBin,
     kind: "BIB bin",
     name: "BF-10201-10300",
-    use: "Picker: opens the BIB bin, before the BIB.",
+    use: "Picker: opens the BIB bin. Restock: closes its alert.",
     pretendLabel: "BIB bin BF-10201-10300",
     wrong: "PRACTICE-BIB-10234",
-    sheet: ["desk"],
+    sheet: ["desk", "restock"],
   },
   {
     code: "PRACTICE-BIB-10234",

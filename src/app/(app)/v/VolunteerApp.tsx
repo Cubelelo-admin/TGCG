@@ -271,7 +271,7 @@ export default function VolunteerApp({
                 <HandoverStation key="handover" eventId={eventId} />
               )}
               {view === "restock" && (
-                <RestockStation key="restock" eventId={eventId} />
+                <RestockStation key="restock" eventId={eventId} onAttention={setAttention} />
               )}
               {view === "inbound" && (
                 <InboundStation key="inbound" eventId={eventId} isAdmin={isAdmin} />
