@@ -430,8 +430,8 @@ No handover, no Save, no send.
 
 ### Task 8: Commit and push (after the user's yes)
 
-- [ ] **Step 1:** `git fetch`; if `main` moved, `git pull --rebase` and re-run Task 6 Steps 1 and 4.
-- [ ] **Step 2:**
+- [x] **Step 1:** `git fetch`; if `main` moved, `git pull --rebase` and re-run Task 6 Steps 1 and 4.
+- [x] **Step 2:**
 
 ```bash
 git add src/lib/corp-collected-shared.ts src/lib/corp-collected.ts src/lib/event-profiles.ts \
@@ -443,7 +443,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 git push
 ```
 
-- [ ] **Step 3:** Vercel deploy READY; live admin check of Corporate → Handovers (read only).
+- [x] **Step 3:** Vercel deploy READY; live admin check of Corporate → Handovers (read only).
 
 ---
 
@@ -476,3 +476,4 @@ git push
 | 13 Dec | Plan written from the approved design. |
 | 13 Dec | Built on the user's yes. Task 1: the scratch check failed first (module not found), then passed (`istTime` gives "17 Dec, 6:20 pm" as expected). Tasks 2–5 as written; `event-profiles.ts`, `corporate-page.ts` and `HandoverPanel.tsx` were CRLF in the working tree: written back LF (git sees only the real lines). `.env.example` is git-ignored (`.env*`): its new line stays local, and Task 8 commits without it. Task 6: tsc clean, eslint clean on the 6 files, line endings `[]`, `next build --webpack` exit 0, scratch check ok again; only `route.ts` and `corporate-page.ts` import `@/lib/corp-collected` (both server). |
 | 13 Dec | Task 7 (Claude in Chrome, admin, `localhost:3000`, read only): Corporate → Handovers loads as before ("Nothing handed over yet.", 0 parts, filters 0/0/0); production has no corporate order or handover yet, so the part panel and its WhatsApp line are **not seen on data**; Overview, Companies and Orders load; 390 px no sideways scroll; no console errors. |
+| 13 Dec | Task 8: the user said yes; `git fetch`: main had not moved; committed and pushed 4c3e31b (with the practice-run plan's Task 36 ticks). The Vercel production deploy is READY. Live, as an admin (read only): Corporate → Handovers loads (0 parts, "Nothing handed over yet."); no console errors. Left: Task 9 (the user: template, env var in Vercel, redeploy; optional real send). |

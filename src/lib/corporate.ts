@@ -2,6 +2,7 @@ import "server-only";
 import { createServiceClient } from "@/lib/supabase/server";
 import { SIZES, type LabelData } from "@/lib/inventory-shared";
 import { allRows, labelQr, quiet } from "@/lib/inventory";
+import { manifestFace, orderBoxFace } from "@/lib/label-face";
 import {
   CORP_ITEM_NAME,
   CORP_ITEM_ORDER,
@@ -460,11 +461,13 @@ export async function orderBoxLabel(eventId: string, code: string, qr: Qr = labe
   ]);
   const kind = (task as { kind: string } | null)?.kind;
   const item = kind && isCorpItem(kind) ? CORP_ITEM_NAME[kind] : "Order box";
+  const orderCode = (order as { code: string } | null)?.code ?? "";
   return {
     code: b.code,
     kind: "order_box",
     title: b.kit_group ?? "Order box",
-    lines: [`Box ${b.box_no}`, `${(order as { code: string } | null)?.code ?? ""} · ${item}`],
+    lines: [`Box ${b.box_no}`, `${orderCode} · ${item}`],
+    face: orderBoxFace({ company: b.kit_group ?? "Order box", boxNo: b.box_no, item, orderCode }),
     qr: await qr(b.code),
   };
 }
@@ -513,12 +516,22 @@ export async function manifestLabel(eventId: string, code: string, qr: Qr = labe
     rows.push([CORP_ITEM_NAME[item] ?? item, size, qty, itemRank(item) * 100 + sizeRank(size || null)]);
   }
   rows.sort((a, b) => a[3] - b[3]);
+  const orderCode = (order as { code: string } | null)?.code ?? "";
   return {
     code: man.code,
     kind: "manifest",
     title: box.kit_group ?? "Manifest",
-    subtitle: `${box.code} · Box ${box.box_no} · ${(order as { code: string } | null)?.code ?? ""}`,
+    subtitle: `${box.code} · Box ${box.box_no} · ${orderCode}`,
     lines: [`Total ${total.toLocaleString("en-IN")}`, `Packed by ${packedBy}`, IST.format(new Date(man.created_at))],
+    face: manifestFace({
+      company: box.kit_group ?? "Manifest",
+      boxNo: box.box_no,
+      boxCode: box.code,
+      orderCode,
+      total: total.toLocaleString("en-IN"),
+      packedBy,
+      at: IST.format(new Date(man.created_at)),
+    }),
     table: rows.map(([item, size, qty]) => [item, size, qty.toLocaleString("en-IN")]),
     qr: await qr(man.code),
   };

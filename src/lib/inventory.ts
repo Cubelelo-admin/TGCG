@@ -15,6 +15,7 @@ import {
   type RetailBoard,
   type StockItem,
 } from "@/lib/inventory-shared";
+import { folderFace, locationFace, stockBoxFace, zoneFace } from "@/lib/label-face";
 
 /*
  * Read side of the inventory (0046). Writes go through the 0046 functions (/api/admin/kit/inventory).
@@ -599,12 +600,12 @@ type Qr = (text: string) => Promise<string>;
 /* The label builders: the print station (labelFor) and the Labels page use the same words. */
 
 export async function locationLabel(l: { code: string; name: string }, qr: Qr = labelQr): Promise<LabelData> {
-  return { code: l.code, kind: "location", title: l.name, lines: ["Location"], qr: await qr(l.code) };
+  return { code: l.code, kind: "location", title: l.name, lines: ["Location"], face: locationFace(l.name), qr: await qr(l.code) };
 }
 
 export async function zoneLabel(z: { code: string; sizeTag: string }, qr: Qr = labelQr): Promise<LabelData> {
   const tag = z.sizeTag.charAt(0).toUpperCase() + z.sizeTag.slice(1);
-  return { code: z.code, kind: "zone", title: "Zone", lines: [tag], qr: await qr(z.code) };
+  return { code: z.code, kind: "zone", title: "Zone", lines: [tag], face: zoneFace(z.code, z.sizeTag), qr: await qr(z.code) };
 }
 
 export async function folderLabel(f: { code: string; category: string | null }, qr: Qr = labelQr): Promise<LabelData> {
@@ -613,6 +614,7 @@ export async function folderLabel(f: { code: string; category: string | null }, 
     kind: "bib_folder",
     title: folderRange(f.code),
     lines: [f.code === "BF-MISC" ? "BIBs outside the numbered folders" : (f.category ?? "BIB folder"), "BIB folder"],
+    face: folderFace(f.code, f.code === "BF-MISC" ? null : f.category),
     qr: await qr(f.code),
   };
 }
@@ -632,6 +634,15 @@ export async function stockBoxLabel(b: StockBoxLabelInfo, qr: Qr = labelQr): Pro
     title: boxWhat(b.item, b.size, b.qtyLeft),
     subtitle: b.retail || b.item === "kit" ? "RETAIL" : "CORPORATE",
     lines,
+    face: stockBoxFace({
+      item: b.item,
+      itemName: ITEM_NAME[b.item as InvItem] ?? b.item,
+      size: b.size,
+      qty: b.qtyLeft,
+      retail: b.retail,
+      supplierRef: b.supplierRef,
+      buildCode: b.buildCode,
+    }),
     qr: await qr(b.code),
   };
 }

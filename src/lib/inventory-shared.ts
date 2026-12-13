@@ -3,6 +3,8 @@
  * station and the admin cards import it. The server loaders are in ./inventory.ts.
  */
 
+import type { LabelFace } from "./label-face";
+
 /** T-shirt sizes in size order. lib/expo re-exports it as TSHIRT_SIZES_ORDER (expo is server-only). */
 export const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"] as const;
 export type Size = (typeof SIZES)[number];
@@ -64,6 +66,8 @@ export interface LabelData {
   table?: [string, string, string][];
   /** The QR as a data URL (the code). */
   qr: string;
+  /** The big-name A6 layout (docs/readable-labels-design.md). title, subtitle and lines stay for the A4 sheets. */
+  face?: LabelFace;
 }
 
 /* ------------------------------------------------------------------ Retail (0050) */

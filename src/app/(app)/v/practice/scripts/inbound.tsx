@@ -13,6 +13,7 @@ import type { InboundRowIn, KitBuild } from "@/lib/inventory-shared";
 import { PRETEND, type Pretend } from "../practice-codes";
 import type { Coach, RunContext, Script } from "../script";
 import { BUILD, INBOUND_ITEMS, INBOUND_RETAIL, KIT_BOXES, KIT_QTY, MADE_ANSWER, NEW_BOX } from "./data";
+import { stockBoxFace } from "@/lib/label-face";
 import PracticeLabel from "./PracticeLabel";
 
 /*
@@ -111,7 +112,11 @@ function createScreen(step: 1 | 2 | 3) {
         {step === 2 && (
           <Card title={`Label for ${PRETEND.newBox}`}>
             <div className="flex flex-col items-center gap-3">
-              <PracticeLabel code={PRETEND.newBox} title="50 × T-shirt M" subtitle="RETAIL" lines={["Stock box"]} qrText={NEW_PRETEND.code} />
+              <PracticeLabel
+                code={PRETEND.newBox}
+                face={stockBoxFace({ item: "tshirt", itemName: "T-shirt", size: "M", qty: 50, retail: true, supplierRef: null, buildCode: null })}
+                qrText={NEW_PRETEND.code}
+              />
               <p className="text-14 text-ink-tertiary">In the real app this prints on {STATION}.</p>
               <Button variant="dark" className="h-12! w-full" onClick={() => ctx.next()}>
                 Labels are on: next

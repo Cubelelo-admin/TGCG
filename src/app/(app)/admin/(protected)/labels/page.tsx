@@ -14,6 +14,7 @@ import {
   stockBoxLabel,
   zoneLabel,
 } from "@/lib/inventory";
+import { deskStackFace, pigeonholeFace, sampleLabels } from "@/lib/label-face";
 import { Card, EmptyState, Icon, PageHeader, buttonClass } from "@/components/ds";
 import PrintButton from "./PrintButton";
 import A6Label, { A6_LIST_CSS, type DrawnLabel } from "./A6Label";
@@ -28,6 +29,11 @@ type Format = "a4" | "a6";
  * desk SUPERHERO stacks (KID-A) print one per desk.
  */
 const KINDS: { type: string; title: string; note: string; until?: string }[] = [
+  {
+    type: "samples",
+    title: "Test print",
+    note: "One label of each kind with made-up codes (SAMPLE-…): print it on the label printer to check the sizes. Scanning one answers Unknown.",
+  },
   { type: "locations", title: "Locations", note: "Where stock is kept (LOC-…)." },
   { type: "zones", title: "Zones", note: "Where finished order boxes wait (Z-…)." },
   { type: "folders", title: "BIB folders", note: "One per folder holding a paid runner's BIB (BF-…). Reprint after registrations close." },
@@ -80,6 +86,7 @@ export default async function KitLabelsPage({
           want === "bag"
             ? [`Kits for desk ${b.station}`, "Scan once per kit at handover"]
             : [`SUPERHERO BIBs for desk ${b.station}`, "Scan with a SUPERHERO box at restock"],
+        face: deskStackFace(b.code, b.station ?? "", want === "superhero"),
         qr: await qr(b.code),
       });
     }
@@ -90,13 +97,16 @@ export default async function KitLabelsPage({
         title: c.label,
         // Short lines: the A4 label prints at text-14 and truncates anything longer.
         lines: [`Desk ${c.station} pigeonhole`, "Any order"],
+        face: pigeonholeFace(c.label, c.station),
         qr: await qr(c.label),
       });
     }
+  } else if (kind.type === "samples") {
+    for (const s of sampleLabels()) labels.push({ ...s, qr: await qr(s.code) });
   }
 
   // A4: every kind is scanned on the floor or in the store (bigger stickers, two to a row).
-  const large = ["stacks", "herostacks", "crates", "locations", "zones", "folders", "stockboxes"].includes(kind.type);
+  const large = ["samples", "stacks", "herostacks", "crates", "locations", "zones", "folders", "stockboxes"].includes(kind.type);
   const other = format === "a6" ? "a4" : "a6";
   const keep = new URLSearchParams({ type: kind.type, format: other, ...(from ? { from } : {}), ...(to ? { to } : {}) });
 
