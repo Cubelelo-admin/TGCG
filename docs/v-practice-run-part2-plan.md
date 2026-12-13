@@ -2620,8 +2620,8 @@ Watch the network: during the run no request carries `refill-box-info`, `refill-
 
 ### Task 29: Push 3 commit and push (after the user's yes)
 
-- [ ] **Step 1–2:** as Task 9 Steps 1–2.
-- [ ] **Step 3:**
+- [x] **Step 1–2:** as Task 9 Steps 1–2.
+- [x] **Step 3:**
 
 ```bash
 git add docs/v-practice-run-part2-plan.md src/lib/practice-shared.ts "src/app/(app)/v/VolunteerApp.tsx" "src/app/(app)/v/practice" \
@@ -2633,7 +2633,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 git push
 ```
 
-- [ ] **Step 4:** Vercel deploy READY; live admin check of `/v?as=restock` from the menu (read only).
+- [x] **Step 4:** Vercel deploy READY; live admin check of `/v?as=restock` from the menu (read only).
 - [ ] **Step 5 (the user):** as Task 22 Step 5 with a test restock volunteer.
 
 ---
@@ -2646,7 +2646,7 @@ git push
 - Create: `kit/inbound/InboundViews.tsx`
 - Modify: `kit/inbound/InboundStation.tsx`, `kit/inbound/PackingList.tsx`
 
-- [ ] **Step 1: The header and imports**
+- [x] **Step 1: The header and imports**
 
 ```tsx
 "use client";
@@ -2679,11 +2679,11 @@ import { buzz } from "../sound";
  */
 ```
 
-- [ ] **Step 2: Move in, unchanged, with `export` added where marked:**
+- [x] **Step 2: Move in, unchanged, with `export` added where marked:**
   - From `PackingList.tsx` lines 10–98: `type Jobs` and `type Sent` (**export** both), `splitText`, `SidePill`, `WIDE_GRID`, `MadeList`, `REPRINT_WHERE`, `madeAlert` (already exported).
   - From `InboundStation.tsx`: `type Tab` and `type Surface` (lines 26–27, **export**), `STEPS` (30–43, **export**), `READ_STEPS` (45–48, **export**), `PICK_NAME` (60–67), `int`, `plural` (70–71, **export**), `buzzFor` (74, **export**), `boxWhere` (77–81, **export**), `RETAIL_NOTE` (84), `RetailLine` (253–273), `expectedSplit` (276–287), `CreateTab` (289–458), `type Held` (462), `PlaceTab` (464–647).
 
-- [ ] **Step 3: `CreateTab` → `export function CreateView`** — props: remove `eventId`; add, after `onMade`:
+- [x] **Step 3: `CreateTab` → `export function CreateView`** — props: remove `eventId`; add, after `onMade`:
 
 ```ts
   make,
@@ -2707,7 +2707,7 @@ The inner `async function make()` is renamed `makeBoxes` (and `onClick={make}` �
 
 (`valid` already guarantees `l` and `c`.) `<PackingList eventId={eventId} station={station} onMade={onMade} onCodes={setMade} />` becomes `{packingList(setMade)}`.
 
-- [ ] **Step 4: `PlaceTab` → `export function PlaceView`** — before it:
+- [x] **Step 4: `PlaceTab` → `export function PlaceView`** — before it:
 
 ```ts
 /** stock-lookup's answer: the box or BIB folder a label names. */
@@ -2733,9 +2733,9 @@ Props: remove `eventId`; add `lookup`, `place`, `practice = false`, `pretend = n
 
 In the body: `hold` — the `postInventory<…>({ action: "stock-lookup", eventId, code })` call becomes `await lookup(code)`. The inner `async function place(box, location)` is renamed `putAway`, its request becomes `const res = await place(box, location);`, and `onScan`'s `await place(held.code, v);` becomes `await putAway(held.code, v);`. `reprintScan`'s `postInventory({ action: "stock-lookup", eventId, code: v })` becomes `lookup(v)`. The put-away `<ScanInput key="place" …/>` gains `practice={practice} pretend={pretend}`.
 
-- [ ] **Step 5: `PackingList.tsx`** — delete the moved lines 10–98; its imports gain `import { madeAlert, splitText, type Jobs, type Sent } from "./InboundViews";`; remove imports eslint reports unused (`StatusPill`, `Icon` if no longer used).
+- [x] **Step 5: `PackingList.tsx`** — delete the moved lines 10–98; its imports gain `import { madeAlert, splitText, type Jobs, type Sent } from "./InboundViews";`; remove imports eslint reports unused (`StatusPill`, `Icon` if no longer used).
 
-- [ ] **Step 6: `InboundStation.tsx`** — delete the moved code; imports become (keep what `CorrectTab`, `StockSummaryList` and the loader use; eslint reports the rest):
+- [x] **Step 6: `InboundStation.tsx`** — delete the moved code; imports become (keep what `CorrectTab`, `StockSummaryList` and the loader use; eslint reports the rest):
 
 ```tsx
 import { useState } from "react";
@@ -2805,7 +2805,7 @@ The Create and Put away blocks become:
       )}
 ```
 
-- [ ] **Step 7: Check** — tsc; eslint on the 3 files → silent (the view block passes: `InboundViews.tsx` imports no API client).
+- [x] **Step 7: Check** — tsc; eslint on the 3 files → silent (the view block passes: `InboundViews.tsx` imports no API client).
 
 ---
 
@@ -2815,7 +2815,7 @@ The Create and Put away blocks become:
 - Create: `kit/inbound/OpenBuild.tsx`
 - Modify: `kit/inbound/MakeKits.tsx`
 
-- [ ] **Step 1: `OpenBuild.tsx`** — this block, then `OpenBuild` moved from `MakeKits.tsx` lines 220–413 with the changes below:
+- [x] **Step 1: `OpenBuild.tsx`** — this block, then `OpenBuild` moved from `MakeKits.tsx` lines 220–413 with the changes below:
 
 ```tsx
 "use client";
@@ -2842,11 +2842,11 @@ export type Act = (body: Record<string, unknown>, changed?: boolean) => Promise<
 
 Changes in the moved `OpenBuild`: `function OpenBuild` → `export function OpenBuild`; `onFinished: (res: Answer & …)` → `(res: KitAnswer & { message?: string })`; props gain `practice = false, pretend = null` with the same two prop types and doc comment as `PlaceView`'s; the `ScanInput label="Scan a Retail box (SB-…)"` gains `practice={practice} pretend={pretend}`.
 
-- [ ] **Step 2: `MakeKits.tsx`** — delete `type Answer`, `type Act` and `OpenBuild`; imports: `import { MadeList, REPRINT_WHERE, WIDE_GRID } from "./InboundViews";` (was `./PackingList`) and `import { OpenBuild, type Act, type KitAnswer } from "./OpenBuild";`; in `act`'s return type `Answer` → `KitAnswer`. Remove `KIT_PARTS`, `KitPart`, `ITEM_NAME`, `TextField`… only where eslint reports them unused.
+- [x] **Step 2: `MakeKits.tsx`** — delete `type Answer`, `type Act` and `OpenBuild`; imports: `import { MadeList, REPRINT_WHERE, WIDE_GRID } from "./InboundViews";` (was `./PackingList`) and `import { OpenBuild, type Act, type KitAnswer } from "./OpenBuild";`; in `act`'s return type `Answer` → `KitAnswer`. Remove `KIT_PARTS`, `KitPart`, `ITEM_NAME`, `TextField`… only where eslint reports them unused.
 
-- [ ] **Step 3: Check** — tsc; eslint on both → silent.
+- [x] **Step 3: Check** — tsc; eslint on both → silent.
 
-- [ ] **Step 4: Diff review** — `git diff -w` on `kit/inbound`: every `postInventory` body (`inbound-board`, `print-send`, `inbound-list` both modes, `stock-lookup`, `stock-place`, `kit-build`, `kit-build-*`) keeps its keys and values; `buzzFor` and banners fire where they did. Note it in Progress.
+- [x] **Step 4: Diff review** — `git diff -w` on `kit/inbound`: every `postInventory` body (`inbound-board`, `print-send`, `inbound-list` both modes, `stock-lookup`, `stock-place`, `kit-build`, `kit-build-*`) keeps its keys and values; `buzzFor` and banners fire where they did. Note it in Progress.
 
 ---
 
@@ -2855,7 +2855,7 @@ Changes in the moved `OpenBuild`: `function OpenBuild` → `export function Open
 **Files:**
 - Modify: `v/practice/practice-codes.ts`, `v/practice/scripts/data.ts`
 
-- [ ] **Step 1: `PRETEND`** — after `teeBox`:
+- [x] **Step 1: `PRETEND`** — after `teeBox`:
 
 ```ts
   /** Inbound (Part 2): the first new box, Rack A's location, the Retail bottle box for kit build MK-0007. */
@@ -2864,7 +2864,7 @@ Changes in the moved `OpenBuild`: `function OpenBuild` → `export function Open
   bottleBox: "SB-000318",
 ```
 
-- [ ] **Step 2: The codes** — at the end of `PRACTICE_CODES`:
+- [x] **Step 2: The codes** — at the end of `PRACTICE_CODES`:
 
 ```ts
   {
@@ -2899,7 +2899,7 @@ Changes in the moved `OpenBuild`: `function OpenBuild` → `export function Open
   },
 ```
 
-- [ ] **Step 3: `data.ts`** — add `import type { InvItemSetup, StockBoxDetail } from "@/lib/inventory";` and `import type { InboundAnswer, KitBuild, RetailBoard, RetailRow } from "@/lib/inventory-shared";`, then at the end:
+- [x] **Step 3: `data.ts`** — add `import type { InvItemSetup, StockBoxDetail } from "@/lib/inventory";` and `import type { InboundAnswer, KitBuild, RetailBoard, RetailRow } from "@/lib/inventory-shared";`, then at the end:
 
 ```ts
 /* ------------------------------------------------- Inbound (Part 2 spec 2.5) */
@@ -2996,7 +2996,7 @@ export const KIT_BOXES = ["SB-000921", "SB-000922", "SB-000923", "SB-000924"];
 
 (If `StockBoxDetail` has a field not listed here, tsc says so: add it with a "not put away, unopened" value.)
 
-- [ ] **Step 4: Check** — tsc; eslint on both → silent.
+- [x] **Step 4: Check** — tsc; eslint on both → silent.
 
 ---
 
@@ -3006,7 +3006,7 @@ export const KIT_BOXES = ["SB-000921", "SB-000922", "SB-000923", "SB-000924"];
 - Create: `v/practice/scripts/PracticeLabel.tsx`, `v/practice/scripts/inbound.tsx`
 - Modify: `src/lib/practice-shared.ts`, `v/practice/scripts/index.ts`
 
-- [ ] **Step 1: `scripts/PracticeLabel.tsx`**
+- [x] **Step 1: `scripts/PracticeLabel.tsx`**
 
 ```tsx
 "use client";
@@ -3054,7 +3054,7 @@ export default function PracticeLabel({
 }
 ```
 
-- [ ] **Step 2: `scripts/inbound.tsx`**
+- [x] **Step 2: `scripts/inbound.tsx`**
 
 ```tsx
 import { Button, Card, SegmentedControl } from "@/components/ds";
@@ -3406,16 +3406,16 @@ export const INBOUND_SCRIPT: Script<InboundRun> = {
 };
 ```
 
-- [ ] **Step 3: Join** — `PRACTICE_ROLES = ["desk", "picker", "handover", "restock", "inbound"] …`; `index.ts` imports `INBOUND_SCRIPT` from `./inbound` and adds `inbound: run(INBOUND_SCRIPT),`. The header comment of `practice-shared.ts` keeps "Print and the TV screen never get one."
+- [x] **Step 3: Join** — `PRACTICE_ROLES = ["desk", "picker", "handover", "restock", "inbound"] …`; `index.ts` imports `INBOUND_SCRIPT` from `./inbound` and adds `inbound: run(INBOUND_SCRIPT),`. The header comment of `practice-shared.ts` keeps "Print and the TV screen never get one."
 
-- [ ] **Step 4: Check** — tsc; eslint on the 4 files → silent.
+- [x] **Step 4: Check** — tsc; eslint on the 4 files → silent.
 
 ---
 
 ### Task 34: Push 4 whole checks
 
-- [ ] **Step 1–4:** as Task 7 Steps 1–4.
-- [ ] **Step 5:** Safety sweep as Task 20 Step 5, plus `grep -n "postInventory\|fetch(" "src/app/(app)/admin/(protected)/kit/inbound/InboundViews.tsx" "src/app/(app)/admin/(protected)/kit/inbound/OpenBuild.tsx"` → no hits, and `grep -rn "print-send\|usePrintStation" "src/app/(app)/v/practice"` → no hits.
+- [x] **Step 1–4:** as Task 7 Steps 1–4.
+- [x] **Step 5:** Safety sweep as Task 20 Step 5, plus `grep -n "postInventory\|fetch(" "src/app/(app)/admin/(protected)/kit/inbound/InboundViews.tsx" "src/app/(app)/admin/(protected)/kit/inbound/OpenBuild.tsx"` → no hits, and `grep -rn "print-send\|usePrintStation" "src/app/(app)/v/practice"` → no hits.
 
 ---
 
@@ -3500,3 +3500,7 @@ git push
 | 13 Dec | Tasks 25–26: `teeBox` SB-000417, the code `PRACTICE-SB-TEE` (page `restock`, before `PRACTICE-BIN-BIB`, which now also lists `restock`), TS-M / SB-000417 / BIB folder data, the Restock script (4 steps). Changes from the plan: its `scan` returns true / false (beep / low tone) like the other scripts; `screen()` returns a named `function restockScreen` (eslint `react/display-name`). `PRACTICE_ROLES` gains restock (0059's check already allows it: no migration). Prettier reports style differences in `restock.tsx` and `data.ts`; the repo has no prettier config, so not applied |
 | 13 Dec | Task 27: tsc clean; eslint clean on every changed and new file; line endings `[]`; `next build --webpack` succeeds, `/admin/assets/practice-sheet` ƒ; sweep: only push 1's `fetch` calls in `v/practice`; no kit client in `v/practice`; no `postExpo` or `fetch(` in `RestockView.tsx`, `time.ts`, `HandoverViews.tsx` or `ReceiverCheck.tsx` |
 | 13 Dec | Task 28 (Claude in Chrome, admin, `localhost:3000`, fetch wrapper, clicks inside the practice dialog only): 1 `/v?as=restock` → **Practice run · 3 min** → Begin; step 1 "1 to refill", TS-M 3 left, "Take from: SB-000417 · 40 left · Rack A", timer from 0:07; wrong code → box-first coaching; Pretend scan → step 2; 15 → Refill → "Here, type 20."; Whole box and Clear → tips; 20 → Refill → step 3: Undo "TS-M +20 from SB-000417", the BF-10201-10300 row with Refilled, TS-M 23/60; Undo → "Take 20 back out of TS-M and into SB-000417?" → Yes, undo → tip; SB-000999 → "Unknown stock box SB-000999. Scan the BIB folder's own label."; Pretend scan → step 4 "BF-10201-10300 refilled", "Nothing to refill…" → Finish → "Admin preview: not saved." (step 3's done banner fades after 3 s, as ResultBanner does). Requests during the run: only `restock-board`, `special-list`, `/api/v/me`; no `refill-box-info`, `refill-box`, `refill-undo` or `bin-refilled`. 2 production had 14 open bin alerts: the blue "A real task is waiting" bar showed during the run. 3 the real restock screen with the run closed: `PRACTICE-SB-TEE` → the practice-code alert, only a `special-list` poll. 4 **Practice sheet ▾** → All pages (3), Desk and Picker, Handover, Restock; `?role=restock`: SB-000417 then BF-10201-10300 and its how-to; `?role=desk` still 6 codes; no role → 3 pages. Restock volunteers' "Not yet" not seen on data (production has one picker volunteer only). 5 390 px (iframe): no step scrolls sideways; no console errors |
+| 13 Dec | Task 29 Steps 1–4: the user said yes; `git fetch`: main had not moved; committed and pushed 29bafbc (with Task 22's ticks). The Vercel production deploy is READY. Live, as an admin (read only, clicks inside the practice dialog only): `/v?as=restock` → **Practice run · 3 min** → intro → Begin → "Step 1 of 4", TS-M from SB-000417 at Rack A, "1 to refill"; the real-task bar showed (open alerts on production); Leave practice; no console errors. Next: Step 5 (the user, a test restock volunteer on a real phone), then push 4 (Inbound) on the user's word |
+| 13 Dec | Push 4 started on the user's yes. Task 30: `InboundViews.tsx` (`CreateView`, `PlaceView`, `LookupAnswer`, and the shared `Tab`, `Surface`, `STEPS`, `READ_STEPS`, `int`, `plural`, `buzzFor`, `boxWhere`, `SidePill`, `WIDE_GRID`, `MadeList`, `REPRINT_WHERE`, `madeAlert`, `splitText`, `Jobs`, `Sent`), cut out by a script so the moved lines stay byte-identical; `InboundStation` is the loader (`onMade`, `make`, `packingList`, `lookup`, `place`). Changes from the plan: since 3aa7ad3 (scan sounds) the view imports `buzz` and `type ScanVerdict` from `../sound` (allowed in view files), put-away's `onScan` now ends `return putAway(held.code, v)` (was `return place(…)`), and `PlaceTab` ends at line 652, PackingList's moved block at 94. PackingList drops `Card` and `StatusPill`; the loader keeps `StockBoxDetail`, `ResultBanner` and `ScanVerdict` (from expo-client) for Correct. Task 31: `OpenBuild.tsx` (`OpenBuild`, `KitAnswer`, `Act`), `practice` / `pretend` on its box scan; MakeKits drops `ITEM_NAME`, `KIT_PARTS`, `KitPart` and `ScanInput` (eslint), `postInventory<KitAnswer>`. Diff review (Step 4): the moved code equals HEAD's but for the renames (`CreateView`, `PlaceView`, `makeBoxes`, `putAway`), the calls swapped for `make` / `lookup` / `place` / `packingList`, and the new props; the loader's `inbound-list` (dry false), `stock-lookup` and `stock-place` bodies and every MakeKits `act` body keep their keys and values; `buzzFor` and the banners fire where they did |
+| 13 Dec | Tasks 32–33: `newBox`, `rack`, `bottleBox`; codes `PRACTICE-SB-NEW`, `PRACTICE-LOC-A`, `PRACTICE-SB-BOTTLE` (page `inbound`); the Inbound data (tsc took `StockBoxDetail` as listed); `PracticeLabel.tsx`; the Inbound script (ten steps). Change from the plan: `createScreen`, `placeScreen` and `kitsScreen` return named functions (`createStep`, `placeStep`, `kitsStep`) for eslint's `react/display-name`, as restock's `screen()`. `PRACTICE_ROLES` gains inbound (0059's check already allows it: no migration). Task 34: tsc clean; eslint clean on every changed and new file; line endings `[]`; `next build --webpack` succeeds; sweep: only push 1's `fetch` calls in `v/practice`; no kit client there (handover.tsx's `./handover-api` is the practice's own); no `postInventory`, `postExpo`, `postKit` or `fetch(` in `InboundViews.tsx`, `OpenBuild.tsx`, `RestockView.tsx`, `HandoverViews.tsx`, `ReceiverCheck.tsx`; no `print-send` or `usePrintStation` in `v/practice` |
+| 13 Dec | Task 35 (Claude in Chrome, admin, `localhost:3000`, fetch wrapper, clicks inside the practice dialog only, tab switches on the real screens): 1 `/v?as=inbound` → **Practice run · 5 min** → intro (three outline lines, the sheet line) → Begin; step 1 tabs with "Prints on P1"; M → "Retail T-shirt M: 100 of 180 needed. New boxes go to Retail until 80 more are in."; 100 × 3 → "Expected: 1 Retail, 2 Corporate" → Make → "Here: T-shirt, M, 50 a box, 3 boxes."; 50 → "Expected: 2 Retail, 1 Corporate" → Make → step 2: "3 boxes of 50 × T-shirt M made · 2 Retail, 1 Corporate", Printing on P1, Made: SB-000901 / 902 Retail, 903 Corporate, the label drawn (50 × T-shirt M, RETAIL, QR, SB-000901, Stock box); Make kits → "Here, stay on Create."; Labels are on: next → step 3 → Put away → step 4; wrong code → "Scan the box first, then the location" (the view's own refusal); Pretend scan → "SB-000901 · 50 × T-shirt M · not put away", Now scan the location → step 5; wrong → "Unknown location LOC-9999. Scan the label on the rack.", box still in hand; Pretend scan → Done here "SB-000901 put away at Rack A" → step 6 → Make kits → step 7: MK-0007 · 40 kits, Bottle 0 of 40; wrong (SB-000903) → the Corporate coaching and banner; Pretend scan → "Taking from SB-000318 · Bottle · 200 left" → step 8; 30 → Add → "Here, take 40"; Take 40 → step 9, Bottle 40 of 40, kit box size 10 / 20; Undo last and Cancel build (its question → Yes, cancel) → tips; 20 → Make 2 → "Here, pick 10 kits a box."; 10 → Make 4 kit boxes → step 10 (4 Retail kit boxes, the five "when it doesn't go like this" lines) → Finish → "Admin preview: not saved." Requests during the run: only `special-list`, `/api/v/me`, `print-stations`, `inbound-board`, `/api/v/battery`; no `inbound-list`, `stock-lookup`, `stock-place`, `print-send` or `kit-build-*` write. The real screen's print station stayed "T1 · not set up". 2 the real Inbound screen (run closed): Create, Packing list, Make kits ("Kits: 0 made of 5,639 needed", read `kit-build`), Stock draw; Put away: `PRACTICE-SB-NEW` → "That's a practice code", no request. Inventory → Inbound: Create with Made just now, Put away with Done here, Correct, Make kits with Open kit builds draw as before. 3 **Practice sheet ▾** → All pages (4), Desk and Picker, Handover, Restock, Inbound; `?role=inbound`: the 3 codes and "Inbound: the new box → Rack A, then the bottle box for the kit build."; no role → all 12 codes. Inbound volunteers' "Not yet" not seen on data (one picker volunteer on production). 4 390 px (iframe): no step of the Inbound run scrolls sideways; the label card is 269 px; the item and size pickers scroll inside their own box, as on the real screen. No console errors |

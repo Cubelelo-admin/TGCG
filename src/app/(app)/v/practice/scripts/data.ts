@@ -1,5 +1,7 @@
 import type { BinAlert, DeskLookup, DeskOrder, DeskRunner, PickerTask, RefillRow, RestockBoard, StockBox } from "@/lib/expo";
 import type { HandoverOrderRow, HandoverOrderView } from "@/lib/corporate-shared";
+import type { InvItemSetup, StockBoxDetail } from "@/lib/inventory";
+import type { InboundAnswer, KitBuild, RetailBoard, RetailRow } from "@/lib/inventory-shared";
 import type { BoxInfo } from "../../../admin/(protected)/kit/restock/RestockView";
 import { PRETEND } from "../practice-codes";
 
@@ -225,3 +227,94 @@ export function restockBoard(moment: "tee" | "bib" | "done", raisedAt: string): 
   if (moment === "bib") return { open: [{ ...bib, sources: null }], recent: [], stock, myLastRefill: refill, recentRefills: [refill] };
   return { open: [], recent: [{ ...bib, resolvedAt: raisedAt }], stock, myLastRefill: refill, recentRefills: [refill] };
 }
+
+/* ------------------------------------------------- Inbound (Part 2 spec 2.5) */
+
+const setup = (item: InvItemSetup["item"], name: string, lotSizes: number[]): InvItemSetup => ({
+  item,
+  name,
+  lotSizes,
+  weigh: false,
+  unitG: null,
+  tolerancePct: 2,
+  code: null,
+});
+
+export const INBOUND_ITEMS: InvItemSetup[] = [
+  setup("tshirt", "T-shirt", [50, 100]),
+  setup("superhero", "SUPERHERO BIB", [100]),
+  setup("bag", "Bag", [100]),
+  setup("bottle", "Bottle", [100, 200]),
+  setup("napkin", "Napkin", [100]),
+  setup("clip", "Bib clip set", [100]),
+  setup("kit", "Kit", [10, 20]),
+];
+
+const retailRowOf = (r: Pick<RetailRow, "item" | "size" | "need" | "have">): RetailRow => ({
+  runners: r.need,
+  retailBoxes: 0,
+  retailLeft: r.have,
+  corporateBoxes: 0,
+  corporateLeft: 0,
+  waitingBoxes: 0,
+  ...r,
+});
+
+/** Retail T-shirt M: 100 of 180, so of 3 new boxes of 50, two go to Retail and one to Corporate. */
+export const INBOUND_RETAIL: RetailBoard = {
+  sparePct: 5,
+  noSize: 0,
+  rows: [
+    retailRowOf({ item: "tshirt", size: "M", need: 180, have: 100 }),
+    retailRowOf({ item: "bottle", size: null, need: 400, have: 200 }),
+    retailRowOf({ item: "kit", size: null, need: 400, have: 120 }),
+  ],
+  openBuilds: [],
+};
+
+/** Step 1's make: kit_inbound_list's answer, its labels "sent" to P1 (nothing is sent). */
+export const MADE_ANSWER: InboundAnswer & { print: { ok: boolean; jobs: { id: string; ref: string }[] } } = {
+  ok: true,
+  message: "3 boxes of 50 × T-shirt M made · 2 Retail, 1 Corporate",
+  retail: 2,
+  corporate: 1,
+  codes: [
+    { code: PRETEND.newBox, retail: true },
+    { code: "SB-000902", retail: true },
+    { code: "SB-000903", retail: false },
+  ],
+  print: { ok: true, jobs: [] },
+};
+
+/** Step 4: stock-lookup's answer for the new box. */
+export const NEW_BOX: StockBoxDetail = {
+  code: PRETEND.newBox,
+  item: "tshirt",
+  size: "M",
+  qtyIn: 50,
+  qtyLeft: 50,
+  status: "stock",
+  retail: true,
+  supplierRef: null,
+  buildCode: null,
+  opened: false,
+  location: null,
+  locationCode: null,
+};
+
+export const KIT_QTY = 40;
+/** MK-0007: bags, napkins and bib clip sets in; 40 bottles to go. */
+export const BUILD: KitBuild = {
+  id: "practice-build",
+  code: "MK-0007",
+  qty: KIT_QTY,
+  counts: { bag: KIT_QTY, bottle: 0, napkin: KIT_QTY, clip: KIT_QTY },
+  source: null,
+  lines: [
+    { stock: "SB-000212", item: "clip", qty: KIT_QTY },
+    { stock: "SB-000207", item: "napkin", qty: KIT_QTY },
+    { stock: "SB-000203", item: "bag", qty: KIT_QTY },
+  ],
+};
+/** Step 9: 4 kit boxes of 10. */
+export const KIT_BOXES = ["SB-000921", "SB-000922", "SB-000923", "SB-000924"];

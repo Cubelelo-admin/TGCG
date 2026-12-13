@@ -2,6 +2,7 @@ import type { PracticeRole } from "@/lib/practice-shared";
 import type { Script } from "../script";
 import { DESK_SCRIPT } from "./desk";
 import { HANDOVER_SCRIPT } from "./handover";
+import { INBOUND_SCRIPT } from "./inbound";
 import { PICKER_SCRIPT } from "./picker";
 import { RESTOCK_SCRIPT } from "./restock";
 
@@ -17,4 +18,5 @@ export const SCRIPTS: Record<PracticeRole, Script<unknown>> = {
   picker: run(PICKER_SCRIPT),
   handover: run(HANDOVER_SCRIPT),
   restock: run(RESTOCK_SCRIPT),
+  inbound: run(INBOUND_SCRIPT),
 };

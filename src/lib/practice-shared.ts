@@ -7,7 +7,7 @@ import type { VolunteerRole } from "@/lib/admin-auth";
  * sheet and the APIs share it.
  */
 
-export const PRACTICE_ROLES = ["desk", "picker", "handover", "restock"] as const satisfies readonly VolunteerRole[];
+export const PRACTICE_ROLES = ["desk", "picker", "handover", "restock", "inbound"] as const satisfies readonly VolunteerRole[];
 export type PracticeRole = (typeof PRACTICE_ROLES)[number];
 
 /** Roles with no practice run (Part 2 spec 1): "Not needed" on Volunteers. */

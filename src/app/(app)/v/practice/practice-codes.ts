@@ -30,6 +30,10 @@ export const PRETEND = {
   handoverCode: "482913",
   /** Restock (Part 2): bin TS-M is low; it is refilled from this stock box on Rack A. */
   teeBox: "SB-000417",
+  /** Inbound (Part 2): the first new box, Rack A's location, the Retail bottle box for kit build MK-0007. */
+  newBox: "SB-000901",
+  rack: "LOC-0007",
+  bottleBox: "SB-000318",
 } as const;
 
 export type PracticeCode = {
@@ -138,6 +142,36 @@ export const PRACTICE_CODES: readonly PracticeCode[] = [
     pretendLabel: "Acme box 2",
     wrong: "KB-000777",
     sheet: ["handover"],
+  },
+  {
+    code: "PRACTICE-SB-NEW",
+    stands: PRETEND.newBox,
+    kind: "Stock box",
+    name: "SB-000901 · T-shirt M",
+    use: "Inbound: the new box, to put away.",
+    pretendLabel: "new box SB-000901",
+    wrong: "PRACTICE-LOC-A",
+    sheet: ["inbound"],
+  },
+  {
+    code: "PRACTICE-LOC-A",
+    stands: PRETEND.rack,
+    kind: "Location",
+    name: "Rack A",
+    use: "Inbound: scan it after the box.",
+    pretendLabel: "Rack A",
+    wrong: "LOC-9999",
+    sheet: ["inbound"],
+  },
+  {
+    code: "PRACTICE-SB-BOTTLE",
+    stands: PRETEND.bottleBox,
+    kind: "Stock box",
+    name: "SB-000318 · Bottle",
+    use: "Inbound: the Retail box for the kit build.",
+    pretendLabel: "Retail box SB-000318",
+    wrong: "SB-000903",
+    sheet: ["inbound"],
   },
 ];
 
