@@ -56,6 +56,12 @@ export default function PracticeRunner<S>({
     buzz(300);
   }, [ringing, sirenAfterS]);
 
+  // One chime as a step that asks for it begins (choice H).
+  const chimeNow = !!step?.chime;
+  useEffect(() => {
+    if (chimeNow) chime();
+  }, [chimeNow, index]);
+
   const tick = !!step?.tick;
   useEffect(() => {
     if (!tick) return;
@@ -161,7 +167,7 @@ export default function PracticeRunner<S>({
         )}
       </div>
 
-      <div className={`mx-auto w-full px-3 pb-8 pt-4 ${script.role === "desk" ? "max-w-5xl" : "max-w-lg"}`}>
+      <div className={`mx-auto w-full px-3 pb-8 pt-4 ${script.wide ? "max-w-5xl" : "max-w-lg"}`}>
         {phase === "intro" && (
           <section className="mx-auto max-w-lg rounded-12 border border-line bg-white p-5">
             <h1 className="text-24 font-semibold text-ink">{script.title}</h1>

@@ -488,7 +488,7 @@ git push
 **Files:**
 - Modify: `src/lib/practice-shared.ts`, `v/practice/practice-codes.ts`
 
-- [ ] **Step 1: `practice-shared.ts`** — replace the file:
+- [x] **Step 1: `practice-shared.ts`** — replace the file:
 
 ```ts
 import type { VolunteerRole } from "@/lib/admin-auth";
@@ -531,7 +531,7 @@ export type SheetPage = (typeof SHEET_PAGES)[number]["page"];
 export const shippedSheetPages = () => SHEET_PAGES.filter((p) => p.page === "desk" || hasPracticeScript(p.page));
 ```
 
-- [ ] **Step 2: `practice-codes.ts`** — the header's "No imports:" becomes "No runtime imports (one type):". Under the header comment:
+- [x] **Step 2: `practice-codes.ts`** — the header's "No imports:" becomes "No runtime imports (one type):". Under the header comment:
 
 ```ts
 import type { SheetPage } from "@/lib/practice-shared";
@@ -551,7 +551,7 @@ Each of the six Part 1 codes gets `sheet: ["desk"],` after its `wrong`. After `B
 export const codesFor = (page: SheetPage) => PRACTICE_CODES.filter((c) => c.sheet.includes(page));
 ```
 
-- [ ] **Step 3: Check** — tsc; eslint on both → silent.
+- [x] **Step 3: Check** — tsc; eslint on both → silent.
 
 ---
 
@@ -561,7 +561,7 @@ export const codesFor = (page: SheetPage) => PRACTICE_CODES.filter((c) => c.shee
 - Modify: `v/practice/script.ts`, `v/practice/PracticeRunner.tsx`, `v/practice/PracticeOffer.tsx`, `v/practice/scripts/desk.tsx`, `v/practice/scripts/picker.tsx`, `v/VolunteerApp.tsx`, `v/page.tsx`
 - Create: `v/practice/scripts/index.ts`
 
-- [ ] **Step 1: `script.ts`** — import `import type { ScriptRole } from "@/lib/practice-shared";`. `ScriptStep<S>` gains, after `tick?`:
+- [x] **Step 1: `script.ts`** — import `import type { ScriptRole } from "@/lib/practice-shared";`. `ScriptStep<S>` gains, after `tick?`:
 
 ```ts
   /** One chime as the step begins (restock step 1: a bin ran low). ring is the offer's repeating ring. */
@@ -580,7 +580,7 @@ In `Script<S>`, `role: "desk" | "picker";` becomes:
   offer: string;
 ```
 
-- [ ] **Step 2: `PracticeRunner.tsx`** — the sound import becomes `import { buzz, chime, useRinging } from "../../admin/(protected)/kit/sound";`. After `useRinging(!!step?.ring);`:
+- [x] **Step 2: `PracticeRunner.tsx`** — the sound import becomes `import { buzz, chime, useRinging } from "../../admin/(protected)/kit/sound";`. After `useRinging(!!step?.ring);`:
 
 ```ts
   // One chime as a step that asks for it begins (choice H).
@@ -592,7 +592,7 @@ In `Script<S>`, `role: "desk" | "picker";` becomes:
 
 The content width: `${script.role === "desk" ? "max-w-5xl" : "max-w-lg"}` becomes `${script.wide ? "max-w-5xl" : "max-w-lg"}`.
 
-- [ ] **Step 3: `desk.tsx`** — in `DESK_SCRIPT`, after `role: "desk",`:
+- [x] **Step 3: `desk.tsx`** — in `DESK_SCRIPT`, after `role: "desk",`:
 
 ```ts
   wide: true,
@@ -607,7 +607,7 @@ The content width: `${script.role === "desk" ? "max-w-5xl" : "max-w-lg"}` become
   offer: "Serve one pretend runner from start to finish.",
 ```
 
-- [ ] **Step 4: `PracticeOffer.tsx`** — the default export becomes:
+- [x] **Step 4: `PracticeOffer.tsx`** — the default export becomes:
 
 ```tsx
 /** The card at the top of a volunteer's screen until they finish their role's practice. */
@@ -640,7 +640,7 @@ export default function PracticeOffer({
 }
 ```
 
-- [ ] **Step 5: `v/practice/scripts/index.ts`** (choice I)
+- [x] **Step 5: `v/practice/scripts/index.ts`** (choice I)
 
 ```ts
 import type { PracticeRole } from "@/lib/practice-shared";
@@ -661,7 +661,7 @@ export const SCRIPTS: Record<PracticeRole, Script<unknown>> = {
 };
 ```
 
-- [ ] **Step 6: `VolunteerApp.tsx`**
+- [x] **Step 6: `VolunteerApp.tsx`**
   - Imports: delete the `DESK_SCRIPT` and `PICKER_SCRIPT` lines; add `import { SCRIPTS } from "./practice/scripts";`.
   - The `hasScript` prop's comment: "(Part 1: desk, picker)" → "(PRACTICE_ROLES)".
   - After `const practiceInMenu = …;`: `const script = practiceRole ? SCRIPTS[practiceRole] : null;`
@@ -685,9 +685,9 @@ export const SCRIPTS: Record<PracticeRole, Script<unknown>> = {
         )}
 ```
 
-- [ ] **Step 7: `v/page.tsx`** — the doc comment's "A desk or picker volunteer who hasn't finished" → "A volunteer whose role has a practice run (PRACTICE_ROLES) and who hasn't finished". `src/app/api/v/me/route.ts` comment "for a desk or picker volunteer" → "for a volunteer whose role has a practice run".
+- [x] **Step 7: `v/page.tsx`** — the doc comment's "A desk or picker volunteer who hasn't finished" → "A volunteer whose role has a practice run (PRACTICE_ROLES) and who hasn't finished". `src/app/api/v/me/route.ts` comment "for a desk or picker volunteer" → "for a volunteer whose role has a practice run".
 
-- [ ] **Step 8: Check** — tsc; eslint on the 8 files → silent.
+- [x] **Step 8: Check** — tsc; eslint on the 8 files → silent.
 
 ---
 
@@ -696,24 +696,24 @@ export const SCRIPTS: Record<PracticeRole, Script<unknown>> = {
 **Files:**
 - Modify: `assets/VolunteersCard.tsx`
 
-- [ ] **Step 1: Imports** — the ds import gains `MenuItem` and `Popover`; the practice-shared import becomes `import { hasPracticeScript, needsNoPractice, shippedSheetPages, type PracticeRecord } from "@/lib/practice-shared";`.
+- [x] **Step 1: Imports** — the ds import gains `MenuItem` and `Popover`; the practice-shared import becomes `import { hasPracticeScript, needsNoPractice, shippedSheetPages, type PracticeRecord } from "@/lib/practice-shared";`.
 
-- [ ] **Step 2: `notPractised`'s comment** → "A volunteer whose role has a practice run and who hasn't finished it."
+- [x] **Step 2: `notPractised`'s comment** → "A volunteer whose role has a practice run and who hasn't finished it."
 
-- [ ] **Step 3: The column** — lines 545–546 become:
+- [x] **Step 3: The column** — lines 545–546 become:
 
 ```tsx
         if (needsNoPractice(v.role)) return <span className="text-12 text-ink-muted">Not needed</span>;
         if (!hasPracticeScript(v.role)) return <span className="text-12 text-ink-tertiary">Practice coming</span>;
 ```
 
-- [ ] **Step 4: The pill** — after `const practiceDone = …;` add `const sheetPages = shippedSheetPages();`. The pill text becomes:
+- [x] **Step 4: The pill** — after `const practiceDone = …;` add `const sheetPages = shippedSheetPages();`. The pill text becomes:
 
 ```tsx
                 Practised: {practiceDone} of {practiceTotal} {practiceTotal === 1 ? "volunteer" : "volunteers"}
 ```
 
-- [ ] **Step 5: The sheet menu** — replace the `<Link href="/admin/assets/practice-sheet" …>…Practice sheet</Link>` with:
+- [x] **Step 5: The sheet menu** — replace the `<Link href="/admin/assets/practice-sheet" …>…Practice sheet</Link>` with:
 
 ```tsx
               <Popover
@@ -760,7 +760,7 @@ export const SCRIPTS: Record<PracticeRole, Script<unknown>> = {
 
 (`router` is the component's own `useRouter()`, line 368.)
 
-- [ ] **Step 6: Check** — tsc; eslint on the file → silent.
+- [x] **Step 6: Check** — tsc; eslint on the file → silent.
 
 ---
 
@@ -769,7 +769,7 @@ export const SCRIPTS: Record<PracticeRole, Script<unknown>> = {
 **Files:**
 - Modify: `assets/practice-sheet/page.tsx`
 
-- [ ] **Step 1: Replace the file**
+- [x] **Step 1: Replace the file**
 
 ```tsx
 import Link from "next/link";
@@ -906,7 +906,7 @@ export default async function PracticeSheetPage({ searchParams }: { searchParams
 }
 ```
 
-- [ ] **Step 2: Check** — tsc; eslint on the file → silent.
+- [x] **Step 2: Check** — tsc; eslint on the file → silent.
 
 ---
 
@@ -915,9 +915,9 @@ export default async function PracticeSheetPage({ searchParams }: { searchParams
 **Files:**
 - Modify: `eslint.config.mjs`
 
-- [ ] **Step 1: The practice block** — its first pattern's `group` gains `"**/handover/handover-api"`; its comment's last line becomes "script, and its only requests are POST /api/v/practice and (the picker alarm) POST /api/v/practice/ring."
+- [x] **Step 1: The practice block** — its first pattern's `group` gains `"**/handover/handover-api"`; its comment's last line becomes "script, and its only requests are POST /api/v/practice and (the picker alarm) POST /api/v/practice/ring."
 
-- [ ] **Step 2: The view block** — after the practice block:
+- [x] **Step 2: The view block** — after the practice block:
 
 ```js
   {
@@ -951,7 +951,7 @@ export default async function PracticeSheetPage({ searchParams }: { searchParams
   },
 ```
 
-- [ ] **Step 3: Break it on purpose** — write `kit/handover/HandoverViews.tsx` as:
+- [x] **Step 3: Break it on purpose** — write `kit/handover/HandoverViews.tsx` as:
 
 ```ts
 import { postKit } from "../ScanInput";
@@ -970,9 +970,9 @@ export const x = [postKit, chime, handoverApi];
 - Modify: `kit/handover/ReceiverCheck.tsx` (write it back LF)
 - Create: `kit/handover/handover-api.ts`
 
-- [ ] **Step 1: `ReceiverCheck.tsx` imports** — replace `import { postKit } from "../ScanInput";` with nothing; `import { useEffect, useRef, useState } from "react";` becomes `import { useEffect, useRef, useState, type ReactNode } from "react";`. The header comment gains a last sentence: "It makes no request itself: the order desk passes the real calls (handover-api.ts), the practice run pretend ones."
+- [x] **Step 1: `ReceiverCheck.tsx` imports** — replace `import { postKit } from "../ScanInput";` with nothing; `import { useEffect, useRef, useState } from "react";` becomes `import { useEffect, useRef, useState, type ReactNode } from "react";`. The header comment gains a last sentence: "It makes no request itself: the order desk passes the real calls (handover-api.ts), the practice run pretend ones."
 
-- [ ] **Step 2: The api type** — after `interface ReceiverCheckState`:
+- [x] **Step 2: The api type** — after `interface ReceiverCheckState`:
 
 ```ts
 type Reply<T> = T & { ok: boolean; message?: string };
@@ -991,7 +991,7 @@ export interface ReceiverCheckApi {
 export const PRETEND_PHOTO_PATH = "practice-photo";
 ```
 
-- [ ] **Step 3: Props** — remove `eventId` from the destructuring and the type; add, after `onChange`:
+- [x] **Step 3: Props** — remove `eventId` from the destructuring and the type; add, after `onChange`:
 
 ```ts
   api,
@@ -1010,7 +1010,7 @@ and in the type, after `onChange: …;`:
   pretendPhoto?: () => void;
 ```
 
-- [ ] **Step 4: The photo may be a placeholder** — `useState<{ path: string; preview: string } | null>` becomes `useState<{ path: string; preview: string | null } | null>`; the revoke effect becomes:
+- [x] **Step 4: The photo may be a placeholder** — `useState<{ path: string; preview: string } | null>` becomes `useState<{ path: string; preview: string | null } | null>`; the revoke effect becomes:
 
 ```ts
   useEffect(() => () => {
@@ -1018,7 +1018,7 @@ and in the type, after `onChange: …;`:
   }, [photo]);
 ```
 
-- [ ] **Step 5: The three calls** — in `sendCode`:
+- [x] **Step 5: The three calls** — in `sendCode`:
 
 ```ts
     const res = await api.sendCode(group, receiverId);
@@ -1038,13 +1038,13 @@ in `takePhoto`, everything from `const form = new FormData();` to the end of the
 
 (The rest of each function stays as it is.)
 
-- [ ] **Step 6: The hint** — inside the `mode === "otp"` fragment, just before `{sentCodeId && (<TextField id="handover-code" …`:
+- [x] **Step 6: The hint** — inside the `mode === "otp"` fragment, just before `{sentCodeId && (<TextField id="handover-code" …`:
 
 ```tsx
                 {sentCodeId && codeHint}
 ```
 
-- [ ] **Step 7: The photo card** — replace the `{photo ? ( … ) : ( … )}` block with:
+- [x] **Step 7: The photo card** — replace the `{photo ? ( … ) : ( … )}` block with:
 
 ```tsx
           {photo ? (
@@ -1093,7 +1093,7 @@ in `takePhoto`, everything from `const form = new FormData();` to the end of the
           )}
 ```
 
-- [ ] **Step 8: `kit/handover/handover-api.ts`**
+- [x] **Step 8: `kit/handover/handover-api.ts`**
 
 ```ts
 "use client";
@@ -1136,7 +1136,7 @@ export function handoverApi(eventId: string): ReceiverCheckApi {
 }
 ```
 
-- [ ] **Step 9: Check** — tsc (expected: `HandoverStation.tsx` errors on `eventId`/`api` until Task 16; judge after it); eslint on both files → silent.
+- [x] **Step 9: Check** — tsc (expected: `HandoverStation.tsx` errors on `eventId`/`api` until Task 16; judge after it); eslint on both files → silent.
 
 ---
 
@@ -1146,7 +1146,7 @@ export function handoverApi(eventId: string): ReceiverCheckApi {
 - Create: `kit/handover/HandoverViews.tsx`
 - Modify: `kit/handover/HandoverStation.tsx` (write it back LF)
 
-- [ ] **Step 1: `HandoverViews.tsx`** — the header below, then **move** `HandoverStation.tsx` lines 28–106 (`boxes`, `shortsText`, `shortText`, `OrderPills`, `Total`, `totalColumns`) **unchanged** under the `// ↓` line, then the rest of the block:
+- [x] **Step 1: `HandoverViews.tsx`** — the header below, then **move** `HandoverStation.tsx` lines 28–106 (`boxes`, `shortsText`, `shortText`, `OrderPills`, `Total`, `totalColumns`) **unchanged** under the `// ↓` line, then the rest of the block:
 
 ```tsx
 "use client";
@@ -1457,7 +1457,7 @@ export function HandoverOrderCard({
 }
 ```
 
-- [ ] **Step 2: `HandoverStation.tsx` imports** — lines 3–17 become:
+- [x] **Step 2: `HandoverStation.tsx` imports** — lines 3–17 become:
 
 ```tsx
 import { useMemo, useRef, useState } from "react";
@@ -1472,20 +1472,20 @@ import type { ShortInput } from "./ShortForm";
 
 The header comment gains: "The loader (docs/v-practice-run-part2-design.md 7.1): it polls and calls; HandoverViews.tsx draws."
 
-- [ ] **Step 3: State** — `useState<{ staged: number; text: string } | null>(null)` becomes `useState<PartAsk | null>(null)`. After `const readySeen = …;`:
+- [x] **Step 3: State** — `useState<{ staged: number; text: string } | null>(null)` becomes `useState<PartAsk | null>(null)`. After `const readySeen = …;`:
 
 ```ts
   const api = useMemo(() => handoverApi(eventId), [eventId]);
 ```
 
-- [ ] **Step 4: The part** — lines 204–208 (the `partCodes`, `scannedNow`, `allScanned`, `pct` consts) become:
+- [x] **Step 4: The part** — lines 204–208 (the `partCodes`, `scannedNow`, `allScanned`, `pct` consts) become:
 
 ```ts
   // Choice B: the part is every box of the order waiting in a zone right now.
   const { partCodes, scannedNow, allScanned } = partProgress(order, scanned);
 ```
 
-- [ ] **Step 5: Draw the views** — everything from `/* ---- the list */` (line 277) to the end of the component becomes:
+- [x] **Step 5: Draw the views** — everything from `/* ---- the list */` (line 277) to the end of the component becomes:
 
 ```tsx
   if (!openId) return <HandoverList orders={orders} flash={flash} banner={banner} onOpen={open} />;
@@ -1533,9 +1533,9 @@ The header comment gains: "The loader (docs/v-practice-run-part2-design.md 7.1):
 
 Delete the now unused `Card`, `DataTable`, … imports and the moved helpers if any remain (eslint reports them).
 
-- [ ] **Step 6: Check** — tsc → no output; eslint on `HandoverStation.tsx`, `HandoverViews.tsx`, `ReceiverCheck.tsx`, `handover-api.ts` → silent (the view block passes). Line endings `[]` (both CRLF files now LF).
+- [x] **Step 6: Check** — tsc → no output; eslint on `HandoverStation.tsx`, `HandoverViews.tsx`, `ReceiverCheck.tsx`, `handover-api.ts` → silent (the view block passes). Line endings `[]` (both CRLF files now LF).
 
-- [ ] **Step 7: Diff review** — `git diff -w "src/app/(app)/admin/(protected)/kit/handover"`: every `postKit` body (`handover-orders`, `handover-order`, `short`, `handover`, `handover-send-code`, `handover-verify-code`, `handover-admin-code`) and the photo `FormData` have the same keys and values as before. Note it in Progress.
+- [x] **Step 7: Diff review** — `git diff -w "src/app/(app)/admin/(protected)/kit/handover"`: every `postKit` body (`handover-orders`, `handover-order`, `short`, `handover`, `handover-send-code`, `handover-verify-code`, `handover-admin-code`) and the photo `FormData` have the same keys and values as before. Note it in Progress.
 
 ---
 
@@ -1544,7 +1544,7 @@ Delete the now unused `Card`, `DataTable`, … imports and the moved helpers if 
 **Files:**
 - Modify: `v/practice/practice-codes.ts`, `v/practice/scripts/data.ts`
 
-- [ ] **Step 1: `PRETEND`** — after `bib: "10234",`:
+- [x] **Step 1: `PRETEND`** — after `bib: "10234",`:
 
 ```ts
   /** Handover (Part 2): Acme Labs' order O-0612 waits in zone Z-03 in two boxes; Ravi reads out this WhatsApp code. */
@@ -1555,7 +1555,7 @@ Delete the now unused `Card`, `DataTable`, … imports and the moved helpers if 
   handoverCode: "482913",
 ```
 
-- [ ] **Step 2: The codes** — at the end of `PRACTICE_CODES`:
+- [x] **Step 2: The codes** — at the end of `PRACTICE_CODES`:
 
 ```ts
   {
@@ -1580,7 +1580,7 @@ Delete the now unused `Card`, `DataTable`, … imports and the moved helpers if 
   },
 ```
 
-- [ ] **Step 3: `data.ts`** — the header comment's "Asha K is not a runner" sentence gains "; Acme Labs, Ravi S and Meena P are made up too". Add `import type { HandoverOrderRow, HandoverOrderView } from "@/lib/corporate-shared";` and at the end:
+- [x] **Step 3: `data.ts`** — the header comment's "Asha K is not a runner" sentence gains "; Acme Labs, Ravi S and Meena P are made up too". Add `import type { HandoverOrderRow, HandoverOrderView } from "@/lib/corporate-shared";` and at the end:
 
 ```ts
 /* ------------------------------------------------- Handover (Part 2 spec 2.3, choice N) */
@@ -1633,7 +1633,7 @@ export const ACME_ORDER: HandoverOrderView = {
 };
 ```
 
-- [ ] **Step 4: Check** — tsc; eslint on both → silent.
+- [x] **Step 4: Check** — tsc; eslint on both → silent.
 
 ---
 
@@ -1642,7 +1642,7 @@ export const ACME_ORDER: HandoverOrderView = {
 **Files:**
 - Create: `v/practice/scripts/handover-api.ts`, `v/practice/scripts/handover.tsx`
 
-- [ ] **Step 1: `scripts/handover-api.ts`**
+- [x] **Step 1: `scripts/handover-api.ts`**
 
 ```ts
 import { PRETEND_PHOTO_PATH, type ReceiverCheckApi } from "../../../admin/(protected)/kit/handover/ReceiverCheck";
@@ -1704,7 +1704,7 @@ export function pretendCheckApi(triesLeft: number, on: PretendCheckEvents): Rece
 }
 ```
 
-- [ ] **Step 2: `scripts/handover.tsx`**
+- [x] **Step 2: `scripts/handover.tsx`**
 
 ```tsx
 import { Card, Icon } from "@/components/ds";
@@ -1955,7 +1955,7 @@ export const HANDOVER_SCRIPT: Script<HandoverRun> = {
 };
 ```
 
-- [ ] **Step 3: Check** — tsc; eslint on both → silent (the practice block passes: the view files and `ReceiverCheck` are allowed; `./handover-api` is the pretend file, not `handover/handover-api`).
+- [x] **Step 3: Check** — tsc; eslint on both → silent (the practice block passes: the view files and `ReceiverCheck` are allowed; `./handover-api` is the pretend file, not `handover/handover-api`).
 
 ---
 
@@ -1964,16 +1964,16 @@ export const HANDOVER_SCRIPT: Script<HandoverRun> = {
 **Files:**
 - Modify: `src/lib/practice-shared.ts`, `v/practice/scripts/index.ts`
 
-- [ ] **Step 1:** `PRACTICE_ROLES = ["desk", "picker", "handover"] as const …`.
-- [ ] **Step 2:** `index.ts` imports `HANDOVER_SCRIPT` from `./handover` and adds `handover: run(HANDOVER_SCRIPT),`.
-- [ ] **Step 3: Check** — tsc → no output (the `Record` is complete); eslint on both → silent.
+- [x] **Step 1:** `PRACTICE_ROLES = ["desk", "picker", "handover"] as const …`.
+- [x] **Step 2:** `index.ts` imports `HANDOVER_SCRIPT` from `./handover` and adds `handover: run(HANDOVER_SCRIPT),`.
+- [x] **Step 3: Check** — tsc → no output (the `Record` is complete); eslint on both → silent.
 
 ---
 
 ### Task 20: Push 2 whole checks
 
-- [ ] **Step 1–4:** as Task 7 Steps 1–4 (tsc; eslint on every changed and new file; `next build --webpack` with `/admin/assets/practice-sheet` dynamic; line endings `[]`).
-- [ ] **Step 5:** Safety sweep: `grep -rn "fetch(" "src/app/(app)/v/practice"` → the two from push 1 only. `grep -rn "postExpo\|postKit\|postCorp\|postInventory\|push-client\|handover/handover-api" "src/app/(app)/v/practice"` → no hits. `grep -n "postKit\|fetch(" "src/app/(app)/admin/(protected)/kit/handover/HandoverViews.tsx" "src/app/(app)/admin/(protected)/kit/handover/ReceiverCheck.tsx"` → no hits.
+- [x] **Step 1–4:** as Task 7 Steps 1–4 (tsc; eslint on every changed and new file; `next build --webpack` with `/admin/assets/practice-sheet` dynamic; line endings `[]`).
+- [x] **Step 5:** Safety sweep: `grep -rn "fetch(" "src/app/(app)/v/practice"` → the two from push 1 only. `grep -rn "postExpo\|postKit\|postCorp\|postInventory\|push-client\|handover/handover-api" "src/app/(app)/v/practice"` → no hits. `grep -n "postKit\|fetch(" "src/app/(app)/admin/(protected)/kit/handover/HandoverViews.tsx" "src/app/(app)/admin/(protected)/kit/handover/ReceiverCheck.tsx"` → no hits.
 
 ---
 
@@ -3490,3 +3490,8 @@ git push
 | 11 Dec | Not read only in Task 8: Claude's first Start click (matched by text, outside the dialog) hit the **real** picker station's Start, sending `set-active` (active: true) for the admin's account on production. Claude clicked the real Pause straight after (`set-active` false); a reload showed "You're paused", as before. Later clicks stayed inside the practice dialog |
 | 11 Dec | Task 9 Steps 1–3: the user said yes; `git fetch`: main had not moved; committed and pushed 20cf6ef (with the spec and this plan) |
 | 11 Dec | Task 9 Step 4: the Vercel production deploy of 20cf6ef is READY on www.tgcg.run. Live, as an admin (read only, clicks inside the practice dialog only): `/v?as=picker` → **Practice run · 3 min** → Begin → Start → "Step 2 of 8" and the phone card; about 11 s later "Step 3 of 8" with "Admin preview: the task rings in the app only."; no request to `/api/v/practice*`; Leave (✕) → the station still "You're paused"; no console errors. Next: Task 9 Step 5 (the user, a real phone) |
+| 13 Dec | Push 2 started on the user's yes. Tasks 10–14 done: `NO_PRACTICE`, `ScriptRole`, `SHEET_PAGES`, `shippedSheetPages`; `sheet` on every code and `codesFor`; `Script` gains `wide`, `minutes`, `offer` and steps `chime`; one `SCRIPTS` map and one runner block in VolunteerApp (it passes `sirenAfterS` for every role: 0061 had added it to the picker block only, and only ring steps read it); PracticeOffer takes `minutes` and `offer`; Volunteers: "Not needed" / "Practice coming", the pill "N of M volunteers", the **Practice sheet ▾** Popover; the sheet page per role. Task 14: the view lint block; the deliberate break gave exactly 3 `no-restricted-imports` errors, then the file was deleted |
+| 13 Dec | Tasks 15–16: `ReceiverCheck` takes `api`, `codeHint`, `pretendPhoto`; `handover-api.ts` holds the real calls; `HandoverViews.tsx` (`HandoverList`, `HandoverOrderCard`, `partProgress`, `PartAsk`, the moved helpers); `HandoverStation` is the loader. `HandoverStation.tsx` and `ReceiverCheck.tsx` were CRLF: written back LF (so is this plan). Change from the plan: since 3aa7ad3 (scan sounds) the station's `scanOut` returns a `ScanVerdict`, so `HandoverOrderCard.onScan` returns `ScanVerdict` or a promise of one (type from `../sound`, allowed in view files) and the beep / low tone stay. Diff review (Step 7): the views' markup is the old station's markup with each call swapped for a callback; every `postKit` body (`handover-orders`, `handover-order`, `short`, `handover`, `handover-send-code`, `handover-verify-code`, `handover-admin-code`) and the photo `FormData` (`eventId`, `photo`) keep the same keys and values |
+| 13 Dec | Tasks 17–19: Handover codes (`PRACTICE-KB-1`, `PRACTICE-KB-2`, page `handover`), Acme / Northwind / Ravi / Meena data, the pretend receiver check, the Handover script (eight steps); its `scanBox` returns true / false (beep / low tone), as the push 1 scripts do. `PRACTICE_ROLES` gains handover (0059's check already allows the role: no migration) |
+| 13 Dec | Task 20: tsc clean; eslint clean on every changed and new file; line endings `[]`; `next build --webpack` succeeds, `/admin/assets/practice-sheet` ƒ; sweep: only push 1's `fetch` calls in `v/practice` (finish, ring); no kit client, `postKit` or `handover/handover-api` in `v/practice`; no `postKit` or `fetch(` in `HandoverViews.tsx` or `ReceiverCheck.tsx` |
+| 13 Dec | Task 21 (Claude in Chrome, admin, `localhost:3000`, fetch wrapper, clicks inside the practice dialog only): 1 `/v?as=handover` → **Practice run · 3 min** → intro → Begin; step 1 Acme pulses, "In progress: 2 of 3 items ready", "2 boxes in Z-03"; Northwind → tip; Acme → step 2 (BIB 60, Bag 60, T-shirt XL 20 to come); wrong code → "KB-000777 isn't waiting…" banner and coaching; Pretend scan → step 3; wrong → "KB-000901 already scanned. Scan the other box."; Pretend scan → 2 of 2, All boxes scanned; Report short and All orders → tips; Meena → Send code → "Ravi is the one at the desk: pick Ravi."; Ravi → Send code → step 5 with the WhatsApp bubble; Try a wrong code → 4 tries left; 111111 → 3 tries left; admin code → tip; 482913 → step 6; Pretend photo → grey placeholder, step 7; Sign off → the orange part confirm; Cancel → tip; Hand over these 2 → step 8 → Finish → "Admin preview: not saved." Requests during the run: only the real station's reads (`handover-orders`, `special-list`), `/api/v/me` and `/api/v/battery`; no `handover-*` write, no `short`, no photo upload. 2 production has no corporate order, so the real station shows "No corporate order yet." and has no scan field (the practice-code refusal is ScanInput's, checked in push 1). 3 desk and picker: menu "3 min", both runs start; desk column 1024 px (max-w-5xl), picker max-w-lg. 4 Volunteers: pill "Practised: 0 of 1 volunteer" (one picker on production, so "Practice coming" / "Not needed" not seen on data); **Practice sheet ▾** → All pages (2), Desk and Picker, Handover; the Handover page: 2 QR codes and its how-to; `?role=desk` 1 page (6 codes); none, `bogus`, `restock` → both pages (8 codes). 5 390 px (iframe): no step of the Handover run scrolls sideways; What to count's table scrolls inside its own box, as at the real desk. 6 no console errors |

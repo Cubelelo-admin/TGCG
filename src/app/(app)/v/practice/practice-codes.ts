@@ -3,8 +3,10 @@
  * inside a practice run. Every one starts with PRACTICE-. A real scan field (ScanInput, the picker's TaskScreen)
  * refuses them on the phone and sends nothing. Inside a run, fromPractice() turns each one into the code the real card
  * checks against, so the cards keep their own checks.
- * No imports: the real stations, the run and the practice sheet page (server) all use this file.
+ * No runtime imports (one type): the real stations, the run and the practice sheet page (server) all use this file.
  */
+
+import type { SheetPage } from "@/lib/practice-shared";
 
 /** What the practice codes stand for inside a run. scripts/data.ts builds the pretend runner, order and tasks from these. */
 export const PRETEND = {
@@ -20,6 +22,12 @@ export const PRETEND = {
   /** The BIB bin of BIB 10234 (kit_bib_bin: BIBs 10201-10300). */
   bibBin: "BF-10201-10300",
   bib: "10234",
+  /** Handover (Part 2): Acme Labs' order O-0612 waits in zone Z-03 in two boxes; Ravi reads out this WhatsApp code. */
+  order: "O-0612",
+  zone: "Z-03",
+  box1: "KB-000901",
+  box2: "KB-000902",
+  handoverCode: "482913",
 } as const;
 
 export type PracticeCode = {
@@ -34,6 +42,8 @@ export type PracticeCode = {
   pretendLabel: string;
   /** The code "Try a wrong code" scans when the card picks the Pretend scan (HandoverModal). */
   wrong: string;
+  /** The practice sheet pages it is printed on (the sheet's ?role=). */
+  sheet: readonly SheetPage[];
 };
 
 export const PRACTICE_CODES: readonly PracticeCode[] = [
@@ -45,6 +55,7 @@ export const PRACTICE_CODES: readonly PracticeCode[] = [
     use: "Desk: scan first, and again last at handover.",
     pretendLabel: "Asha's runner pass",
     wrong: "PRACTICE-HOLE-B4",
+    sheet: ["desk"],
   },
   {
     code: "PRACTICE-HOLE-B4",
@@ -54,6 +65,7 @@ export const PRACTICE_CODES: readonly PracticeCode[] = [
     use: "Desk: opens the handover. Picker: the last scan of a task.",
     pretendLabel: "pigeonhole B4",
     wrong: "PRACTICE-PASS-ASHA",
+    sheet: ["desk"],
   },
   {
     code: "PRACTICE-BAG-B",
@@ -63,6 +75,7 @@ export const PRACTICE_CODES: readonly PracticeCode[] = [
     use: "Desk: one scan per bag handed over.",
     pretendLabel: "bag box BAG-B",
     wrong: "PRACTICE-TEE-M",
+    sheet: ["desk"],
   },
   {
     code: "PRACTICE-TEE-M",
@@ -72,6 +85,7 @@ export const PRACTICE_CODES: readonly PracticeCode[] = [
     use: "Picker: scan once for each shirt.",
     pretendLabel: "T-shirt M",
     wrong: "PRACTICE-HOLE-B4",
+    sheet: ["desk"],
   },
   {
     code: "PRACTICE-BIN-BIB",
@@ -81,6 +95,7 @@ export const PRACTICE_CODES: readonly PracticeCode[] = [
     use: "Picker: opens the BIB bin, before the BIB.",
     pretendLabel: "BIB bin BF-10201-10300",
     wrong: "PRACTICE-BIB-10234",
+    sheet: ["desk"],
   },
   {
     code: "PRACTICE-BIB-10234",
@@ -90,11 +105,35 @@ export const PRACTICE_CODES: readonly PracticeCode[] = [
     use: "Picker: scan the BIB itself.",
     pretendLabel: "BIB 10234",
     wrong: "PRACTICE-TEE-M",
+    sheet: ["desk"],
+  },
+  {
+    code: "PRACTICE-KB-1",
+    stands: PRETEND.box1,
+    kind: "Order box",
+    name: "Acme Labs · box 1",
+    use: "Handover: scan it out of zone Z-03.",
+    pretendLabel: "Acme box 1",
+    wrong: "KB-000777",
+    sheet: ["handover"],
+  },
+  {
+    code: "PRACTICE-KB-2",
+    stands: PRETEND.box2,
+    kind: "Order box",
+    name: "Acme Labs · box 2",
+    use: "Handover: scan it out too.",
+    pretendLabel: "Acme box 2",
+    wrong: "KB-000777",
+    sheet: ["handover"],
   },
 ];
 
 const BY_CODE = new Map(PRACTICE_CODES.map((c) => [c.code, c]));
 const BY_STANDS = new Map(PRACTICE_CODES.map((c) => [c.stands, c]));
+
+/** The codes printed on one page of the practice sheet, in sheet order. */
+export const codesFor = (page: SheetPage) => PRACTICE_CODES.filter((c) => c.sheet.includes(page));
 
 /** A code from the practice sheet (any PRACTICE- code, known or not). No real code starts with PRACTICE-. */
 export const isPracticeCode = (code: string) => /^PRACTICE-/i.test(code.trim());

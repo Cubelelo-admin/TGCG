@@ -1,10 +1,11 @@
 import type { DeskLookup, DeskOrder, DeskRunner, PickerTask } from "@/lib/expo";
+import type { HandoverOrderRow, HandoverOrderView } from "@/lib/corporate-shared";
 import { PRETEND } from "../practice-codes";
 
 /*
  * The practice run's pretend runner, order and tasks, typed as the real screens' data: if those types change, tsc
  * fails here, so the practice can't drift from the real cards without anyone noticing. Sample data only: Asha K is
- * not a runner, and nothing here is ever sent.
+ * not a runner; Acme Labs, Ravi S and Meena P are made up too, and nothing here is ever sent.
  */
 
 export const ASHA: DeskRunner = {
@@ -128,3 +129,52 @@ export function bibTask(opened: boolean, picked: boolean): PickerTask {
     corp: null,
   };
 }
+
+/* ------------------------------------------------- Handover (Part 2 spec 2.3, choice N) */
+
+/** As the real list shows an order with items still to come: in progress, 2 boxes in Z-03. */
+export const ACME: HandoverOrderRow = {
+  id: "practice-acme",
+  code: PRETEND.order,
+  company: "Acme Labs",
+  status: "picking",
+  readyAt: null,
+  zones: [PRETEND.zone],
+  tasks: { done: 2, total: 3 },
+  boxes: { total: 2, staged: 2, handedOver: 0 },
+  openShorts: 0,
+};
+
+/** Another company, not here yet. */
+export const NORTHWIND: HandoverOrderRow = {
+  id: "practice-northwind",
+  code: "O-0598",
+  company: "Northwind Foods",
+  status: "picking",
+  readyAt: null,
+  zones: [],
+  tasks: { done: 3, total: 7 },
+  boxes: { total: 0, staged: 0, handedOver: 0 },
+  openShorts: 0,
+};
+
+export const RAVI = { id: "practice-ravi", name: "Ravi S", mobileLast4: "4821" };
+export const MEENA = { id: "practice-meena", name: "Meena P", mobileLast4: "1190" };
+
+/** Acme opened at the desk: BIB 60 and Bag 60 in this part, 20 T-shirt XL still to come. */
+export const ACME_ORDER: HandoverOrderView = {
+  row: ACME,
+  receivers: [RAVI, MEENA],
+  part: [
+    { code: PRETEND.box1, no: 1, zone: PRETEND.zone, lines: [{ item: "bib", size: null, qty: 60, bibFrom: 61001, bibTo: 61060 }] },
+    { code: PRETEND.box2, no: 2, zone: PRETEND.zone, lines: [{ item: "bag", size: null, qty: 60, bibFrom: null, bibTo: null }] },
+  ],
+  totals: [
+    { item: "bib", size: null, due: 60, handedBefore: 0, inPart: 60, toCome: 0 },
+    { item: "bag", size: null, due: 60, handedBefore: 0, inPart: 60, toCome: 0 },
+    { item: "tshirt", size: "XL", due: 20, handedBefore: 0, inPart: 0, toCome: 20 },
+  ],
+  itemsToCome: ["tshirt"],
+  shorts: [],
+  parts: [],
+};

@@ -163,6 +163,8 @@ function teeScreen(ctx: RunContext<PickerRun>) {
 
 export const PICKER_SCRIPT: Script<PickerRun> = {
   role: "picker",
+  minutes: 3,
+  offer: "Serve one pretend runner from start to finish.",
   title: "Practice: Picker",
   intro: "You'll take two pretend tasks for runner Asha K and put them in pigeonhole B4. About 3 minutes.",
   outline: [

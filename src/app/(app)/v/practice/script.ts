@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { ScriptRole } from "@/lib/practice-shared";
 
 /** A wrong scan ("Not that one." and the line) or a tip (its own head, e.g. "Decline:"). */
 export type Coach = { head?: string; text: string };
@@ -34,10 +35,18 @@ export interface ScriptStep<S> {
   ring?: boolean;
   /** Re-render every second (the offer countdown). */
   tick?: boolean;
+  /** One chime as the step begins (restock step 1: a bin ran low). ring is the offer's repeating ring. */
+  chime?: boolean;
 }
 
 export interface Script<S> {
-  role: "desk" | "picker";
+  role: ScriptRole;
+  /** As wide as the role's real screen (the desk: max-w-5xl). Otherwise the phone column. */
+  wide?: boolean;
+  /** "Practise your role · N min" and the menu's "N min" (choice A). */
+  minutes: number;
+  /** The offer card's line, before "Nothing you do in the practice is real." */
+  offer: string;
   /** The intro card: title, one line, a 3-line outline and the sheet line. */
   title: string;
   intro: string;

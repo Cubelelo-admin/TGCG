@@ -74,6 +74,9 @@ function DeskFrame({
 
 export const DESK_SCRIPT: Script<DeskRun> = {
   role: "desk",
+  wide: true,
+  minutes: 3,
+  offer: "Serve one pretend runner from start to finish.",
   title: "Practice: Collection desk",
   intro: "You'll serve one pretend runner, Asha K, from her pass to her kit in hand. It takes about 3 minutes.",
   outline: [

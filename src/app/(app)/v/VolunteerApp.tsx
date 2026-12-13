@@ -18,8 +18,7 @@ import type { AdminRole, VolunteerRole } from "@/lib/admin-auth";
 import { hasPracticeScript, type PracticeRole } from "@/lib/practice-shared";
 import PracticeOffer, { useNotNow } from "./practice/PracticeOffer";
 import PracticeRunner from "./practice/PracticeRunner";
-import { DESK_SCRIPT } from "./practice/scripts/desk";
-import { PICKER_SCRIPT } from "./practice/scripts/picker";
+import { SCRIPTS } from "./practice/scripts";
 import DeskStation from "../admin/(protected)/kit/desk/DeskStation";
 import PickerStation from "../admin/(protected)/kit/picker/PickerStation";
 import HandoverStation from "../admin/(protected)/kit/handover/HandoverStation";
@@ -74,7 +73,7 @@ export default function VolunteerApp({
   specialTasks: boolean;
   /** This volunteer finished this role's practice (0059). Admins: always false (a preview is never saved). */
   practised: boolean;
-  /** The role on screen has a practice run (Part 1: desk, picker). */
+  /** The role on screen has a practice run (PRACTICE_ROLES). */
   hasScript: boolean;
   /** 0061: the picker practice's siren waits this many seconds (Configuration -> Volunteers). */
   sirenAfterS: number;
@@ -99,6 +98,7 @@ export default function VolunteerApp({
   const practiceRole = hasScript && hasPracticeScript(view) ? view : null;
   const offerPractice = !isAdmin && practiceRole !== null && !practised && !notNowHidden && eventId !== null && running === null;
   const practiceInMenu = practiceRole !== null && (isAdmin || !practised);
+  const script = practiceRole ? SCRIPTS[practiceRole] : null;
 
   usePoll(async () => {
     const res = await fetch("/api/v/me", { cache: "no-store" }).catch(
@@ -184,11 +184,11 @@ export default function VolunteerApp({
                     </p>
                   </div>
                   <div className="my-1.5 h-px bg-line-secondary" />
-                  {practiceInMenu && (
+                  {practiceInMenu && script && (
                     <>
                       <MenuItem
                         icon={<Icon name="sparkle" size={16} className="text-ink-tertiary" />}
-                        trailing={<span className="text-12 text-ink-tertiary">3 min</span>}
+                        trailing={<span className="text-12 text-ink-tertiary">{script.minutes} min</span>}
                         onClick={() => {
                           close();
                           setRunning(practiceRole);
@@ -235,8 +235,10 @@ export default function VolunteerApp({
         >
           {eventId ? (
             <>
-              {offerPractice && (
+              {offerPractice && script && (
                 <PracticeOffer
+                  minutes={script.minutes}
+                  offer={script.offer}
                   onStart={() => setRunning(practiceRole)}
                   onNotNow={() => {
                     hideNotNow();
@@ -285,21 +287,10 @@ export default function VolunteerApp({
           )}
         </main>
 
-        {running === "desk" && view === "desk" && (
+        {running !== null && running === view && (
           <PracticeRunner
-            script={DESK_SCRIPT}
-            save={!isAdmin}
-            attention={attention}
-            onLeave={() => setRunning(null)}
-            onSaved={() => {
-              clearNotNow();
-              router.refresh();
-            }}
-          />
-        )}
-        {running === "picker" && view === "picker" && (
-          <PracticeRunner
-            script={PICKER_SCRIPT}
+            key={running}
+            script={SCRIPTS[running]}
             sirenAfterS={sirenAfterS}
             save={!isAdmin}
             attention={attention}

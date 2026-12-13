@@ -30,14 +30,23 @@ export function useNotNow(role: string): [boolean, () => void, () => void] {
   return [hidden, hide, clear];
 }
 
-/** The card at the top of a desk or picker volunteer's screen until they finish their role's practice. */
-export default function PracticeOffer({ onStart, onNotNow }: { onStart: () => void; onNotNow: () => void }) {
+/** The card at the top of a volunteer's screen until they finish their role's practice. */
+export default function PracticeOffer({
+  minutes,
+  offer,
+  onStart,
+  onNotNow,
+}: {
+  minutes: number;
+  /** The script's line (choice A). */
+  offer: string;
+  onStart: () => void;
+  onNotNow: () => void;
+}) {
   return (
     <section aria-label="Practice run" className="mb-4 rounded-12 border border-[#FEDF89] bg-[#FFFAEB] p-4">
-      <p className="text-16 font-semibold text-ink">Practise your role · 3 min</p>
-      <p className="mt-1 text-14 text-ink-secondary">
-        Serve one pretend runner from start to finish. Nothing you do in the practice is real.
-      </p>
+      <p className="text-16 font-semibold text-ink">Practise your role · {minutes} min</p>
+      <p className="mt-1 text-14 text-ink-secondary">{offer} Nothing you do in the practice is real.</p>
       <div className="mt-3 flex gap-2">
         <Button variant="dark" onClick={onStart} className="h-11! flex-1">
           Start practice

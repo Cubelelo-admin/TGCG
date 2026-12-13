@@ -522,8 +522,8 @@ Install the recorder after load (wrap `OscillatorNode.prototype.start` / `stop`,
 
 ## Task 11: Commit and push (after the user's yes)
 
-- [ ] **Step 1:** `git fetch`; rebase if `main` moved. One commit: the code, 0061 and its test, this plan, the design doc and the Task 13 Step 3 tick in `docs/siren-and-scan-sounds-plan.md`. Message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never `.env.local`, `.taste-skill/`, `shots/`, `.playwright-mcp/`, `AGENTS.md`, `CLAUDE.md`.
-- [ ] **Step 2:** push; check that the Vercel production deploy is READY.
+- [x] **Step 1:** `git fetch`; rebase if `main` moved. One commit: the code, 0061 and its test, this plan, the design doc and the Task 13 Step 3 tick in `docs/siren-and-scan-sounds-plan.md`. Message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never `.env.local`, `.taste-skill/`, `shots/`, `.playwright-mcp/`, `AGENTS.md`, `CLAUDE.md`.
+- [x] **Step 2:** push; check that the Vercel production deploy is READY.
 
 ## Task 12: Phone check (the user)
 
@@ -552,3 +552,4 @@ Install the recorder after load (wrap `OscillatorNode.prototype.start` / `stop`,
 | 2026-12-12 | Tasks 3–8 DONE (uncommitted): loader + constants, API (`siren-settings`, `sirenAfterS` in picker-state), PickerStation (chime once, siren after X by the server clock), practice (page → VolunteerApp → PracticeRunner), Picker ring card on the Volunteers tab. tsc 0, eslint 0 on 9 files, no CR, practice safety ok, `next build --webpack` exit 0. Next: Task 9 (the user applies 0061 + runs the test). |
 | 2026-12-12 | Task 9 DONE: the user applied 0061 and ran its test on production: TEST REPORT: 0 failed (14 PASS); checked read-only through the app's server client: siren_after_s = 10 (alert_after_s 60), no test0061 kit_log lines left. |
 | 2026-12-12 | Task 10 DONE (read only, the user's Chrome, localhost, admin): picker practice at 10 s: at the ring one 880 + 1320 Hz chime and a 300 ms buzz, then the siren (square 865 + square 1.11 Hz) started once 10.0 s later with the [400,200,400] buzz every 2 s; Accept stopped it within 4 ms; left with Leave; the real station stayed paused, no errors. Volunteers tab: the Picker ring card shows 10, the field, Save and the help line, under the volunteers list; no console errors; Save not pressed. |
+| 2026-12-12 | Task 11 DONE: main had not moved; one commit b583817 (14 files), pushed; every committed file 0 CR (Python); Vercel production deploy READY. Left: Task 12 iPhone check (the user). |

@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 /**
  * The signed-in volunteer's current role. The volunteer app polls this so that when an admin
  * changes someone's role (Configuration → Volunteers), their phone switches screen by itself;
- * and, for a desk or picker volunteer, whether they finished their role's practice (0059):
+ * and, for a volunteer whose role has a practice run, whether they finished their role's practice (0059):
  * Practise again on Configuration → Volunteers brings the card back within ~10 s.
  */
 export async function GET() {

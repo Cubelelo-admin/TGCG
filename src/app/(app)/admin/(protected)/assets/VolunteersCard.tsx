@@ -12,8 +12,10 @@ import {
   FieldLabel,
   FilterChip,
   Icon,
+  MenuItem,
   Modal,
   Pagination,
+  Popover,
   SearchInput,
   Select,
   StatusPill,
@@ -26,7 +28,7 @@ import InlineConfirm from "@/components/InlineConfirm";
 import type { VolunteerRole } from "@/lib/admin-auth";
 import type { ExpoKind } from "@/lib/expo";
 import { PICKER_ITEMS, PICKER_ITEM_LABEL } from "@/lib/corporate-shared";
-import { hasPracticeScript, type PracticeRecord } from "@/lib/practice-shared";
+import { hasPracticeScript, needsNoPractice, shippedSheetPages, type PracticeRecord } from "@/lib/practice-shared";
 import { normalizeUserId, PIN_LENGTH, PIN_PATTERN, USER_ID_PATTERN, USER_ID_RULE } from "@/lib/volunteer-account";
 
 export type { VolunteerRole };
@@ -183,7 +185,7 @@ function practiceWhen(iso: string): string {
 }
 /** The finished practice for the volunteer's current role, if any. */
 const practisedNow = (v: Volunteer) => v.practice?.find((p) => p.role === v.role) ?? null;
-/** A desk or picker volunteer who hasn't finished their current role's practice. */
+/** A volunteer whose role has a practice run and who hasn't finished it. */
 const notPractised = (v: Volunteer) => hasPracticeScript(v.role) && v.practice !== null && !practisedNow(v);
 
 /** Item toggles: the look of the DS FilterChip, which has no disabled state. */
@@ -468,6 +470,7 @@ export default function VolunteersCard({
   const practiceKnown = accounts.every((v) => v.practice !== null);
   const practiceTotal = accounts.filter((v) => hasPracticeScript(v.role)).length;
   const practiceDone = accounts.filter((v) => hasPracticeScript(v.role) && practisedNow(v)).length;
+  const sheetPages = shippedSheetPages();
 
   function removeConfirm(v: Volunteer, label: string) {
     return (
@@ -542,8 +545,8 @@ export default function VolunteersCard({
       key: "practised",
       header: "Practised",
       render: (v) => {
-        if (v.role === "tv") return <span className="text-12 text-ink-muted">Not needed</span>;
-        if (!hasPracticeScript(v.role)) return <span className="text-12 text-ink-tertiary">Practice comes in Part 2</span>;
+        if (needsNoPractice(v.role)) return <span className="text-12 text-ink-muted">Not needed</span>;
+        if (!hasPracticeScript(v.role)) return <span className="text-12 text-ink-tertiary">Practice coming</span>;
         if (v.practice === null) return <span className="text-12 text-ink-muted">–</span>;
         const done = practisedNow(v);
         if (done && confirmPractice === v.email) {
@@ -744,7 +747,7 @@ export default function VolunteersCard({
             {alertsOffCount > 0 && <StatusPill tone="warning">{alertsOffCount} with alerts off</StatusPill>}
             {practiceKnown && practiceTotal > 0 && (
               <StatusPill tone={practiceDone < practiceTotal ? "warning" : "active"}>
-                Practised: {practiceDone} of {practiceTotal} desk and picker volunteers
+                Practised: {practiceDone} of {practiceTotal} {practiceTotal === 1 ? "volunteer" : "volunteers"}
               </StatusPill>
             )}
             {legacy.length > 0 && <StatusPill tone="warning">{legacy.length} old sign-ins to re-add</StatusPill>}
@@ -797,10 +800,46 @@ export default function VolunteersCard({
                 <Icon name="print" size={14} />
                 Print
               </Link>
-              <Link href="/admin/assets/practice-sheet" className={buttonClass({ size: "sm" })}>
-                <Icon name="print" size={14} />
-                Practice sheet
-              </Link>
+              <Popover
+                align="right"
+                trigger={({ open, toggle }) => (
+                  <button
+                    type="button"
+                    onClick={toggle}
+                    aria-expanded={open}
+                    aria-haspopup="menu"
+                    className={buttonClass({ size: "sm" })}
+                  >
+                    <Icon name="print" size={14} />
+                    Practice sheet
+                    <Icon name="chevronDown" size={14} />
+                  </button>
+                )}
+              >
+                {(close) => (
+                  <div className="w-56 p-1.5">
+                    <MenuItem
+                      onClick={() => {
+                        close();
+                        router.push("/admin/assets/practice-sheet");
+                      }}
+                    >
+                      All pages ({sheetPages.length})
+                    </MenuItem>
+                    {sheetPages.map((p) => (
+                      <MenuItem
+                        key={p.page}
+                        onClick={() => {
+                          close();
+                          router.push(`/admin/assets/practice-sheet?role=${p.page}`);
+                        }}
+                      >
+                        {p.label}
+                      </MenuItem>
+                    ))}
+                  </div>
+                )}
+              </Popover>
             </div>
           </div>
         </aside>

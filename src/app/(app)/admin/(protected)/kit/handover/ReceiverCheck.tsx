@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Card, Icon, StatusPill, TextField } from "@/components/ds";
 import { shrinkImage } from "@/lib/image-shrink";
-import { postKit } from "../ScanInput";
 
 /**
  * The corporate handover's receiver check, 0042 (docs/corporate-receiver-check-design.md), used by the order desk
  * since 0048: pick one of the company's authorised receivers, verify a WhatsApp code sent to them (or an admin's
  * override code), then photograph them with the boxes. The volunteer sees names and the last 4 digits only.
+ * It makes no request itself: the order desk passes the real calls (handover-api.ts), the practice run pretend ones.
  */
 
 export interface ReceiverCheckState {
@@ -17,6 +17,21 @@ export interface ReceiverCheckState {
   codeId: string;
   photoPath: string;
 }
+
+type Reply<T> = T & { ok: boolean; message?: string };
+type Verified = { codeId?: string; verifiedBy?: "otp" | "override" };
+
+/** Everything the receiver check asks the server (choice L). The real one: handoverApi in ./handover-api. */
+export interface ReceiverCheckApi {
+  sendCode: (group: string, receiverId: string) => Promise<Reply<{ codeId?: string; resendAfterSeconds?: number; retryAfterSeconds?: number }>>;
+  verifyCode: (codeId: string, code: string) => Promise<Reply<Verified>>;
+  adminCode: (group: string, code: string) => Promise<Reply<Verified>>;
+  /** The shrunk photo; answers where it is stored. */
+  uploadPhoto: (photo: File) => Promise<{ ok?: boolean; path?: string; message?: string }>;
+}
+
+/** The path a Pretend photo reports (practice runs only; nothing is stored). */
+export const PRETEND_PHOTO_PATH = "practice-photo";
 
 type Receiver = { id: string; name: string; mobileLast4: string };
 type Note = { ok: boolean; text: string } | null;
@@ -39,7 +54,6 @@ function NoteLine({ note }: { note: Note }) {
 }
 
 export default function ReceiverCheck({
-  eventId,
   group,
   receivers,
   ready,
@@ -47,8 +61,10 @@ export default function ReceiverCheck({
   photoRejected,
   onRefresh,
   onChange,
+  api,
+  codeHint,
+  pretendPhoto,
 }: {
-  eventId: string;
   /** The company (kit_group): codes and receivers are per company. */
   group: string;
   receivers: Receiver[];
@@ -59,6 +75,12 @@ export default function ReceiverCheck({
   photoRejected: number;
   onRefresh: () => void;
   onChange: (state: ReceiverCheckState | null) => void;
+  /** The server calls: the real ones at the desk, pretend ones in a practice run. */
+  api: ReceiverCheckApi;
+  /** Practice runs: drawn above the code field (the pretend WhatsApp message). */
+  codeHint?: ReactNode;
+  /** Practice runs: shows the dashed Pretend photo button; called when it is tapped. */
+  pretendPhoto?: () => void;
 }) {
   const [receiverId, setReceiverId] = useState("");
   const [mode, setMode] = useState<"otp" | "admin">("otp");
@@ -67,7 +89,7 @@ export default function ReceiverCheck({
   const [verified, setVerified] = useState<{ codeId: string; by: "otp" | "override" } | null>(null);
   const [resendIn, setResendIn] = useState(0);
   const [codeNote, setCodeNote] = useState<Note>(null);
-  const [photo, setPhoto] = useState<{ path: string; preview: string } | null>(null);
+  const [photo, setPhoto] = useState<{ path: string; preview: string | null } | null>(null);
   const [photoNote, setPhotoNote] = useState<Note>(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -105,7 +127,7 @@ export default function ReceiverCheck({
   }, [resendIn]);
 
   useEffect(() => () => {
-    if (photo) URL.revokeObjectURL(photo.preview);
+    if (photo?.preview) URL.revokeObjectURL(photo.preview);
   }, [photo]);
 
   function pick(id: string) {
@@ -120,12 +142,7 @@ export default function ReceiverCheck({
 
   async function sendCode() {
     setBusy(true);
-    const res = await postKit<{ codeId?: string; resendAfterSeconds?: number; retryAfterSeconds?: number }>({
-      action: "handover-send-code",
-      eventId,
-      group,
-      receiverId,
-    });
+    const res = await api.sendCode(group, receiverId);
     setBusy(false);
     setCodeNote({ ok: res.ok, text: res.message ?? (res.ok ? "Code sent" : "Could not send the code") });
     if (res.ok && res.codeId) {
@@ -139,11 +156,7 @@ export default function ReceiverCheck({
 
   async function checkCode() {
     setBusy(true);
-    const res = await postKit<{ codeId?: string; verifiedBy?: "otp" | "override" }>(
-      mode === "otp"
-        ? { action: "handover-verify-code", codeId: sentCodeId, code }
-        : { action: "handover-admin-code", eventId, group, code },
-    );
+    const res = await (mode === "otp" ? api.verifyCode(sentCodeId, code) : api.adminCode(group, code));
     setBusy(false);
     if (res.ok && res.codeId) {
       setVerified({ codeId: res.codeId, by: res.verifiedBy ?? (mode === "otp" ? "otp" : "override") });
@@ -162,15 +175,7 @@ export default function ReceiverCheck({
       setBusy(false);
       return setPhotoNote({ ok: false, text: "Take the photo again with the camera" });
     }
-    const form = new FormData();
-    form.set("eventId", eventId);
-    form.set("photo", shrunk);
-    let res: { ok?: boolean; path?: string; message?: string } = {};
-    try {
-      res = await (await fetch("/api/admin/kit/handover-photo", { method: "POST", body: form })).json();
-    } catch {
-      res = { ok: false, message: "No connection: try again" };
-    }
+    const res = await api.uploadPhoto(shrunk);
     setBusy(false);
     if (!res.ok || !res.path) return setPhotoNote({ ok: false, text: res.message ?? "Could not upload the photo: try again" });
     setPhoto({ path: res.path, preview: URL.createObjectURL(shrunk) });
@@ -239,6 +244,7 @@ export default function ReceiverCheck({
                       : "Resend code"
                     : `Send code on WhatsApp to ${receiver.name}`}
                 </Button>
+                {sentCodeId && codeHint}
                 {sentCodeId && (
                   <TextField
                     id="handover-code"
@@ -320,18 +326,47 @@ export default function ReceiverCheck({
           />
           {photo ? (
             <div className="space-y-3">
-              {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL preview */}
-              <img src={photo.preview} alt={`${receiver.name} with the boxes`} className="max-h-72 rounded-8 border border-line" />
+              {photo.preview ? (
+                /* eslint-disable-next-line @next/next/no-img-element -- a local object URL preview */
+                <img src={photo.preview} alt={`${receiver.name} with the boxes`} className="max-h-72 rounded-8 border border-line" />
+              ) : (
+                <div
+                  role="img"
+                  aria-label="Pretend photo"
+                  className="flex h-40 w-full max-w-xs items-center justify-center rounded-8 border border-line bg-surface-tertiary text-14 text-ink-tertiary"
+                >
+                  Pretend photo
+                </div>
+              )}
               <Button onClick={() => fileRef.current?.click()} disabled={busy}>
                 <Icon name="refresh" size={16} />
                 Retake
               </Button>
             </div>
           ) : (
-            <Button onClick={() => fileRef.current?.click()} disabled={busy} className="h-12! w-full">
-              <Icon name="image" size={18} />
-              {busy ? "Uploading photo..." : "Take photo"}
-            </Button>
+            <>
+              <Button onClick={() => fileRef.current?.click()} disabled={busy} className="h-12! w-full">
+                <Icon name="image" size={18} />
+                {busy ? "Uploading photo..." : "Take photo"}
+              </Button>
+              {pretendPhoto && (
+                <>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setPhoto({ path: PRETEND_PHOTO_PATH, preview: null });
+                      pretendPhoto();
+                    }}
+                    className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-6 border-2 border-dashed border-[#F79009] bg-[#FFFAEB] px-3 text-14 font-semibold text-[#93370D] hover:bg-[#FEF0C7] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Icon name="image" size={18} />
+                    Pretend photo
+                  </button>
+                  <p className="mt-2 text-12 text-ink-tertiary">The photo stays on this phone. Nothing is uploaded.</p>
+                </>
+              )}
+            </>
           )}
           <NoteLine note={photoNote} />
         </Card>
