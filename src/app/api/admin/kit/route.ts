@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { getAdminSession, levelRefusal } from "@/lib/admin-auth";
 import { needEdit, needView, type ActionRule } from "@/lib/access";
@@ -7,6 +7,7 @@ import { HANDOVER_PHOTO_BUCKET, searchDeskRunners } from "@/lib/kit";
 import { loadHandoverOrder, loadHandoverOrders } from "@/lib/corporate-handover";
 import { lockMessage } from "@/lib/kit-lock";
 import { createOverrideCode, sendHandoverCode, verifyAdminCode, verifyHandoverCode } from "@/lib/kit-handover-codes";
+import { notifyCorpCollected } from "@/lib/corp-collected";
 import { TSHIRT_SIZES } from "@/lib/registration-schema";
 
 export const runtime = "nodejs";
@@ -149,12 +150,13 @@ export async function POST(request: Request) {
 
   // A handover desk step (0048): the function's answer plus the order as it is now, so the screen redraws from one
   // source. Nothing changed on a refusal, but the fresh order still shows what the desk should see.
-  async function withOrder(event: string, order: string, fn: string, args: Record<string, unknown>) {
+  async function withOrder(event: string, order: string, fn: string, args: Record<string, unknown>, then?: (data: RpcResult) => void) {
     const { data, error } = await supabase.rpc(fn, args);
     if (error) {
       console.error(`${fn} failed`, error);
       return NextResponse.json({ ok: false, message: "Server error: try again" }, { status: 500 });
     }
+    then?.(data as RpcResult);
     return NextResponse.json({ ...(data as RpcResult), order: await loadHandoverOrder(event, order) });
   }
 
@@ -231,15 +233,24 @@ export async function POST(request: Request) {
       if (!uploaded) {
         return NextResponse.json({ ok: false, message: "The photo upload wasn't recognised: take it again" });
       }
-      return withOrder(body.eventId, body.orderId, "kit_corp_handover", {
-        p_order: body.orderId,
-        p_receiver_id: body.receiverId,
-        p_code_id: body.codeId,
-        p_photo_path: body.photoPath,
-        p_codes: body.boxCodes,
-        p_actor: session.email,
-        p_confirm_part: body.confirmPart ?? false,
-      });
+      return withOrder(
+        body.eventId,
+        body.orderId,
+        "kit_corp_handover",
+        {
+          p_order: body.orderId,
+          p_receiver_id: body.receiverId,
+          p_code_id: body.codeId,
+          p_photo_path: body.photoPath,
+          p_codes: body.boxCodes,
+          p_actor: session.email,
+          p_confirm_part: body.confirmPart ?? false,
+        },
+        (data) => {
+          // Gap 6: the order is complete, so its runners get "collected by HR", after this answer (the desk never waits).
+          if (data.ok && data.fulfilled === true) after(() => notifyCorpCollected(body.orderId));
+        }
+      );
     }
 
     case "short": {

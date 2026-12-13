@@ -3,6 +3,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { allRows, quiet } from "@/lib/inventory";
 import { loadCorpOrders, loadCorpShorts } from "@/lib/corporate";
 import { boxLines, loadHandoverOrders } from "@/lib/corporate-handover";
+import { corpWhatsAppText } from "@/lib/corp-collected";
 import { volunteerUserId } from "@/lib/volunteer-account";
 import {
   CORP_ITEM_ORDER,
@@ -455,6 +456,8 @@ export interface HandoverDetail extends HandoverRow {
   checkText: string;
   handedBy: string;
   after: string;
+  /** Gap 6: "WhatsApp to runners" on the part that completed the order; null on other parts. */
+  whatsapp: string | null;
   hasPhoto: boolean;
   list: { code: string; what: string; zone: string | null }[];
   shorts: CorpShort[];
@@ -587,7 +590,7 @@ async function loadHandoverDetail(
   orderStatus: CorpOrder["status"] | undefined
 ): Promise<HandoverDetail> {
   const supabase = createServiceClient();
-  const [boxes, zones, code, runners, shorts] = await Promise.all([
+  const [boxes, zones, code, runners, shorts, whatsapp] = await Promise.all([
     allRows<BoxRow>("handover boxes", (from, to) =>
       supabase.from("kit_boxes").select("id, code, status, zone_id, handover_id").eq("order_id", p.order_id).order("box_no").range(from, to)
     ),
@@ -599,6 +602,7 @@ async function loadHandoverDetail(
       : Promise.resolve({ data: null, error: null }),
     supabase.from("kit_order_runners").select("registration_id", { count: "exact", head: true }).eq("order_id", p.order_id),
     loadCorpShorts([p.order_id]),
+    row.part.endsWith("last") ? corpWhatsAppText(p.order_id) : Promise.resolve(null),
   ]);
   quiet(code.error, "handover code");
   quiet(runners.error, "handover runners");
@@ -650,6 +654,7 @@ async function loadHandoverDetail(
           : "Not checked",
     handedBy: nameOf(p.handed_by),
     after,
+    whatsapp,
     hasPhoto: !!p.photo_path,
     list: boxes
       .filter((b) => b.handover_id === p.id)

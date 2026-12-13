@@ -64,6 +64,12 @@ export default function HandoverPanel({ h, closeHref }: { h: HandoverDetail; clo
           <dd className="text-ink">{h.handedBy}</dd>
           <dt className="text-ink-tertiary">Order after</dt>
           <dd className="text-ink">{h.after}</dd>
+          {h.whatsapp && (
+            <>
+              <dt className="text-ink-tertiary">WhatsApp to runners</dt>
+              <dd className="text-ink">{h.whatsapp}</dd>
+            </>
+          )}
         </dl>
 
         <Section title="Boxes in this part">
