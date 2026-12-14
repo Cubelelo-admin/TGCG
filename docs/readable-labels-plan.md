@@ -618,13 +618,13 @@ export default function A6Label({ label, onQrLoad }: { label: DrawnLabel; onQrLo
 
 ## Task 8: Commit and push (after the user's yes)
 
-- [ ] **Step 1:** `git fetch`, then commit:
+- [x] **Step 1:** `git fetch`, then commit:
   - `src/lib/label-face.ts`, `src/lib/inventory-shared.ts`, `src/lib/inventory.ts`, `src/lib/corporate.ts`;
   - the A6Label, Labels page, PracticeLabel and inbound files;
   - `docs/readable-labels-design.md`, `docs/readable-labels-plan.md`, `docs/corporate-collected-whatsapp-plan.md`.
 
   The message ends with the Co-Authored-By line. Rebase onto `origin/main` if it moved, then push.
-- [ ] **Step 2:** wait for the Vercel deploy to be READY. Live check: `/admin/labels?type=samples&format=a6` draws, with no console errors.
+- [x] **Step 2:** wait for the Vercel deploy to be READY. Live check: `/admin/labels?type=samples&format=a6` draws, with no console errors.
 
 ## Task 9: The user's checks
 
@@ -640,3 +640,4 @@ export default function A6Label({ label, onQrLoad }: { label: DrawnLabel; onQrLo
 | 13 Dec 2026 | Plan written | approved by the user |
 | 13 Dec 2026 | Tasks 1–6 | check failed first (module missing), then `label-face: ok`; tsc, eslint clean; LF; `next build --webpack` exit 0 |
 | 13 Dec 2026 | Task 7 | 14 samples (A6): nothing past the 4 × 6 box; A4 sheet draws as before; 58 real BIB folder labels (A6): none past the box; inbound practice step 2 at 390 px: label drawn, no sideways scroll; no console errors; print jobs unchanged (2 + 3 + 18 waiting) |
+| 13 Dec 2026 | Task 8 | rebased onto 7ac9aa9, PUSHED dd8ad7c; Vercel deploy READY; live Test print (A6): 14 labels, none past the 4 × 6 box, no console errors |

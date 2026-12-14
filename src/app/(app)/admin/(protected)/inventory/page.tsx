@@ -6,6 +6,7 @@ import { Card, EmptyState, PageHeader } from "@/components/ds";
 import {
   inventoryReady,
   loadBibFolderSize,
+  loadOtherSpareFolders,
   loadBibFolders,
   loadHeroCode,
   loadInvItems,
@@ -104,15 +105,27 @@ async function TabBody({ tab, list, eventId, readOnly }: { tab: TabKey; list: Li
       return <DesksTab eventId={eventId} settings={settings} stock={stock} stations={stations} holes={holes} readOnly={readOnly} />;
     }
     case "storage": {
-      const [ready, locations, zones, folders, folderSize] = await Promise.all([
+      const [ready, locations, zones, folders, folderSize, spareFolders] = await Promise.all([
         inventoryReady(),
         loadLocations(eventId),
         loadZones(eventId),
         loadBibFolders(eventId),
         loadBibFolderSize(eventId),
+        loadOtherSpareFolders(eventId),
       ]);
       if (!ready) return <NotReady />;
-      return <StorageTab key={list} eventId={eventId} list={list} locations={locations} zones={zones} folders={folders} folderSize={folderSize} />;
+      return (
+        <StorageTab
+          key={list}
+          eventId={eventId}
+          list={list}
+          locations={locations}
+          zones={zones}
+          folders={folders}
+          folderSize={folderSize}
+          spareFolders={spareFolders}
+        />
+      );
     }
     case "items": {
       const [ready, items, codes, heroCode] = await Promise.all([

@@ -22,6 +22,7 @@ export default function StorageTab({
   zones,
   folders,
   folderSize,
+  spareFolders,
 }: {
   eventId: string;
   list: ListKey;
@@ -29,6 +30,7 @@ export default function StorageTab({
   zones: InvZone[];
   folders: BibFolder[];
   folderSize: number;
+  spareFolders: number;
 }) {
   const [shown, setShown] = useState<ListKey>(list);
   const options: { value: ListKey; label: string }[] = [
@@ -51,7 +53,7 @@ export default function StorageTab({
       />
       {shown === "locations" && <LocationsCard eventId={eventId} locations={locations} />}
       {shown === "zones" && <ZonesCard eventId={eventId} zones={zones} />}
-      {shown === "folders" && <FoldersCard eventId={eventId} folders={folders} folderSize={folderSize} />}
+      {shown === "folders" && <FoldersCard eventId={eventId} folders={folders} folderSize={folderSize} spareFolders={spareFolders} />}
     </div>
   );
 }
@@ -277,7 +279,17 @@ function AddZones({ eventId, action, close }: { eventId: string; action: Action;
 
 /* ------------------------------------------------------------ BIB folders */
 
-function FoldersCard({ eventId, folders, folderSize }: { eventId: string; folders: BibFolder[]; folderSize: number }) {
+function FoldersCard({
+  eventId,
+  folders,
+  folderSize,
+  spareFolders,
+}: {
+  eventId: string;
+  folders: BibFolder[];
+  folderSize: number;
+  spareFolders: number;
+}) {
   const action = useAction("inventory");
   const away = folders.filter((f) => f.location).length;
   return (
@@ -286,8 +298,12 @@ function FoldersCard({ eventId, folders, folderSize }: { eventId: string; folder
       help={
         <>
           <p>
-            BIBs stay in folders of a number range. Each folder gets a QR label and a location, put away like a stock box. Reprint
-            after registrations close: a folder appears once a paid runner&apos;s BIB is in it.
+            BIBs stay in folders of a number range. Each folder gets a QR label and a location, put away like a stock box. A folder
+            appears once a paid runner&apos;s BIB is in it
+            {spareFolders > 0
+              ? `; the first ${spareFolders} Other ${spareFolders === 1 ? "folder (BF-30001 on) is" : "folders (BF-30001 on) are"} always here, for Other Registrations at the expo`
+              : ""}
+            . Reprint after registrations close.
           </p>
           <p className="mt-1 text-ink-secondary">
             {folders.length === 1 ? "1 folder" : `${folders.length} folders`} · {away} put away
@@ -299,8 +315,10 @@ function FoldersCard({ eventId, folders, folderSize }: { eventId: string; folder
       refs={folders.map((f) => f.code)}
       action={action}
       addDark={false}
-      addLabel={`Numbers per folder: ${folderSize}`}
-      renderAdd={(close) => <FolderSize eventId={eventId} folderSize={folderSize} action={action} close={close} />}
+      addLabel={`Numbers per folder: ${folderSize} · Spare Other folders: ${spareFolders}`}
+      renderAdd={(close) => (
+        <FolderSettings eventId={eventId} folderSize={folderSize} spareFolders={spareFolders} action={action} close={close} />
+      )}
     >
       {folders.length === 0 ? (
         <p className="text-14 text-ink-muted">No folders yet: none of the paid runners has a BIB.</p>
@@ -314,7 +332,7 @@ function FoldersCard({ eventId, folders, folderSize }: { eventId: string; folder
                 {f.category && <span className="block text-12 text-ink-tertiary">{f.category}</span>}
               </td>
               <td className={`${TD} text-ink-secondary`}>
-                {f.expo} expo · {f.corporate} corporate
+                {f.bibs === 0 ? <StatusPill tone="pending">Spare</StatusPill> : `${f.expo} expo · ${f.corporate} corporate`}
               </td>
               <td className={TD}>{f.location ? <span className="text-ink-secondary">{f.location}</span> : <StatusPill tone="warning">Not put away</StatusPill>}</td>
               <td className={`${TD} text-right`}>
@@ -328,20 +346,43 @@ function FoldersCard({ eventId, folders, folderSize }: { eventId: string; folder
   );
 }
 
-function FolderSize({ eventId, folderSize, action, close }: { eventId: string; folderSize: number; action: Action; close: () => void }) {
+function FolderSettings({
+  eventId,
+  folderSize,
+  spareFolders,
+  action,
+  close,
+}: {
+  eventId: string;
+  folderSize: number;
+  spareFolders: number;
+  action: Action;
+  close: () => void;
+}) {
   const [size, setSize] = useState(String(folderSize));
+  const [spares, setSpares] = useState(String(spareFolders));
   const n = int(size);
+  const s = int(spares);
+  const changed = (n !== null && n !== folderSize) || (s !== null && s !== spareFolders);
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
       <TextField label="Numbers per folder" inputMode="numeric" value={size} onChange={(e) => setSize(e.target.value)} className="sm:w-40" />
+      <TextField label="Spare Other folders" inputMode="numeric" value={spares} onChange={(e) => setSpares(e.target.value)} className="sm:w-40" />
       <div className="flex gap-2">
         <Button onClick={close}>Cancel</Button>
         <Button
           variant="dark"
-          disabled={action.busy || n === null || n === folderSize}
+          disabled={action.busy || n === null || s === null || !changed}
           onClick={async () => {
-            const res = await action.run({ action: "folder-size", eventId, size: n });
-            if (res.ok) close();
+            if (n !== null && n !== folderSize) {
+              const res = await action.run({ action: "folder-size", eventId, size: n });
+              if (!res.ok) return;
+            }
+            if (s !== null && s !== spareFolders) {
+              const res = await action.run({ action: "other-folders", eventId, count: s });
+              if (!res.ok) return;
+            }
+            close();
           }}
         >
           {action.busy ? "Saving…" : "Save"}

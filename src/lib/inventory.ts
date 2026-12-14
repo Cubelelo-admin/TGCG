@@ -252,6 +252,17 @@ export async function loadBibFolderSize(eventId: string): Promise<number> {
   return (data as { bib_folder_size?: number } | null)?.bib_folder_size ?? 100;
 }
 
+/** How many Other folders (BF-30001-30100 on) are always listed, empty or not (0062); 3 with no row or before 0062. */
+export async function loadOtherSpareFolders(eventId: string): Promise<number> {
+  const { data, error } = await createServiceClient()
+    .from("kit_stock_settings")
+    .select("other_spare_folders")
+    .eq("event_id", eventId)
+    .maybeSingle();
+  quiet(error, "loadOtherSpareFolders");
+  return (data as { other_spare_folders?: number } | null)?.other_spare_folders ?? 3;
+}
+
 export interface BibFolder {
   code: string;
   /** "BIB 21001–21100", "BIB misc". */
@@ -290,7 +301,7 @@ async function folderList(eventId: string): Promise<FolderListRow[]> {
 const folderOrder = (a: { code: string }, b: { code: string }) =>
   a.code === "BF-MISC" ? 1 : b.code === "BF-MISC" ? -1 : a.code.localeCompare(b.code, "en", { numeric: true });
 
-/** Every folder holding a paid runner's BIB (kit_bib_folder_list), with where it is put away. BF-MISC last. */
+/** Every folder holding a paid runner's BIB, plus the spare Other folders (kit_bib_folder_list), with where it is put away. BF-MISC last. */
 export async function loadBibFolders(eventId: string): Promise<BibFolder[]> {
   const supabase = createServiceClient();
   const [list, placed, locs] = await Promise.all([

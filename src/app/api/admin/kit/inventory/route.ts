@@ -76,6 +76,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("locations-add"), eventId, names: z.array(z.string().max(200)).max(500) }),
   z.object({ action: z.literal("zones-add"), eventId, count: int, sizeTag: z.string().trim().max(20) }),
   z.object({ action: z.literal("folder-size"), eventId, size: int }),
+  z.object({ action: z.literal("other-folders"), eventId, count: int }),
   // admin, 0050
   z.object({ action: z.literal("stock-retail"), eventId, box: code, retail: z.boolean() }),
   z.object({ action: z.literal("retail-spare"), eventId, pct: int }),
@@ -147,6 +148,7 @@ const ADMIN_ONLY = new Set<Action>([
   "locations-add",
   "zones-add",
   "folder-size",
+  "other-folders",
   "stock-retail",
   "stock-correct",
   "retail-spare",
@@ -186,6 +188,7 @@ const ACTION_PAGE: Record<Action, ActionRule> = {
   "locations-add": needEdit("inventory"),
   "zones-add": needEdit("inventory"),
   "folder-size": needEdit("inventory"),
+  "other-folders": needEdit("inventory"),
   "stock-retail": needEdit("inventory"),
   "retail-spare": needEdit("inventory"),
   "inbound-list": needEdit("inventory"), // its dry run is the first step of a write
@@ -340,6 +343,9 @@ export async function POST(request: Request) {
 
       case "folder-size":
         return rpc("kit_bib_folder_size_save", { p_event_id: body.eventId, p_size: body.size, p_admin: email });
+
+      case "other-folders":
+        return rpc("kit_other_folders_save", { p_event_id: body.eventId, p_count: body.count, p_admin: email });
 
       case "inbound-board": {
         const [ready, items, locations, stock, retail] = await Promise.all([
