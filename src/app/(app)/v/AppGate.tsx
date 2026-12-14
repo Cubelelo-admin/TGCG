@@ -56,7 +56,13 @@ function VolunteerGate({ view, children }: { view: VolunteerRole; children: Reac
       />
     );
   }
-  return <AlertsGate view={view}>{children}</AlertsGate>;
+  // Keyed by whether alerts are a must: a volunteer moved live from a role that may skip them (Not now) to picker or
+  // desk gets the gate again, instead of keeping the old pass (review 14 Dec, finding 3).
+  return (
+    <AlertsGate key={view === "picker" || view === "desk" ? "must" : "may"} view={view}>
+      {children}
+    </AlertsGate>
+  );
 }
 
 function AlertsGate({ view, children }: { view: VolunteerRole; children: ReactNode }) {

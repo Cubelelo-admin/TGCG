@@ -22,6 +22,8 @@ export async function POST(request: Request) {
   const session = await getAdminSession();
   // Staff (0058) don't use the volunteer app (choice W).
   if (!session?.role || session.role === "staff") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // An admin previewing /v (a laptop, say) is not a volunteer phone: nothing stored, no pushes, no floor-board row.
+  if (session.role === "admin") return NextResponse.json({ ok: false });
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

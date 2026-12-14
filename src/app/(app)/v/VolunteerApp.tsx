@@ -83,7 +83,8 @@ export default function VolunteerApp({
   // Kept up to date by the desk screen's poll, for the header.
   const [desk, setDesk] = useState(assignedDesk);
   const roleRef = useRef(role);
-  const { battery, iphoneCheck, doneCheck } = useBattery(eventId);
+  // Not for an admin's preview: a laptop's battery is no volunteer's (review 14 Dec, finding 2).
+  const { battery, iphoneCheck, doneCheck } = useBattery(isAdmin ? null : eventId);
   // The practice run, for the role it was started for (a role change closes it: choice T).
   const [running, setRunning] = useState<PracticeRole | null>(null);
   // A real offer, task or desk alert on the station underneath (spec 6.3).

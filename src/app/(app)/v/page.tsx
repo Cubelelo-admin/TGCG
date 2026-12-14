@@ -51,8 +51,9 @@ export default async function VolunteerAppPage({
   const assignedDesk = session.role === "desk" && session.desk && stations.includes(session.desk) ? session.desk : null;
 
   const hasScript = hasPracticeScript(view);
-  // An admin's preview is never saved, so it never counts as practised (the menu item stays).
-  const practised = session.role !== "admin" && hasScript ? await loadPractised(session.email, view) : false;
+  // An admin's preview is never saved, so it never counts as practised (the menu item stays). A read error counts as
+  // practised for this render: no card on a glitch; the app's poll brings it back if it's really due.
+  const practised = session.role !== "admin" && hasScript ? ((await loadPractised(session.email, view)) ?? true) : false;
   // 0061: the picker practice's ring step waits like a real offer.
   const sirenAfterS = view === "picker" && event ? await loadSirenAfterS(event.id) : DEFAULT_SIREN_AFTER_S;
 

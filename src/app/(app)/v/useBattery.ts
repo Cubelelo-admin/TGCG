@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePoll } from "../admin/(protected)/kit/expo-client";
 
 /**
- * The phone's battery (0056): sent to /api/v/battery about once a minute and when it changes.
+ * The phone's battery (0056): sent to /api/v/battery about once a minute and when it changes, also while the app is
+ * hidden (as far as the phone lets a page run), and once as it goes hidden or comes back.
  * Chrome on Android reads it (navigator.getBattery); an iPhone can't, so it reports as an iPhone with no level and
  * gets an hourly "check your battery" instead (iphoneCheck, dismissed with doneCheck).
  */
@@ -61,6 +61,8 @@ export function useBattery(eventId: string | null): {
     };
     const res = await fetch("/api/v/battery", {
       method: "POST",
+      // Still sent when the page is going hidden or being frozen.
+      keepalive: true,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }).catch(() => null);
@@ -79,7 +81,20 @@ export function useBattery(eventId: string | null): {
     }
   }, [eventId]);
 
-  usePoll(report, 60_000, !!eventId);
+  // Not usePoll, which skips hidden ticks: the server counts a reading for 10 minutes only (the under-10% block and the
+  // low-battery push), so a pocketed phone keeps reporting while the browser lets it, and stamps a fresh reading as
+  // it goes hidden (review 14 Dec, finding 1). Back on screen: at once.
+  useEffect(() => {
+    if (!eventId) return;
+    const run = () => void report().catch(() => undefined);
+    run();
+    const timer = setInterval(run, 60_000);
+    document.addEventListener("visibilitychange", run);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", run);
+    };
+  }, [eventId, report]);
 
   // Report at once when the level or charging changes (Android).
   useEffect(() => {

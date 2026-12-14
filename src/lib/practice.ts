@@ -7,10 +7,10 @@ import type { PracticeRecord } from "@/lib/practice-shared";
 const MISSING_TABLE = new Set(["42P01", "PGRST205"]);
 
 /**
- * Has this volunteer finished this role's practice (0059)? A failed read counts as no: the practice stays offered, and
- * saving it fails quietly until 0059 is there.
+ * Has this volunteer finished this role's practice (0059)? Before 0059 is applied: no (saving it fails quietly until
+ * then). null = the read failed: unknown.
  */
-export async function loadPractised(email: string, role: VolunteerRole): Promise<boolean> {
+export async function loadPractised(email: string, role: VolunteerRole): Promise<boolean | null> {
   const { data, error } = await createServiceClient()
     .from("kit_practice")
     .select("role")
@@ -18,8 +18,11 @@ export async function loadPractised(email: string, role: VolunteerRole): Promise
     .eq("role", role)
     .maybeSingle();
   if (error) {
-    if (!MISSING_TABLE.has(error.code)) console.error("kit_practice read failed", error);
-    return false;
+    // Before 0059: nobody has practised. Any other error: unknown (null), so a passing glitch doesn't bring the
+    // Practise card back (review 14 Dec, finding 4).
+    if (MISSING_TABLE.has(error.code)) return false;
+    console.error("kit_practice read failed", error);
+    return null;
   }
   return data !== null;
 }
