@@ -66,7 +66,6 @@ function InboundTabs({
           else if (t !== shown) onOther(other);
         }}
       />
-      <span className="text-12 text-ink-tertiary">Prints on {STATION}</span>
     </div>
   );
 }
@@ -105,9 +104,7 @@ function createScreen(step: 1 | 2 | 3) {
             ctx.coach(CREATE_TIP);
             return { ok: false, message: "Practice: pick T-shirt, M, 50 a box and 3 boxes." };
           }}
-          packingList={() => (
-            <p className="text-14 text-ink-secondary">The packing list isn&apos;t part of the practice. Switch back to Type.</p>
-          )}
+          packingList={() => null}
         />
         {step === 2 && (
           <Card title={`Label for ${PRETEND.newBox}`}>
@@ -266,7 +263,7 @@ export const INBOUND_SCRIPT: Script<InboundRun> = {
   steps: [
     // 1
     {
-      say: () => "The carton holds 3 boxes of 50 T-shirts M: pick T-shirt, M, 50, 3 boxes, then Make",
+      say: () => "The carton holds 3 boxes of 50 T-shirts M: pick T-shirt, M, 50, 3 boxes, then Print labels",
       why: () => "New boxes go to Retail until the expo has enough. The screen says which.",
       render: createScreen(1),
     },
@@ -329,7 +326,7 @@ export const INBOUND_SCRIPT: Script<InboundRun> = {
           <Card title="When it doesn't go like this">
             <ul className="flex list-disc flex-col gap-1.5 pl-5 text-14 text-ink">
               <li>
-                <span className="font-semibold">A supplier packing list:</span> Create → Packing list.
+                <span className="font-semibold">A supplier packing list:</span> the admin loads it on the Inventory page.
               </li>
               <li>
                 <span className="font-semibold">A label didn&apos;t print:</span> Put away → Reprint a label, and check

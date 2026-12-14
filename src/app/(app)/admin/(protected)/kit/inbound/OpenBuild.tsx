@@ -30,13 +30,17 @@ export function OpenBuild({
   onFinished,
   practice = false,
   pretend = null,
+  ensureStation,
 }: {
   build: KitBuild;
   items: InvItemSetup[];
   station: string | null;
   busy: boolean;
   act: Act;
-  onFinished: (res: KitAnswer & { message?: string }) => void;
+  /** at: the printer the labels went to. */
+  onFinished: (res: KitAnswer & { message?: string }, at: string) => void;
+  /** /v: the printer, asked for in a pop-up when none is saved (null = not picked). */
+  ensureStation?: () => Promise<string | null>;
   /** Practice runs: practice codes become what they stand for; the Pretend scan for the code expected now. */
   practice?: boolean;
   pretend?: Pretend | null;
@@ -174,17 +178,19 @@ export function OpenBuild({
           <Button
             variant="dark"
             className={`mt-3 ${NOW_BUTTON}`}
-            disabled={busy || !station || boxes === null}
+            disabled={busy || (!station && !ensureStation) || boxes === null}
             onClick={async () => {
-              const res = await act({ action: "kit-build-finish", buildId: build.id, lot: l, station });
+              const at = station ?? (ensureStation ? await ensureStation() : null);
+              if (!at) return;
+              const res = await act({ action: "kit-build-finish", buildId: build.id, lot: l, station: at });
               if (res?.ok) {
                 setLot("");
-                onFinished(res);
+                onFinished(res, at);
               }
             }}
           >
             <Icon name="box" size={18} />
-            {!station
+            {!station && !ensureStation
               ? "Pick a print station first"
               : busy
                 ? "Making…"

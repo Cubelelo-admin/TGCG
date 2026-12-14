@@ -28,6 +28,7 @@ import PrintStation from "../admin/(protected)/kit/print/PrintStation";
 import SpecialTasksPanel from "../admin/(protected)/kit/SpecialTasksPanel";
 import SignOutButton from "../admin/(protected)/SignOutButton";
 import { usePoll } from "../admin/(protected)/kit/expo-client";
+import { NoticeBell, PrintNoticesProvider, PrinterMenuItem } from "../admin/(protected)/kit/print/PrintNotices";
 import AppGate from "./AppGate";
 import { useBattery, type BatteryState } from "./useBattery";
 
@@ -100,6 +101,8 @@ export default function VolunteerApp({
   const offerPractice = !isAdmin && practiceRole !== null && !practised && !notNowHidden && eventId !== null && running === null;
   const practiceInMenu = practiceRole !== null && (isAdmin || !practised);
   const script = practiceRole ? SCRIPTS[practiceRole] : null;
+  // The screens that print labels (Inbound, a picker's corporate task): the bell and the printer in the menu.
+  const prints = eventId !== null && (view === "inbound" || view === "picker");
 
   usePoll(async () => {
     const res = await fetch("/api/v/me", { cache: "no-store" }).catch(
@@ -128,6 +131,7 @@ export default function VolunteerApp({
 
   return (
     <AppGate role={role} view={view}>
+      <PrintNoticesProvider eventId={eventId}>
       <div className="min-h-dvh bg-surface-page">
         <header className="sticky top-0 z-30 bg-dark text-white pt-[env(safe-area-inset-top)]">
           <div className="mx-auto flex h-14 max-w-5xl items-center gap-3 px-3">
@@ -155,6 +159,7 @@ export default function VolunteerApp({
                 {battery.level}%{battery.charging ? " · charging" : ""}
               </span>
             )}
+            {prints && <NoticeBell />}
             <Popover
               align="right"
               trigger={({ open, toggle }) => (
@@ -202,6 +207,7 @@ export default function VolunteerApp({
                       </p>
                     </>
                   )}
+                  {prints && <PrinterMenuItem onPick={close} />}
                   <SignOutButton variant="menu" to="/v/login" />
                 </div>
               )}
@@ -318,6 +324,7 @@ export default function VolunteerApp({
           snoozeDays={1}
         />
       </div>
+      </PrintNoticesProvider>
     </AppGate>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useContext, useRef, useState, useSyncExternalStore } from "react";
 import type { PrintJobState } from "@/lib/inventory-shared";
 import { usePoll } from "./expo-client";
+import { NoticeContext } from "./print/notice-context";
 
 /** POST to the inventory API (0046). Never throws: network / auth problems come back as {ok:false, message}. */
 export async function postInventory<T = Record<string, unknown>>(
@@ -87,16 +88,38 @@ export function usePrintJobs(eventId: string) {
   const [jobs, setJobs] = useState<SentJob[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const pending = jobs.filter((j) => j.status !== "printed");
+  // /v (14 Dec): what the printer does goes to the bell and the toast (no-op on the admin pages).
+  const notice = useContext(NoticeContext)?.push;
+  const [station] = usePrintStation();
+  const warned = useRef(new Set<string>());
 
   usePoll(
     async () => {
       const ids = pending.map((j) => j.id).slice(0, 200);
       if (ids.length === 0) return;
       const res = await postInventory<{ jobs?: { id: string; status: PrintJobState }[] }>({ action: "print-status", eventId, ids });
-      setNow(Date.now());
+      const t = Date.now();
+      setNow(t);
       if (!res.ok || !res.jobs) return;
       const status = new Map(res.jobs.map((j) => [j.id, j.status]));
       setJobs((list) => list.map((j) => ({ ...j, status: status.get(j.id) ?? j.status })));
+      if (!notice) return;
+      const on = station ? ` on ${station}` : "";
+      const printed = pending.filter((j) => status.get(j.id) === "printed").map((j) => j.ref);
+      if (printed.length === 1) notice({ tone: "done", title: `${printed[0]} printed${on}` });
+      else if (printed.length > 1) notice({ tone: "done", title: `${printed.length} labels printed${on}`, text: refList(printed) });
+      // Still waiting after 30 s: once per label.
+      const late = pending.filter(
+        (j) => (status.get(j.id) ?? j.status) === "waiting" && t - j.sentAt > NOT_ANSWERING_MS && !warned.current.has(j.id)
+      );
+      if (late.length > 0) {
+        for (const j of late) warned.current.add(j.id);
+        notice({
+          tone: "warn",
+          title: late.length === 1 ? `${late[0].ref} not printed yet` : `${late.length} labels not printed yet`,
+          text: `${station ?? "The printer"} isn't answering: check the laptop is on and online.${late.length > 1 ? ` ${refList(late.map((j) => j.ref))}` : ""}`,
+        });
+      }
     },
     2000,
     pending.length > 0
@@ -109,6 +132,11 @@ export function usePrintJobs(eventId: string) {
   }
 
   return { jobs, now, add };
+}
+
+/** "SB-000178, SB-000179 and 4 more" */
+function refList(refs: string[]): string {
+  return refs.length <= 4 ? refs.join(", ") : `${refs.slice(0, 3).join(", ")} and ${refs.length - 3} more`;
 }
 
 /** What usePrintJobs gives: the sent labels, the clock they are judged by, and add. */

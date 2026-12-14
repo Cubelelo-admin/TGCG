@@ -84,6 +84,7 @@ const paths = {
   warning: <path d="M12 3l10 18H2zM12 10v5M12 18h.01" />,
   xCircle: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 9l6 6M15 9l-6 6" />,
   print: <path d="M7 9V3h10v6M7 18H4v-9h16v9h-3M7 14h10v7H7z" />,
+  bell: <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 8 2.5 8h-17S6 15 6 9zM10 20a2.2 2.2 0 0 0 4 0" />,
   message: <path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5" />,
   whatsapp: <path d="M4 20l1.3-4A8.5 8.5 0 1 1 8.4 19zM9 9c.5 3 2.5 5 6 6l1-2-2-1-1 1c-1-.5-1.5-1-2-2l1-1-1-2z" />,
   mail: <path d="M3 5h18v14H3zM3 6l9 7 9-7" />,

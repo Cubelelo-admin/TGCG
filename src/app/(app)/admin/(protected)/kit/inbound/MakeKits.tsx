@@ -32,6 +32,7 @@ export default function MakeKits({
   onChanged,
   onPrinted,
   wide = false,
+  ensureStation,
 }: {
   eventId: string;
   isAdmin: boolean;
@@ -43,6 +44,8 @@ export default function MakeKits({
   onPrinted: (jobs: Jobs) => void;
   /** The Inventory page: the build on the left, Open kit builds (always) on the right from lg up. */
   wide?: boolean;
+  /** /v: the printer, asked for in a pop-up when none is saved. */
+  ensureStation?: () => Promise<string | null>;
 }) {
   // undefined = loading.
   const [build, setBuild] = useState<KitBuild | null | undefined>(undefined);
@@ -104,15 +107,16 @@ export default function MakeKits({
           build={build}
           items={items}
           station={station}
+          ensureStation={ensureStation}
           busy={busy}
           act={act}
-          onFinished={(res) => {
+          onFinished={(res, at) => {
             onPrinted(res.print?.ok ? res.print.jobs : []);
             setMade(res.codes ?? []);
             if (res.print && !res.print.ok) {
               setBanner({ tone: "warn", title: res.message ?? "Kits made", text: `Labels not sent: ${res.print.message ?? "try again"}. ${REPRINT_WHERE}` });
-            } else if (station) {
-              setBanner({ tone: "done", title: res.message ?? "Kits made", text: `Printing on ${station}` });
+            } else {
+              setBanner({ tone: "done", title: res.message ?? "Kits made", text: `Printing on ${at}` });
             }
           }}
         />

@@ -15,7 +15,8 @@ import {
 } from "@/lib/corporate-shared";
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
 import PrintPicker from "../print/PrintPicker";
-import { usePrintJobs, usePrintStation } from "../inventory-client";
+import { usePrinter } from "../print/PrintNotices";
+import { usePrintJobs } from "../inventory-client";
 import { buzz, useLatestReply, usePoll, type ScanVerdict } from "../expo-client";
 import { postCorp } from "../corporate-client";
 
@@ -74,7 +75,17 @@ export default function CorporateTask({
   const busyRef = useRef(false);
   const [alert, setAlert] = useState<Alert | null>(null);
   const latest = useLatestReply();
-  const [station] = usePrintStation();
+  // /v (14 Dec): a print asks for the printer when none is saved (the pop-up); its news goes to the bell.
+  const printer = usePrinter();
+  const station = printer.station;
+  /** Can print: a saved printer, or /v, where the button asks for one. */
+  const canPrint = station !== null || printer.managed;
+  /** A print action with the printer: the saved one or the one picked now; nothing when none is picked. */
+  async function withPrinter(body: Record<string, unknown>) {
+    const at = await printer.ensure();
+    if (!at) return;
+    await act({ ...body, station: at });
+  }
   const print = usePrintJobs(eventId);
 
   // What the current step has collected so far; cleared whenever the step changes.
@@ -256,8 +267,9 @@ export default function CorporateTask({
   }
 
   async function reprint(kind: "order_box" | "manifest", code: string) {
-    if (!station) return say(false, "Pick a print station first");
-    await act({ action: "reprint", kind, code, station });
+    const at = await printer.ensure();
+    if (!at) return say(false, "Pick a print station first");
+    await act({ action: "reprint", kind, code, station: at });
   }
 
   /** What the scan field is waiting for, in a few words. */
@@ -330,11 +342,11 @@ export default function CorporateTask({
               <Button
                 variant="dark"
                 className="mt-3 h-12! w-full text-16!"
-                disabled={busy || !station}
-                onClick={() => void act({ action: "box-new", station })}
+                disabled={busy || !canPrint}
+                onClick={() => void withPrinter({ action: "box-new" })}
               >
                 <Icon name="box" size={18} />
-                {station ? "New box" : "Pick a print station first"}
+                {canPrint ? "New box" : "Pick a print station first"}
               </Button>
               {toDrop.length > 0 && (
                 <Button className="mt-2 h-11! w-full" disabled={busy} onClick={() => void startDrop()}>
@@ -455,9 +467,9 @@ export default function CorporateTask({
               </p>
               <div className="mt-3 grid gap-2">
                 {task.total.left > 0 && (
-                  <Button variant="dark" className="h-12! text-16!" disabled={busy || !station} onClick={() => void act({ action: "box-new", station })}>
+                  <Button variant="dark" className="h-12! text-16!" disabled={busy || !canPrint} onClick={() => void withPrinter({ action: "box-new" })}>
                     <Icon name="box" size={18} />
-                    {station ? "New box" : "Pick a print station first"}
+                    {canPrint ? "New box" : "Pick a print station first"}
                   </Button>
                 )}
                 <Button variant={task.total.left > 0 ? "outline" : "dark"} className="h-12! text-16!" disabled={busy} onClick={() => void startDrop()}>
@@ -493,22 +505,22 @@ export default function CorporateTask({
                 <Button
                   variant="dark"
                   className="h-11!"
-                  disabled={busy || !station}
-                  onClick={() => void act({ action: "close", station })}
+                  disabled={busy || !canPrint}
+                  onClick={() => void withPrinter({ action: "close" })}
                 >
-                  {station ? "Close box" : "Pick a print station"}
+                  {canPrint ? "Close box" : "Pick a print station"}
                 </Button>
               </div>
             </div>
           )}
           {box && step !== "new-box" && step !== "done" && (
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button className="h-11!" disabled={busy || !station} onClick={() => void reprint("order_box", box.code)}>
+              <Button className="h-11!" disabled={busy || !canPrint} onClick={() => void reprint("order_box", box.code)}>
                 <Icon name="print" size={14} />
                 Reprint label
               </Button>
               {box.manifest && (step === "check" || step === "packed") && (
-                <Button className="h-11!" disabled={busy || !station} onClick={() => void reprint("manifest", box.manifest!)}>
+                <Button className="h-11!" disabled={busy || !canPrint} onClick={() => void reprint("manifest", box.manifest!)}>
                   <Icon name="print" size={14} />
                   Reprint manifest
                 </Button>
@@ -571,7 +583,7 @@ export default function CorporateTask({
         </table>
       </Card>
 
-      <PrintPicker eventId={eventId} jobs={print.jobs} now={print.now} />
+      {!printer.managed && <PrintPicker eventId={eventId} jobs={print.jobs} now={print.now} />}
 
       {task.total.left > 0 && !showDrop && <Sources task={task} />}
 

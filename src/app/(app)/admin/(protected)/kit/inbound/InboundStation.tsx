@@ -6,7 +6,8 @@ import type { InvItemSetup, InvLocation, StockBoxDetail, StockLine } from "@/lib
 import { ITEM_NAME, type InboundAnswer, type RetailBoard } from "@/lib/inventory-shared";
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
 import PrintPicker from "../print/PrintPicker";
-import { postInventory, usePrintJobs, usePrintStation, type PrintJobs } from "../inventory-client";
+import { usePrinter } from "../print/PrintNotices";
+import { postInventory, usePrintJobs, type PrintJobs } from "../inventory-client";
 import { usePoll, type ScanVerdict } from "../expo-client";
 import PackingList from "./PackingList";
 import MakeKits from "./MakeKits";
@@ -69,7 +70,10 @@ export default function InboundStation({
   const [loadError, setLoadError] = useState(false);
   const ownJobs = usePrintJobs(eventId);
   const print = printJobs ?? ownJobs;
-  const [station] = usePrintStation();
+  // /v (14 Dec): no "Prints on" card; a print asks for the printer when none is saved, its news goes to the bell.
+  const printer = usePrinter();
+  const station = printer.station;
+  const ensure = admin || !printer.managed ? undefined : printer.ensure;
 
   async function refresh() {
     const res = await postInventory<{ board?: InboundBoard }>({ action: "inbound-board", eventId });
@@ -85,12 +89,13 @@ export default function InboundStation({
 
   /** Prints a label again: BF- is a BIB folder, anything else a stock box. Changes no stock. */
   async function reprint(code: string): Promise<Alert> {
-    if (!station) return { tone: "warn", title: "Pick a print station first" };
+    const at = ensure ? await ensure() : station;
+    if (!at) return { tone: "warn", title: "Pick a print station first" };
     const kind = code.trim().toUpperCase().startsWith("BF-") ? "bib_folder" : "stock_box";
     const res = await postInventory<{ jobs?: { id: string; ref: string }[] }>({
       action: "print-send",
       eventId,
-      station,
+      station: at,
       kind,
       refs: [code],
     });
@@ -126,7 +131,7 @@ export default function InboundStation({
 
   return (
     <div className="flex flex-col gap-4">
-      {!admin && <PrintPicker eventId={eventId} jobs={print.jobs} now={print.now} />}
+      {!admin && !printer.managed && <PrintPicker eventId={eventId} jobs={print.jobs} now={print.now} />}
       <SegmentedControl
         size="md"
         ariaLabel="Inbound"
@@ -147,6 +152,7 @@ export default function InboundStation({
           wide={admin}
           onReprint={reprint}
           onMade={onMade}
+          ensureStation={ensure}
           make={(rows, at) => postInventory<InboundAnswer & { print?: Sent }>({ action: "inbound-list", eventId, rows, dry: false, station: at })}
           packingList={(onCodes) => <PackingList eventId={eventId} station={station} onMade={onMade} onCodes={onCodes} />}
         />
@@ -156,6 +162,7 @@ export default function InboundStation({
           key="place"
           wide={admin}
           station={station}
+          ensureStation={ensure}
           onReprint={admin ? undefined : reprint}
           onPlaced={() => void refresh()}
           lookup={(code) => postInventory<Omit<LookupAnswer, "ok" | "message">>({ action: "stock-lookup", eventId, code })}
@@ -182,6 +189,7 @@ export default function InboundStation({
           items={board.items}
           retail={board.retail}
           station={station}
+          ensureStation={ensure}
           onChanged={refresh}
           onPrinted={(jobs) => print.add(jobs)}
         />

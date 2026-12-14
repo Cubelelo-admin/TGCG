@@ -215,6 +215,7 @@ export function CreateView({
   onMade,
   make,
   packingList,
+  ensureStation,
 }: {
   items: InvItemSetup[];
   retail: RetailBoard | null;
@@ -225,8 +226,10 @@ export function CreateView({
   onMade: (jobs: { id: string; ref: string }[]) => void;
   /** Makes the boxes: the loader's inbound-list (dry false) at the station; a practice run's pretend answer. */
   make: (rows: InboundRowIn[], station: string) => Promise<InboundAnswer & { print?: Sent }>;
-  /** The Packing list mode: the loader draws PackingList (it reads the file and calls the API). */
+  /** The Packing list mode (the Inventory page only): the loader draws PackingList (it reads the file and calls the API). */
   packingList: (onCodes: (codes: { code: string; retail: boolean }[]) => void) => ReactNode;
+  /** /v: the printer, asked for in a pop-up when none is saved (null = not picked). Without it the button needs station. */
+  ensureStation?: () => Promise<string | null>;
 }) {
   const [mode, setMode] = useState<"type" | "list">("type");
   const [item, setItem] = useState<CreateItem>("tshirt");
@@ -244,9 +247,12 @@ export function CreateView({
   const valid = (item !== "tshirt" || size !== null) && l !== null && l >= 1 && l <= 10000 && c !== null && c >= 1 && c <= 200;
 
   async function makeBoxes() {
-    if (!valid || !station) return;
+    if (!valid) return;
+    const at = station ?? (ensureStation ? await ensureStation() : null);
+    if (!at) return;
     setBusy(true);
-    const res = await make([{ item, size: item === "tshirt" ? size : null, qty: l!, boxes: c!, ref: ref.trim() || null }], station);
+    // The supplier box no. is on the Inventory page only (14 Dec).
+    const res = await make([{ item, size: item === "tshirt" ? size : null, qty: l!, boxes: c!, ref: (wide && ref.trim()) || null }], at);
     setBusy(false);
     if (!res.ok) {
       buzzFor(false);
@@ -255,7 +261,7 @@ export function CreateView({
     }
     buzzFor(true);
     onMade(res.print?.ok ? res.print.jobs : []);
-    setBanner(madeAlert(res, station));
+    setBanner(madeAlert(res, at));
     setMade(res.codes ?? []);
     setRef("");
   }
@@ -266,16 +272,29 @@ export function CreateView({
     setBusy(false);
   }
 
+  // /v (14 Dec): one printer, so one button: "Print labels" makes the boxes and prints, asking for the printer the
+  // first time. The Inventory page keeps "Make n boxes of m" and its print station in the page header.
+  const asks = !wide && ensureStation !== undefined;
   const makeButton = (
-    <Button variant="dark" onClick={makeBoxes} disabled={busy || !valid || !station} className={NOW_BUTTON}>
-      <Icon name="box" size={20} />
-      {!station ? "Pick a print station first" : busy ? "Making…" : `Make ${c ?? "?"} ${c === 1 ? "box" : "boxes"} of ${l ?? "?"}`}
+    <Button variant="dark" onClick={makeBoxes} disabled={busy || !valid || (!station && !asks)} className={NOW_BUTTON}>
+      <Icon name={wide ? "box" : "print"} size={20} />
+      {wide
+        ? !station
+          ? "Pick a print station first"
+          : busy
+            ? "Making…"
+            : `Make ${c ?? "?"} ${c === 1 ? "box" : "boxes"} of ${l ?? "?"}`
+        : !station && !asks
+          ? "Pick a print station first"
+          : busy
+            ? "Printing…"
+            : "Print labels"}
     </Button>
   );
   // What the button will make (docs/volunteer-now-card-design.md 3, Inbound); the Retail split once it is known.
   const summary = (
     <NowCard
-      label={station ? `You'll make · prints on ${station}` : "Pick a print station first"}
+      label={!wide ? "You'll make" : station ? `You'll make · prints on ${station}` : "Pick a print station first"}
       title={valid ? `${c} ${c === 1 ? "box" : "boxes"} of ${l}` : item === "tshirt" && size === null ? "Pick the item and size" : "Pick the box size"}
     >
       <p className="text-16 text-ink-secondary">
@@ -285,6 +304,12 @@ export function CreateView({
       </p>
     </NowCard>
   );
+
+  const presetButtons = presets.map((p) => (
+    <Button key={p} variant={l === p ? "dark" : "outline"} onClick={() => setLot(String(p))} className="h-11! min-w-14 text-16!">
+      {p}
+    </Button>
+  ));
 
   const form =
     mode === "list" ? (
@@ -313,50 +338,62 @@ export function CreateView({
             </div>
           )}
           <RetailLine retail={retail} item={item} size={size} />
-          <div>
-            <p className="mb-1.5 text-14 font-medium text-ink-secondary">Each box holds</p>
-            <div className="flex flex-wrap items-center gap-2">
-              {presets.map((p) => (
-                <Button key={p} variant={l === p ? "dark" : "outline"} onClick={() => setLot(String(p))} className="h-11! min-w-14 text-16!">
-                  {p}
-                </Button>
-              ))}
-              <input
-                aria-label="Each box holds (type a number)"
-                inputMode="numeric"
-                placeholder={presets.length ? "Other" : "How many"}
-                value={presets.includes(l ?? -1) ? "" : lot}
-                onChange={(e) => setLot(e.target.value)}
-                className="h-11 w-28 rounded-6 border border-line bg-white px-3 text-16 tabular-nums text-ink"
-              />
+          {wide ? (
+            <>
+              <div>
+                <p className="mb-1.5 text-14 font-medium text-ink-secondary">Each box holds</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {presetButtons}
+                  <input
+                    aria-label="Each box holds (type a number)"
+                    inputMode="numeric"
+                    placeholder={presets.length ? "Other" : "How many"}
+                    value={presets.includes(l ?? -1) ? "" : lot}
+                    onChange={(e) => setLot(e.target.value)}
+                    className="h-11 w-28 rounded-6 border border-line bg-white px-3 text-16 tabular-nums text-ink"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <NowField label="How many boxes" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} className="w-40" />
+                <NowField label="Supplier box no. (optional)" value={ref} onChange={(e) => setRef(e.target.value)} maxLength={40} className="w-56" />
+              </div>
+              {makeButton}
+            </>
+          ) : (
+            // /v (14 Dec): the two counts side by side, so the screen fits without scrolling; presets under them.
+            <div className="flex flex-col gap-2">
+              <div className="grid grid-cols-2 gap-3">
+                <NowField label="Each box holds" inputMode="numeric" placeholder="How many" value={lot} onChange={(e) => setLot(e.target.value)} />
+                <NowField label="How many boxes" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} />
+              </div>
+              {presets.length > 0 && <div className="flex flex-wrap gap-2">{presetButtons}</div>}
             </div>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <NowField label="How many boxes" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} className="w-40" />
-            <NowField label="Supplier box no. (optional)" value={ref} onChange={(e) => setRef(e.target.value)} maxLength={40} className="w-56" />
-          </div>
-          {wide && makeButton}
+          )}
         </div>
       </Card>
     );
 
   const main = (
     <div className="flex flex-col gap-4">
-      <SegmentedControl
-        size="md"
-        ariaLabel="How to create"
-        className="self-start"
-        value={mode}
-        onChange={(m) => {
-          setMode(m);
-          setBanner(null);
-          setMade([]);
-        }}
-        options={[
-          { value: "type", label: "Type" },
-          { value: "list", label: "Packing list" },
-        ]}
-      />
+      {/* Packing lists are the admin's (14 Dec): on /v Create is typed only. */}
+      {wide && (
+        <SegmentedControl
+          size="md"
+          ariaLabel="How to create"
+          className="self-start"
+          value={mode}
+          onChange={(m) => {
+            setMode(m);
+            setBanner(null);
+            setMade([]);
+          }}
+          options={[
+            { value: "type", label: "Type" },
+            { value: "list", label: "Packing list" },
+          ]}
+        />
+      )}
       {mode === "type" && summary}
       {form}
       <ResultBanner banner={banner} />
@@ -402,10 +439,13 @@ export function PlaceView({
   place,
   practice = false,
   pretend = null,
+  ensureStation,
 }: {
   /** The Inventory page: the scan on the left, Done here on the right from lg. */
   wide: boolean;
   station: string | null;
+  /** /v: Reprint a label asks for the printer first when none is saved (null = not picked). */
+  ensureStation?: () => Promise<string | null>;
   /** /v only (spec 5.3): Reprint a label under the scan. The Inventory page reprints from Correct. */
   onReprint?: (code: string) => Promise<Alert>;
   onPlaced: () => void;
@@ -548,7 +588,8 @@ export function PlaceView({
           {onReprint && (
             <Button
               className="h-11! self-start"
-              onClick={() => {
+              onClick={async () => {
+                if (!station && ensureStation && !(await ensureStation())) return;
                 setHeld(null);
                 setBanner(null);
                 setReprinting(true);
