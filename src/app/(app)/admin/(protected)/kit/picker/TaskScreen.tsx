@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button, Icon, StatusPill } from "@/components/ds";
 import InlineConfirm from "@/components/InlineConfirm";
 import type { PickerBin, PickerTask } from "@/lib/expo";
@@ -29,10 +29,10 @@ function saveCameraOff(off: boolean) {
 }
 
 /**
- * The picker's screen during an accepted task (docs/volunteer-assignments-design.md §4.1). Top,
- * over half the screen: the live camera with what to scan now, and under it a box to type a code
- * (it also takes a hardware scanner). Below: one step at a time, then a progress bar pinned to the
- * bottom. Every scan (camera, typed or hardware) goes to onScan: one server action per scan.
+ * The picker's screen during an accepted task (docs/volunteer-assignments-design.md §4.1,
+ * docs/volunteer-now-card-design.md 3). Top: the step in large type, with the live camera and a box to type a code
+ * (it also takes a hardware scanner) inside the same card under it; then Bin is empty / Give task back; a progress
+ * bar pinned to the bottom. Every scan (camera, typed or hardware) goes to onScan: one server action per scan.
  */
 export default function TaskScreen({
   task,
@@ -109,73 +109,75 @@ export default function TaskScreen({
     if (moved && task.kind !== "tshirt") usedCodes.current.add(value);
   }
 
+  // The camera and the type box: inside the step's card, under the step (docs/volunteer-now-card-design.md 3).
+  const scanner = (
+    <div>
+      {showCamera ? (
+        <TaskCamera
+          line={cameraLine(task, step)}
+          alert={shown}
+          onScan={(v) => scan(v, true)}
+          onOff={() => saveCameraOff(true)}
+          onError={setProblem}
+        />
+      ) : (
+        <div className="flex items-center justify-between gap-3 rounded-12 bg-surface-tertiary px-3 py-2.5">
+          <p className="min-w-0 text-14 font-medium text-ink-tertiary">{problem ?? "Camera off: type the code below"}</p>
+          <Button
+            className="h-11! shrink-0"
+            onClick={() => {
+              setProblem(null);
+              saveCameraOff(false);
+            }}
+          >
+            Turn camera on
+          </Button>
+        </div>
+      )}
+      <form
+        className="mt-2 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const typed = code;
+          setCode("");
+          void scan(typed, false).then(() => {
+            if (!isTouchFirst()) inputRef.current?.focus();
+          });
+        }}
+      >
+        <label htmlFor={inputId} className="sr-only">
+          Code
+        </label>
+        <input
+          id={inputId}
+          ref={inputRef}
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          enterKeyHint="go"
+          placeholder="Camera can't read it? Type the code"
+          className="h-12 min-w-0 flex-1 rounded-6 border border-line bg-white px-3 font-mono text-18 uppercase tracking-wide text-ink outline-hidden placeholder:font-sans placeholder:text-14 placeholder:normal-case placeholder:tracking-normal placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent-soft"
+        />
+        <Button type="submit" variant="dark" className="h-12! px-5!">
+          Enter
+        </Button>
+      </form>
+      {pretend && <PretendScan pretend={pretend} disabled={busy} onScan={(c) => void scan(c, false)} />}
+      {!showCamera && <ResultBanner banner={shown} className="mt-2" />}
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-3">
-      <section>
-        {showCamera ? (
-          <TaskCamera
-            line={cameraLine(task, step)}
-            alert={shown}
-            onScan={(v) => scan(v, true)}
-            onOff={() => saveCameraOff(true)}
-            onError={setProblem}
-          />
-        ) : (
-          <div className="flex items-center justify-between gap-3 rounded-12 bg-surface-tertiary px-3 py-2.5">
-            <p className="min-w-0 text-14 font-medium text-ink-tertiary">{problem ?? "Camera off: type the code below"}</p>
-            <Button
-              size="sm"
-              className="shrink-0"
-              onClick={() => {
-                setProblem(null);
-                saveCameraOff(false);
-              }}
-            >
-              Turn camera on
-            </Button>
-          </div>
-        )}
-        <form
-          className="mt-2 flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const typed = code;
-            setCode("");
-            void scan(typed, false).then(() => {
-              if (!isTouchFirst()) inputRef.current?.focus();
-            });
-          }}
-        >
-          <label htmlFor={inputId} className="sr-only">
-            Code
-          </label>
-          <input
-            id={inputId}
-            ref={inputRef}
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            enterKeyHint="go"
-            placeholder="Camera can't read it? Type the code"
-            className="h-12 min-w-0 flex-1 rounded-6 border border-line bg-white px-3 font-mono text-18 uppercase tracking-wide text-ink outline-hidden placeholder:font-sans placeholder:text-14 placeholder:normal-case placeholder:tracking-normal placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent-soft"
-          />
-          <Button type="submit" variant="dark" className="h-12! px-5!">
-            Enter
-          </Button>
-        </form>
-        {pretend && <PretendScan pretend={pretend} disabled={busy} onScan={(c) => void scan(c, false)} />}
-        {!showCamera && <ResultBanner banner={shown} className="mt-2" />}
-      </section>
-
       <ResultBanner banner={note} onDismiss={onDismissNote} />
       {connError && (
         <p>
           <StatusPill tone="expired">Connection problem: retrying</StatusPill>
         </p>
       )}
-      <StepCard task={task} step={step} busy={busy} onBinEmpty={onBinEmpty} onGiveBack={onGiveBack} />
+      <StepCard task={task} step={step} busy={busy} scanner={scanner} onBinEmpty={onBinEmpty} onGiveBack={onGiveBack} />
 
       <div className="sticky bottom-0 z-10 -mx-3 border-t border-line-secondary bg-white px-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-2.5 text-14 text-ink-tertiary">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
@@ -202,17 +204,20 @@ export default function TaskScreen({
   );
 }
 
-/** One instruction in large type. When a scan finishes it, the next step replaces it. */
+/** One instruction in large type, the scanner under it. When a scan finishes it, the next step replaces it. */
 function StepCard({
   task,
   step,
   busy,
+  scanner,
   onBinEmpty,
   onGiveBack,
 }: {
   task: PickerTask;
   step: Step;
   busy: boolean;
+  /** The camera and the type box. */
+  scanner: ReactNode;
   onBinEmpty: (bin: PickerBin) => void;
   onGiveBack: () => void;
 }) {
@@ -222,7 +227,7 @@ function StepCard({
   const giveBackConfirm = (
     <InlineConfirm
       size="md"
-      buttonClassName="h-11!"
+      buttonClassName="h-12!"
       confirmLabel="Give it back"
       cancelLabel="Keep it"
       busy={busy}
@@ -240,19 +245,20 @@ function StepCard({
     return (
       <>
         <section className="rounded-12 bg-tint-green px-4 py-3.5 text-center">
-          <p className="flex items-center justify-center gap-1 text-12 font-semibold uppercase tracking-wide text-on-tint-green">
-            <Icon name="check" size={14} />
+          <p className="flex items-center justify-center gap-1 text-14 font-semibold uppercase tracking-wide text-on-tint-green">
+            <Icon name="check" size={16} />
             All picked
           </p>
           <p className="mt-1.5 text-18 font-semibold text-ink">Drop everything in pigeonhole</p>
           {/* One exception to the Dock type scale: read at arm's length while carrying the items. */}
           <p className="my-1 break-all font-mono text-[56px] font-bold leading-[62px] text-on-tint-green">{task.crate ?? "—"}</p>
-          <p className="text-14 text-ink-secondary">Then scan its label (or type it above) to finish.</p>
+          <p className="text-16 text-ink-secondary">Then scan its label to finish.</p>
         </section>
+        {scanner}
         {ask?.kind === "giveback" ? (
           giveBackConfirm
         ) : (
-          <Button onClick={() => setAsk({ kind: "giveback" })} disabled={busy} className="h-11! w-full">
+          <Button onClick={() => setAsk({ kind: "giveback" })} disabled={busy} className="h-12! w-full">
             Can&apos;t finish: give this task back
           </Button>
         )}
@@ -266,8 +272,8 @@ function StepCard({
       <section className="rounded-12 border-2 border-dark bg-white px-4 py-3.5">
         {step.type === "shirts" && (
           <>
-            <p className="text-14 font-semibold text-ink-tertiary">Take</p>
-            <p className="text-32 font-bold text-ink">
+            <p className="text-14 font-semibold uppercase tracking-wide text-ink-tertiary">Take</p>
+            <p className="text-36 font-bold text-ink">
               {bin.count - bin.picked} × size {bin.size ?? "?"}
             </p>
             <p className="mt-0.5 text-16 text-ink-secondary">
@@ -281,8 +287,8 @@ function StepCard({
         )}
         {step.type === "take" && (
           <>
-            <p className="text-14 font-semibold text-ink-tertiary">Take</p>
-            <p className="text-32 font-bold text-ink">{takeWhat(task.kind, bin)}</p>
+            <p className="text-14 font-semibold uppercase tracking-wide text-ink-tertiary">Take</p>
+            <p className="text-36 font-bold text-ink">{takeWhat(task.kind, bin)}</p>
             <p className="mt-0.5 text-16 text-ink-secondary">
               from bin <span className="break-all font-mono text-24 font-bold text-ink">{bin.code}</span>
             </p>
@@ -293,21 +299,22 @@ function StepCard({
         )}
         {step.type === "open" && (
           <>
-            <p className="text-14 font-semibold text-ink-tertiary">Go to bin</p>
-            <p className="break-all font-mono text-32 font-bold text-ink">{bin.code}</p>
+            <p className="text-14 font-semibold uppercase tracking-wide text-ink-tertiary">Go to bin</p>
+            <p className="break-all font-mono text-36 font-bold text-ink">{bin.code}</p>
             <p className="mt-2 text-14 text-ink-secondary">Scan its label to open it.</p>
           </>
         )}
         {step.type === "bib" && (
           <>
-            <p className="text-14 font-semibold text-ink-tertiary">Take BIB</p>
-            <p className="font-mono text-32 font-bold text-ink">{step.line.bib ?? "?"}</p>
+            <p className="text-14 font-semibold uppercase tracking-wide text-ink-tertiary">Take BIB</p>
+            <p className="font-mono text-36 font-bold text-ink">{step.line.bib ?? "?"}</p>
             <p className="mt-0.5 text-16 text-ink-secondary">
               from bin <span className="break-all font-mono text-24 font-bold text-ink">{bin.code}</span>
             </p>
             <p className="mt-2 text-14 text-ink-secondary">Then scan the BIB itself.</p>
           </>
         )}
+        <div className="mt-3">{scanner}</div>
         {bin.empty && (
           <ResultBanner
             className="mt-3"
@@ -321,7 +328,7 @@ function StepCard({
         <InlineConfirm
           size="md"
           danger
-          buttonClassName="h-11!"
+          buttonClassName="h-12!"
           confirmLabel="Yes, empty"
           cancelLabel="No"
           busy={busy}
@@ -336,11 +343,11 @@ function StepCard({
       ) : (
         <div className="grid grid-cols-2 gap-2">
           {!bin.empty && (
-            <Button onClick={() => setAsk({ kind: "empty", bin: bin.code })} disabled={busy} className="h-11! text-[#B42318]!">
+            <Button onClick={() => setAsk({ kind: "empty", bin: bin.code })} disabled={busy} className="h-12! text-[#B42318]!">
               Bin is empty
             </Button>
           )}
-          <Button onClick={() => setAsk({ kind: "giveback" })} disabled={busy} className={`h-11! ${bin.empty ? "col-span-2" : ""}`}>
+          <Button onClick={() => setAsk({ kind: "giveback" })} disabled={busy} className={`h-12! ${bin.empty ? "col-span-2" : ""}`}>
             Give task back
           </Button>
         </div>

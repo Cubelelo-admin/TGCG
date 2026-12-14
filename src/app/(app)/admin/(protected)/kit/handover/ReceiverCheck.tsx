@@ -292,7 +292,7 @@ export default function ReceiverCheck({
               {verified.by === "otp" ? `Verified: WhatsApp code to ${receiver.name}` : "Verified: admin code"}
             </StatusPill>
             <Button
-              size="sm"
+              className="h-11!"
               disabled={busy}
               onClick={() => {
                 // Wrong person picked: start the receiver check over (a new code is needed).
@@ -363,7 +363,7 @@ export default function ReceiverCheck({
                     <Icon name="image" size={18} />
                     Pretend photo
                   </button>
-                  <p className="mt-2 text-12 text-ink-tertiary">The photo stays on this phone. Nothing is uploaded.</p>
+                  <p className="mt-2 text-14 text-ink-tertiary">The photo stays on this phone. Nothing is uploaded.</p>
                 </>
               )}
             </>

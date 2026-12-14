@@ -173,11 +173,11 @@ export default function VolunteerApp({
               {(close) => (
                 <div className="w-[min(300px,calc(100vw-24px))] p-1.5">
                   <div className="rounded-4 bg-surface-tertiary px-3 py-2">
-                    <p className="text-12 text-ink-tertiary">Signed in as</p>
+                    <p className="text-14 text-ink-tertiary">Signed in as</p>
                     <p className="truncate text-14 font-medium text-ink">
                       {accountLabel(email)}
                     </p>
-                    <p className="text-12 text-ink-tertiary">
+                    <p className="text-14 text-ink-tertiary">
                       {isAdmin
                         ? "Admin (previewing)"
                         : ROLE_TITLE[role as VolunteerRole]}
@@ -188,7 +188,7 @@ export default function VolunteerApp({
                     <>
                       <MenuItem
                         icon={<Icon name="sparkle" size={16} className="text-ink-tertiary" />}
-                        trailing={<span className="text-12 text-ink-tertiary">{script.minutes} min</span>}
+                        trailing={<span className="text-14 text-ink-tertiary">{script.minutes} min</span>}
                         onClick={() => {
                           close();
                           setRunning(practiceRole);
@@ -196,7 +196,7 @@ export default function VolunteerApp({
                       >
                         Practice run
                       </MenuItem>
-                      <p className="px-3 pb-1.5 text-12 text-ink-tertiary">
+                      <p className="px-3 pb-1.5 text-14 text-ink-tertiary">
                         {isAdmin ? "Admin preview: never saved." : "Practice run leaves this menu once you finish it."}
                       </p>
                     </>
@@ -247,12 +247,15 @@ export default function VolunteerApp({
                 />
               )}
               {notNowNote && notNowHidden && !practised && (
-                <p className="mb-4 text-12 text-ink-tertiary">
+                <p className="mb-4 text-14 text-ink-tertiary">
                   Hidden on this phone. It stays in the account menu (tap {initial}) until you finish it.
                 </p>
               )}
               <BatteryNotice battery={battery} picker={view === "picker"} iphoneCheck={iphoneCheck} onDone={doneCheck} />
-              {specialTasks && view !== "print" && <SpecialTasksPanel key="special" eventId={eventId} me={email} isAdmin={isAdmin} />}
+              {/* Special tasks (docs/volunteer-now-card-design.md 2): hidden at 0; under the picker's offer or task. */}
+              {specialTasks && view !== "print" && !(view === "picker" && attention) && (
+                <SpecialTasksPanel key="special" eventId={eventId} me={email} isAdmin={isAdmin} onScreen />
+              )}
               {view === "desk" && (
                 <DeskStation
                   key="desk"
@@ -278,6 +281,9 @@ export default function VolunteerApp({
               )}
               {view === "print" && (
                 <PrintStation key="print" eventId={eventId} />
+              )}
+              {specialTasks && view === "picker" && attention && (
+                <SpecialTasksPanel key="special" eventId={eventId} me={email} isAdmin={isAdmin} onScreen />
               )}
             </>
           ) : (
@@ -355,7 +361,7 @@ function BatteryNotice({
             {picker ? "Under 10%? Tap Pause below and charge your phone." : "Under 20%? Charge your phone soon."}
           </p>
         </div>
-        <Button size="sm" onClick={onDone}>
+        <Button className="h-11!" onClick={onDone}>
           Done
         </Button>
       </div>

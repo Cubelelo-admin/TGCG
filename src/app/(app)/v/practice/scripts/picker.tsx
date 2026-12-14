@@ -1,7 +1,9 @@
-import { Button, Card, StatusPill } from "@/components/ds";
+import type { ReactNode } from "react";
+import { Card, StatusPill } from "@/components/ds";
 import { closeNotifications } from "@/lib/push-listen";
 import { ResultBanner, type Alert } from "../../../admin/(protected)/kit/ScanInput";
 import { OfferCard } from "../../../admin/(protected)/kit/picker/PickerStation";
+import PickerHome from "../../../admin/(protected)/kit/picker/PickerHome";
 import TaskScreen from "../../../admin/(protected)/kit/picker/TaskScreen";
 import type { Step } from "../../../admin/(protected)/kit/picker/steps";
 import { PRETEND, type Pretend } from "../practice-codes";
@@ -22,34 +24,29 @@ type PickerRun = { shirts: number; binOpen: boolean; bibPicked: boolean; alert: 
 const BIN_TIP: Coach = { head: "Bin empty:", text: "for real it moves you to the next bin or back to the queue. Here, keep scanning." };
 const GIVE_TIP: Coach = { head: "Give back:", text: "for real the task goes to someone else. Here, keep going." };
 
-/** The picker's paused / active card, as on the station. */
-function StationCard({ active, onToggle }: { active: boolean; onToggle: () => void }) {
+/** The picker's screen between tasks, as on the station (PickerHome), with the practice's items. */
+function StationCard({ active, offer = null, onToggle }: { active: boolean; offer?: ReactNode; onToggle: () => void }) {
   return (
-    <Card>
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-18 font-semibold text-ink">{active ? "You're active" : "You're paused"}</p>
-          <p className="text-14 text-ink-tertiary">{active ? "Waiting for a task · 0 in the queue" : "Tap Start to receive tasks."}</p>
-        </div>
-        {active ? (
-          <Button onClick={onToggle} className="h-12! px-5!">
-            Pause
-          </Button>
-        ) : (
-          <Button variant="green" onClick={onToggle} className="h-12! px-6! text-16!">
-            Start
-          </Button>
-        )}
-      </div>
-      <div className="mt-4 border-t border-line-secondary pt-3">
-        <p className="mb-2 text-12 font-medium uppercase tracking-wide text-ink-tertiary">Your items</p>
-        <div className="flex flex-wrap gap-2">
-          <StatusPill tone="pending">T-shirt</StatusPill>
-          <StatusPill tone="pending">BIB</StatusPill>
-        </div>
-        <p className="mt-2 text-12 text-ink-muted">In the practice: T-shirt and BIB, whatever the supervisor gave you.</p>
-      </div>
-    </Card>
+    <PickerHome
+      active={active}
+      queued={0}
+      offer={offer}
+      busy={false}
+      canStart
+      itemsLine="Your items: T-shirt, BIB"
+      onStart={onToggle}
+      onPause={onToggle}
+      items={
+        <>
+          <p className="mb-2 text-14 font-medium uppercase tracking-wide text-ink-tertiary">Your items</p>
+          <div className="flex flex-wrap gap-2">
+            <StatusPill tone="pending">T-shirt</StatusPill>
+            <StatusPill tone="pending">BIB</StatusPill>
+          </div>
+          <p className="mt-2 text-14 text-ink-muted">In the practice: T-shirt and BIB, whatever the supervisor gave you.</p>
+        </>
+      }
+    />
   );
 }
 
@@ -207,20 +204,22 @@ export const PICKER_SCRIPT: Script<PickerRun> = {
           <RingStopper />
           <StationCard
             active
+            offer={
+              <OfferCard
+                task={teeTask("offered", 0)}
+                notMine={false}
+                ringingFor={Math.max(0, Math.floor((ctx.now - ctx.since) / 1000))}
+                busy={false}
+                onAccept={() => {
+                  // The server's ringing (0060), and the practice notifications still in the tray (decision 11).
+                  stopRing();
+                  void closeNotifications("/v", "practice-ring");
+                  ctx.next();
+                }}
+                onDecline={() => ctx.coach({ head: "Decline:", text: "only when you can't take it right now. Here, tap Accept." })}
+              />
+            }
             onToggle={() => ctx.coach({ head: "Pause:", text: "for real it hands the ringing task back. Here, tap Accept." })}
-          />
-          <OfferCard
-            task={teeTask("offered", 0)}
-            notMine={false}
-            ringingFor={Math.max(0, Math.floor((ctx.now - ctx.since) / 1000))}
-            busy={false}
-            onAccept={() => {
-              // The server's ringing (0060), and the practice notifications still in the tray (decision 11).
-              stopRing();
-              void closeNotifications("/v", "practice-ring");
-              ctx.next();
-            }}
-            onDecline={() => ctx.coach({ head: "Decline:", text: "only when you can't take it right now. Here, tap Accept." })}
           />
         </div>
       ),

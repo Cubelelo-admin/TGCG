@@ -1,7 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { Button, Card, DataTable, EmptyState, Icon, StatusPill, type ColumnDef } from "@/components/ds";
+import { useRef, type ReactNode } from "react";
+import { Button, Card, EmptyState, Icon, StatusPill } from "@/components/ds";
 import {
   CORP_ITEM_LABEL,
   boxLineText,
@@ -13,6 +13,7 @@ import {
 } from "@/lib/corporate-shared";
 import type { Pretend } from "../../../../v/practice/practice-codes";
 import ScanInput, { ResultBanner, type Banner } from "../ScanInput";
+import NowCard, { NOW_BUTTON, StickyActions } from "../NowCard";
 import type { ScanVerdict } from "../sound";
 import ShortForm, { type ShortInput } from "./ShortForm";
 
@@ -22,7 +23,7 @@ import ShortForm, { type ShortInput } from "./ShortForm";
  * import rule in eslint.config.mjs keeps every kit API client out of this file. No runner details.
  */
 
-// ↓ boxes, shortsText, shortText, OrderPills, Total, totalColumns: moved unchanged from HandoverStation.tsx
+// ↓ boxes, shortsText, shortText, OrderPills: moved unchanged from HandoverStation.tsx
 
 const boxes = (n: number) => `${fmt(n)} ${n === 1 ? "box" : "boxes"}`;
 const shortsText = (n: number) => `${n} open ${n === 1 ? "short" : "shorts"}`;
@@ -70,39 +71,6 @@ function OrderPills({ row }: { row: HandoverOrderRow }) {
     </span>
   );
 }
-
-type Total = HandoverOrderView["totals"][number];
-
-const totalColumns: ColumnDef<Total>[] = [
-  { key: "item", header: "Item", render: (t) => <span className="text-14 font-medium">{corpItemText(t.item, t.size)}</span> },
-  { key: "due", header: "Due", align: "right", width: 72, render: (t) => <span className="text-14">{fmt(t.due)}</span> },
-  {
-    key: "before",
-    header: "Handed over before",
-    align: "right",
-    width: 112,
-    render: (t) => <span className="text-14 text-ink-secondary">{fmt(t.handedBefore)}</span>,
-  },
-  {
-    key: "part",
-    header: "In this part",
-    align: "right",
-    width: 96,
-    render: (t) => <span className="text-16 font-semibold">{fmt(t.inPart)}</span>,
-  },
-  {
-    key: "toCome",
-    header: "Still to come",
-    align: "right",
-    width: 96,
-    render: (t) =>
-      t.toCome > 0 ? (
-        <span className="text-14 font-medium text-on-tint-orange">{fmt(t.toCome)}</span>
-      ) : (
-        <span className="text-14 text-ink-tertiary">0</span>
-      ),
-  },
-];
 
 /** The boxes of the part, those scanned out, and whether every one is (choice B of 0048). The loader shares it. */
 export function partProgress(order: HandoverOrderView | null, scanned: string[]) {
@@ -171,7 +139,10 @@ export function HandoverList({
   );
 }
 
-/** One open order: what to count, scan every box out, report short, the receiver check, the part confirm, sign off. */
+/**
+ * One open order (docs/volunteer-now-card-design.md 3, Handover): the step on top (scan the boxes out, check the
+ * receiver, sign off), the receiver check, what to count, the boxes, report short; Sign off stuck to the bottom.
+ */
 export function HandoverOrderCard({
   order,
   banner,
@@ -221,6 +192,14 @@ export function HandoverOrderCard({
 }) {
   const row = order?.row;
   const { partCodes, scannedNow, allScanned, pct } = partProgress(order, scanned);
+  // The step: boxes, then the receiver, then sign off.
+  const step: "boxes" | "receiver" | "sign" = !allScanned ? "boxes" : !checked ? "receiver" : "sign";
+  const zones = row?.zones.join(", ") ?? "";
+  const shortRef = useRef<HTMLDivElement>(null);
+  const openShort = () => {
+    onShortOpen();
+    shortRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
@@ -243,17 +222,77 @@ export function HandoverOrderCard({
 
       {order && row && (
         <>
+          {partCodes.length === 0 ? (
+            <NowCard
+              label="Nothing to hand over now"
+              title={row.status === "fulfilled" ? `Every box of ${row.company} is handed over.` : `No box of ${row.company} is in a zone yet.`}
+            >
+              {row.status !== "fulfilled" && <p className="text-16 text-ink-secondary">This screen updates by itself.</p>}
+            </NowCard>
+          ) : step === "boxes" ? (
+            <NowCard label="Step 1 · Boxes" title={`Scan box ${Math.min(scannedNow.length + 1, partCodes.length)} of ${partCodes.length}`}>
+              <p className="text-16 text-ink-secondary">
+                {zones ? `Fetch them from ${zones}. ` : ""}Every box is scanned out before anyone signs.
+              </p>
+              <ScanInput big label="Scan each box label" onScan={onScan} disabled={busy} practice={practice} pretend={pretend} />
+              <div>
+                <p className="text-18 font-semibold tabular-nums text-ink">
+                  {scannedNow.length} of {partCodes.length} scanned out
+                </p>
+                <div
+                  className="mt-2 h-3 overflow-hidden rounded-full bg-surface-tertiary"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={partCodes.length}
+                  aria-valuenow={scannedNow.length}
+                  aria-label="Boxes scanned out"
+                >
+                  <div className="h-full rounded-full bg-dark transition-all" style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+            </NowCard>
+          ) : step === "receiver" ? (
+            <NowCard label="Step 2 · Receiver" title="Check who's collecting">
+              <p className="text-16 text-ink-secondary">
+                All {boxes(partCodes.length)} scanned out. Pick the receiver below, check their code, take the photo.
+              </p>
+            </NowCard>
+          ) : (
+            <NowCard tone="done" label="Ready to sign off" title="Count with the receiver, then sign off">
+              <ul className="flex flex-col gap-2 text-16 text-ink">
+                {[`${boxes(partCodes.length)} scanned out`, "Receiver picked, code checked", "Photo taken"].map((t) => (
+                  <li key={t} className="flex items-center gap-2">
+                    <Icon name="checkCircle" size={20} className="shrink-0 text-on-tint-green" />
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            </NowCard>
+          )}
+
+          {partCodes.length > 0 && receiverCheck}
+
           <Card title="What to count">
-            <p className="-mt-2 mb-3 text-14 text-ink-tertiary">
-              The rep counts what is in this part against the list before signing.
-            </p>
-            <DataTable
-              columns={totalColumns}
-              rows={order.totals}
-              rowKey={(t) => `${t.item}-${t.size ?? ""}`}
-              minWidth={0}
-              empty={<EmptyState title="Nothing due" />}
-            />
+            <p className="-mt-2 mb-2 text-14 text-ink-tertiary">The rep counts what is in this part against the list before signing.</p>
+            {order.totals.length === 0 ? (
+              <EmptyState title="Nothing due" />
+            ) : (
+              <ul className="divide-y divide-line-secondary">
+                {order.totals.map((t) => (
+                  <li
+                    key={`${t.item}-${t.size ?? ""}`}
+                    className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2.5 text-16"
+                  >
+                    <span className="font-semibold text-ink">{corpItemText(t.item, t.size)}</span>
+                    <span className="tabular-nums text-ink-secondary">
+                      {fmt(t.due)} due · {fmt(t.handedBefore)} before ·{" "}
+                      <span className="font-semibold text-ink">{fmt(t.inPart)} now</span>
+                      {t.toCome > 0 && <span className="font-medium text-on-tint-orange"> · {fmt(t.toCome)} to come</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
             {order.itemsToCome.length > 0 && (
               <p className="mt-3 text-14 font-medium text-on-tint-orange">
                 Still being packed: {order.itemsToCome.map((i) => CORP_ITEM_LABEL[i]).join(", ")}
@@ -270,88 +309,60 @@ export function HandoverOrderCard({
             )}
           </Card>
 
-          <Card title="Scan every box out">
-            {partCodes.length === 0 ? (
-              <p className="text-14 text-ink-tertiary">
-                {row.status === "fulfilled"
-                  ? `Every box of ${row.company} is handed over.`
-                  : `No box of ${row.company} is in a zone yet. This screen updates by itself.`}
-              </p>
-            ) : (
-              <>
-                <ScanInput label="Scan each box label" onScan={onScan} disabled={busy} practice={practice} pretend={pretend} />
-                <div className="mt-5 flex items-baseline justify-between gap-3">
-                  <p className="text-32 font-semibold text-ink">
-                    {scannedNow.length} of {partCodes.length}
-                  </p>
-                  {allScanned && <StatusPill tone="active">All boxes scanned</StatusPill>}
-                </div>
-                <div
-                  className="mt-2 h-3 overflow-hidden rounded-full bg-surface-tertiary"
-                  role="progressbar"
-                  aria-valuemin={0}
-                  aria-valuemax={partCodes.length}
-                  aria-valuenow={scannedNow.length}
-                  aria-label="Boxes scanned out"
-                >
-                  <div
-                    className={`h-full rounded-full transition-all ${allScanned ? "bg-[#079455]" : "bg-dark"}`}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-                <ul className="mt-4 divide-y divide-line-secondary rounded-8 border border-line">
-                  {order.part.map((b) => {
-                    const isOut = scannedNow.includes(b.code);
-                    return (
-                      <li key={b.code} className="flex items-start justify-between gap-3 px-3 py-2.5">
-                        <div className="min-w-0">
-                          <p className="text-14 font-semibold text-ink">
-                            Box #{b.no} <span className="font-mono font-medium text-ink-secondary">{b.code}</span>
-                            {b.zone && <span className="ml-2 font-medium text-ink-tertiary">{b.zone}</span>}
-                          </p>
-                          <ul className="mt-0.5 text-14 text-ink-secondary">
-                            {b.lines.map((l, i) => (
-                              <li key={i}>{boxLineText(l)}</li>
-                            ))}
-                          </ul>
-                        </div>
-                        {isOut ? <StatusPill tone="active">Scanned</StatusPill> : <StatusPill tone="pending">To scan</StatusPill>}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </>
-            )}
-          </Card>
-
-          <Card title="Report short">
-            {shortOpen ? (
-              <ShortForm onSubmit={onShortSubmit} onCancel={onShortCancel} busy={busy} error={shortError} />
-            ) : (
-              <>
-                <p className="-mt-2 mb-3 text-14 text-ink-tertiary">The rep counted fewer than the list? Record it here.</p>
-                <Button onClick={onShortOpen} disabled={busy}>
-                  <Icon name="alert" size={16} />
-                  Report short
-                </Button>
-              </>
-            )}
-            {order.shorts.length > 0 && (
-              <ul className="mt-3 space-y-1 text-14">
-                {order.shorts.map((s) => (
-                  <li key={s.id} className={s.status === "open" ? "font-medium text-on-tint-orange" : "text-ink-secondary"}>
-                    {shortText(s)}
-                    {s.note && <span className="text-ink-tertiary"> · {s.note}</span>}
-                  </li>
-                ))}
+          {partCodes.length > 0 && (
+            <Card title="Boxes in this part">
+              <ul className="divide-y divide-line-secondary rounded-8 border border-line">
+                {order.part.map((b) => {
+                  const isOut = scannedNow.includes(b.code);
+                  return (
+                    <li key={b.code} className="flex items-start justify-between gap-3 px-3 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-14 font-semibold text-ink">
+                          Box #{b.no} <span className="font-mono font-medium text-ink-secondary">{b.code}</span>
+                          {b.zone && <span className="ml-2 font-medium text-ink-tertiary">{b.zone}</span>}
+                        </p>
+                        <ul className="mt-0.5 text-14 text-ink-secondary">
+                          {b.lines.map((l, i) => (
+                            <li key={i}>{boxLineText(l)}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      {isOut ? <StatusPill tone="active">Scanned</StatusPill> : <StatusPill tone="pending">To scan</StatusPill>}
+                    </li>
+                  );
+                })}
               </ul>
-            )}
-          </Card>
+            </Card>
+          )}
+
+          <div ref={shortRef}>
+            <Card title="Report short">
+              {shortOpen ? (
+                <ShortForm onSubmit={onShortSubmit} onCancel={onShortCancel} busy={busy} error={shortError} />
+              ) : (
+                <>
+                  <p className="-mt-2 mb-3 text-14 text-ink-tertiary">The rep counted fewer than the list? Record it here.</p>
+                  <Button onClick={onShortOpen} disabled={busy}>
+                    <Icon name="alert" size={16} />
+                    Report short
+                  </Button>
+                </>
+              )}
+              {order.shorts.length > 0 && (
+                <ul className="mt-3 space-y-1 text-14">
+                  {order.shorts.map((s) => (
+                    <li key={s.id} className={s.status === "open" ? "font-medium text-on-tint-orange" : "text-ink-secondary"}>
+                      {shortText(s)}
+                      {s.note && <span className="text-ink-tertiary"> · {s.note}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </div>
 
           {partCodes.length > 0 && (
-            <>
-              {receiverCheck}
-
+            <StickyActions>
               {part ? (
                 <div role="alert" className="space-y-3 rounded-8 bg-tint-orange px-4 py-3 text-14 font-medium text-on-tint-orange">
                   <p className="flex items-start gap-3">
@@ -369,17 +380,22 @@ export function HandoverOrderCard({
                   </div>
                 </div>
               ) : (
-                <Button
-                  variant="dark"
-                  disabled={busy || !allScanned || !checked}
-                  onClick={onSignOff}
-                  className="h-14! w-full text-16!"
-                >
-                  <Icon name="handover" size={20} />
-                  Sign off handover
-                </Button>
+                <>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-14 text-ink-tertiary">
+                      {step === "sign" ? "Something missing? Report it first" : "Boxes, receiver and photo first"}
+                    </p>
+                    <Button onClick={openShort} disabled={busy} className="h-11! shrink-0">
+                      Report short
+                    </Button>
+                  </div>
+                  <Button variant="dark" disabled={busy || !allScanned || !checked} onClick={onSignOff} className={NOW_BUTTON}>
+                    <Icon name="handover" size={20} />
+                    Sign off handover
+                  </Button>
+                </>
               )}
-            </>
+            </StickyActions>
           )}
         </>
       )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Button, Card, Icon, SegmentedControl, StatusPill, TextField } from "@/components/ds";
+import { Button, Card, Icon, SegmentedControl, StatusPill } from "@/components/ds";
 import type { InvItemSetup, StockBoxDetail } from "@/lib/inventory";
 import {
   CREATE_ITEMS,
@@ -19,6 +19,7 @@ import {
 } from "@/lib/inventory-shared";
 import type { Pretend } from "../../../../v/practice/practice-codes";
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
+import NowCard, { ChoiceChips, NOW_BUTTON, NowField, StickyActions } from "../NowCard";
 import { buzz, type ScanVerdict } from "../sound";
 
 /**
@@ -137,7 +138,7 @@ export function MadeList({
               <span className="font-mono text-14 font-semibold text-ink">{c.code}</span>
               <SidePill retail={c.retail} />
               {onReprint && (
-                <Button size="sm" className="ml-auto" disabled={busy} onClick={() => onReprint(c.code)}>
+                <Button className="h-11! ml-auto" disabled={busy} onClick={() => onReprint(c.code)}>
                   <Icon name="print" size={14} />
                   Reprint
                 </Button>
@@ -170,7 +171,7 @@ export function madeAlert(res: { message?: string; print?: Sent }, station: stri
  * new boxes go. Orange while short.
  */
 function RetailLine({ retail, item, size }: { retail: RetailBoard | null; item: CreateItem; size: Size | null }) {
-  if (!retail) return <p className="text-12 text-ink-muted">{RETAIL_NOTE}</p>;
+  if (!retail) return <p className="text-14 text-ink-muted">{RETAIL_NOTE}</p>;
   if (item === "tshirt" && !size) return null;
   const r = retailRow(retail, item, item === "tshirt" ? size : null);
   const name = `${ITEM_NAME[item]}${item === "tshirt" && size ? ` ${size}` : ""}`;
@@ -265,6 +266,26 @@ export function CreateView({
     setBusy(false);
   }
 
+  const makeButton = (
+    <Button variant="dark" onClick={makeBoxes} disabled={busy || !valid || !station} className={NOW_BUTTON}>
+      <Icon name="box" size={20} />
+      {!station ? "Pick a print station first" : busy ? "Making…" : `Make ${c ?? "?"} ${c === 1 ? "box" : "boxes"} of ${l ?? "?"}`}
+    </Button>
+  );
+  // What the button will make (docs/volunteer-now-card-design.md 3, Inbound); the Retail split once it is known.
+  const summary = (
+    <NowCard
+      label={station ? `You'll make · prints on ${station}` : "Pick a print station first"}
+      title={valid ? `${c} ${c === 1 ? "box" : "boxes"} of ${l}` : item === "tshirt" && size === null ? "Pick the item and size" : "Pick the box size"}
+    >
+      <p className="text-16 text-ink-secondary">
+        {PICK_NAME[item]}
+        {item === "tshirt" && size ? ` · size ${size}` : ""}
+        {valid && retail ? ` · expected: ${expectedSplit(retail, item, size, l!, c!)}. The labels say which.` : ""}
+      </p>
+    </NowCard>
+  );
+
   const form =
     mode === "list" ? (
       <Card>
@@ -275,31 +296,20 @@ export function CreateView({
         <div className="flex flex-col gap-4">
           <div>
             <p className="mb-1.5 text-14 font-medium text-ink-secondary">Item</p>
-            <div className="overflow-x-auto">
-              <SegmentedControl
-                size="md"
-                ariaLabel="Item"
-                value={item}
-                onChange={(v) => {
-                  setItem(v);
-                  setLot("");
-                }}
-                options={CREATE_ITEMS.map((i) => ({ value: i, label: PICK_NAME[i] }))}
-              />
-            </div>
+            <ChoiceChips
+              label="Item"
+              value={item}
+              onChange={(v) => {
+                setItem(v);
+                setLot("");
+              }}
+              options={CREATE_ITEMS.map((i) => ({ value: i, label: PICK_NAME[i] }))}
+            />
           </div>
           {item === "tshirt" && (
             <div>
               <p className="mb-1.5 text-14 font-medium text-ink-secondary">Size</p>
-              <div className="overflow-x-auto">
-                <SegmentedControl
-                  size="md"
-                  ariaLabel="T-shirt size"
-                  value={size ?? ("" as Size)}
-                  onChange={(v) => setSize(v)}
-                  options={SIZES.map((s) => ({ value: s, label: s }))}
-                />
-              </div>
+              <ChoiceChips label="T-shirt size" value={size} onChange={(v) => setSize(v)} options={SIZES.map((s) => ({ value: s, label: s }))} />
             </div>
           )}
           <RetailLine retail={retail} item={item} size={size} />
@@ -307,7 +317,7 @@ export function CreateView({
             <p className="mb-1.5 text-14 font-medium text-ink-secondary">Each box holds</p>
             <div className="flex flex-wrap items-center gap-2">
               {presets.map((p) => (
-                <Button key={p} variant={l === p ? "dark" : "outline"} onClick={() => setLot(String(p))} className="min-w-14">
+                <Button key={p} variant={l === p ? "dark" : "outline"} onClick={() => setLot(String(p))} className="h-11! min-w-14 text-16!">
                   {p}
                 </Button>
               ))}
@@ -317,20 +327,15 @@ export function CreateView({
                 placeholder={presets.length ? "Other" : "How many"}
                 value={presets.includes(l ?? -1) ? "" : lot}
                 onChange={(e) => setLot(e.target.value)}
-                className="h-9 w-28 rounded-6 border border-line bg-white px-3 text-14 tabular-nums text-ink"
+                className="h-11 w-28 rounded-6 border border-line bg-white px-3 text-16 tabular-nums text-ink"
               />
             </div>
           </div>
           <div className="flex flex-wrap gap-3">
-            <TextField label="How many boxes" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} className="w-40" />
-            <TextField label="Supplier box no. (optional)" value={ref} onChange={(e) => setRef(e.target.value)} maxLength={40} className="w-56" />
+            <NowField label="How many boxes" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} className="w-40" />
+            <NowField label="Supplier box no. (optional)" value={ref} onChange={(e) => setRef(e.target.value)} maxLength={40} className="w-56" />
           </div>
-          <Button variant="dark" onClick={makeBoxes} disabled={busy || !valid || !station} className="h-12! self-stretch text-16!">
-            <Icon name="box" size={18} />
-            {!station ? "Pick a print station first" : busy ? "Making…" : `Make ${c ?? "?"} ${c === 1 ? "box" : "boxes"} of ${l ?? "?"}`}
-          </Button>
-          {item === "tshirt" && size === null && <p className="-mt-2 text-12 text-ink-muted">Pick the T-shirt size.</p>}
-          {valid && retail && <p className="-mt-2 text-12 text-ink-muted">Expected: {expectedSplit(retail, item, size, l!, c!)}. The labels say which.</p>}
+          {wide && makeButton}
         </div>
       </Card>
     );
@@ -352,8 +357,10 @@ export function CreateView({
           { value: "list", label: "Packing list" },
         ]}
       />
+      {mode === "type" && summary}
       {form}
       <ResultBanner banner={banner} />
+      {!wide && mode === "type" && <StickyActions>{makeButton}</StickyActions>}
     </div>
   );
   const madeCard = <MadeList codes={made} wide={wide} busy={busy} onReprint={wide ? (code) => void again(code) : undefined} />;
@@ -491,56 +498,69 @@ export function PlaceView({
     return sent.tone === "done";
   }
 
+  // The Now card (docs/volunteer-now-card-design.md 3, Inbound): the scan, and which of the two it is.
   const scan = (
-    <Card>
+    <NowCard
+      label={reprinting ? "Reprint a label" : held ? "Put away · 2 of 2" : "Put away · 1 of 2"}
+      title={
+        reprinting ? (
+          "Scan the box or BIB folder to reprint"
+        ) : held ? (
+          <>
+            Now scan the location for <span className="whitespace-nowrap font-mono">{held.code}</span>
+          </>
+        ) : (
+          "Scan the box or BIB folder"
+        )
+      }
+    >
       {reprinting ? (
         <>
           <ScanInput
             key="reprint"
-            label={station ? "Scan the box or BIB folder to reprint its label" : "Pick a print station first"}
+            big
+            label={station ? "Box label (SB-…) or BIB folder label (BF-…)" : "Pick a print station first"}
             onScan={reprintScan}
             disabled={busy || !station}
           />
-          <p className="mt-3 text-12 text-ink-muted">Prints its label again{station ? ` on ${station}` : ""}. Nothing else changes.</p>
+          <p className="text-14 text-ink-muted">Prints its label again{station ? ` on ${station}` : ""}. Nothing else changes.</p>
           <Button
-            size="sm"
-            className="mt-3"
+            className="h-11! self-start"
             onClick={() => {
               setReprinting(false);
               setBanner(null);
             }}
           >
-            <Icon name="undo" size={14} />
+            <Icon name="undo" size={16} />
             Back to put away
           </Button>
         </>
       ) : (
         <>
-          <ScanInput key="place" label={held ? `Now scan the location for ${held.code}` : "Scan the box or BIB folder"} onScan={onScan} disabled={busy} practice={practice} pretend={pretend} />
+          <ScanInput key="place" big label={held ? "Location label (LOC-…)" : "Box label (SB-…) or BIB folder label (BF-…)"} onScan={onScan} disabled={busy} practice={practice} pretend={pretend} />
           {held && (
-            <Button size="sm" className="mt-3" onClick={() => setHeld(null)}>
-              <Icon name="undo" size={14} />
+            <Button className="h-11! self-start" onClick={() => setHeld(null)}>
+              <Icon name="undo" size={16} />
               Clear {held.code}
             </Button>
           )}
-          <p className="mt-3 text-12 text-ink-muted">The same two scans move a box that is already put away.</p>
+          <p className="text-14 text-ink-muted">The same two scans move a box that is already put away.</p>
           {onReprint && (
             <Button
-              size="sm"
-              className="mt-3"
+              className="h-11! self-start"
               onClick={() => {
                 setHeld(null);
                 setBanner(null);
                 setReprinting(true);
               }}
             >
-              <Icon name="print" size={14} />
+              <Icon name="print" size={16} />
               Reprint a label
             </Button>
           )}
         </>
       )}
-    </Card>
+    </NowCard>
   );
 
   const doneCard = (done.length > 0 || wide) && (

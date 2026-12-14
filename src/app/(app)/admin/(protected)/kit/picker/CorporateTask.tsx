@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Button, Card, Icon, StatusPill, TextField } from "@/components/ds";
 import {
   CORP_ITEM_LABEL,
@@ -293,68 +293,18 @@ export default function CorporateTask({
                 : "Scan the manifest that just printed"
               : "Scan";
 
+  // The scan field: inside the step's card (docs/volunteer-now-card-design.md 3), or under the drop panel's zone.
+  const scanField = <ScanInput big label={scanLabel} onScan={onScan} disabled={busy} />;
+  const scanning = step !== "new-box" && step !== "packed" && step !== "done";
+
+  // The step and its scan first; the due table, print station and sources below.
   return (
     <div className="flex flex-col gap-3">
-      {/* Header: company, order, item, and what is due, packed and left. */}
-      <Card>
-        <p className="flex flex-wrap items-center gap-2 text-12 font-medium text-ink-tertiary">
-          <span className="uppercase tracking-wide">
-            {task.orderCode} · {itemName}
-          </span>
-          {/* 0048 (choice N): a short's top-up went into this task. */}
-          {task.topup && <StatusPill tone="info">Top-up</StatusPill>}
-        </p>
-        <p className="mt-0.5 break-words text-24 font-semibold text-ink">{task.company}</p>
-        <table className="mt-3 w-full text-14">
-          <thead>
-            <tr className="text-left text-12 text-ink-tertiary">
-              <th className="pb-1 font-medium">{task.item === "tshirt" ? "Size" : "Item"}</th>
-              <th className="pb-1 text-right font-medium">Due</th>
-              <th className="pb-1 text-right font-medium">Packed</th>
-              <th className="pb-1 text-right font-medium">Left</th>
-            </tr>
-          </thead>
-          <tbody className="tabular-nums">
-            {task.due.map((d) => (
-              <tr key={d.size ?? "-"} className="border-t border-line-secondary">
-                <td className="py-1.5 font-semibold text-ink">{d.size ?? CORP_ITEM_NAME[task.item]}</td>
-                <td className="py-1.5 text-right text-ink-secondary">{fmt(d.due)}</td>
-                <td className="py-1.5 text-right text-ink">{fmt(d.packed)}</td>
-                <td className={`py-1.5 text-right font-semibold ${d.left === 0 ? "text-on-tint-green" : "text-ink"}`}>{fmt(d.left)}</td>
-              </tr>
-            ))}
-            {task.due.length > 1 && (
-              <tr className="border-t border-line">
-                <td className="py-1.5 font-semibold text-ink">Total</td>
-                <td className="py-1.5 text-right text-ink-secondary">{fmt(task.total.due)}</td>
-                <td className="py-1.5 text-right text-ink">{fmt(task.total.packed)}</td>
-                <td className="py-1.5 text-right font-semibold text-ink">{fmt(task.total.left)}</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </Card>
-
-      <PrintPicker eventId={eventId} jobs={print.jobs} now={print.now} />
-
       <ResultBanner banner={note} onDismiss={onDismissNote} />
       {(connError || loadError) && (
         <p>
           <StatusPill tone="expired">Connection problem: retrying</StatusPill>
         </p>
-      )}
-
-      {(showDrop || (step !== "new-box" && step !== "packed" && step !== "done")) && (
-        <Card>
-          <ScanInput label={scanLabel} onScan={onScan} disabled={busy} />
-        </Card>
-      )}
-      {/* A green alert hides itself after 3 s. The slot keeps its height, so the buttons below don't jump up under
-          the picker's thumb (seen in the 5 Dec check: a tap meant for Drop boxes hit Reprint manifest). */}
-      {alert && (
-        <div className="min-h-[4.75rem]">
-          <ResultBanner banner={alert} />
-        </div>
       )}
 
       {showDrop ? (
@@ -367,12 +317,13 @@ export default function CorporateTask({
             if (res.ok) setZoneScanned(null);
           }}
           onBack={task.total.left > 0 ? () => setDropping(false) : null}
+          scan={scanField}
         />
       ) : (
         <section className="rounded-12 border-2 border-dark bg-white px-4 py-3.5">
           {step === "new-box" && (
             <>
-              <p className="text-18 font-semibold text-ink">
+              <p className="text-24 font-semibold text-ink">
                 {task.boxes.length === 0 ? "Start the first box" : "Start the next box"}
               </p>
               <p className="mt-1 text-14 text-ink-secondary">Its label prints at your print station.</p>
@@ -406,7 +357,7 @@ export default function CorporateTask({
               <p className="text-14 font-semibold text-ink-tertiary">
                 Box {box.no} · <span className="font-mono">{box.code}</span>
               </p>
-              <p className="mt-1 text-18 font-semibold text-ink">What goes in?</p>
+              <p className="mt-1 text-24 font-semibold text-ink">What goes in?</p>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <Button variant={mode === "whole" ? "dark" : "outline"} className="h-14!" disabled={busy} onClick={() => setMode("whole")}>
                   Whole stock box
@@ -415,7 +366,7 @@ export default function CorporateTask({
                   Count into this box
                 </Button>
               </div>
-              <p className="mt-2 text-12 text-ink-muted">
+              <p className="mt-2 text-14 text-ink-muted">
                 {mode === "whole"
                   ? "The whole stock box goes in, sealed: nothing else fits after it."
                   : mode === "count"
@@ -454,7 +405,7 @@ export default function CorporateTask({
                 <dd className="font-mono font-semibold text-ink">{bib.last ?? "—"}</dd>
               </dl>
               {bib.first && !bib.last && (
-                <Button size="sm" className="mt-2" disabled={busy} onClick={() => void checkRun(bib.first!, bib.first!)}>
+                <Button className="h-11! mt-2" disabled={busy} onClick={() => void checkRun(bib.first!, bib.first!)}>
                   Only this one BIB
                 </Button>
               )}
@@ -484,7 +435,7 @@ export default function CorporateTask({
           {step === "check" && box && (
             <>
               <p className="text-14 font-semibold text-ink-tertiary">Box {box.no} closed</p>
-              <p className="mt-1 text-18 font-semibold text-ink">Scan the manifest that just printed, then the box label</p>
+              <p className="mt-1 text-24 font-semibold text-ink">Scan the manifest that just printed, then the box label</p>
               <p className="mt-2 text-14 text-ink-secondary">
                 Manifest:{" "}
                 <span className="font-mono font-semibold text-ink">{manifest ?? "not scanned yet"}</span>
@@ -499,7 +450,7 @@ export default function CorporateTask({
                 <Icon name="check" size={16} />
                 Box {box.no} packed
               </p>
-              <p className="mt-1 text-18 font-semibold text-ink">
+              <p className="mt-1 text-24 font-semibold text-ink">
                 {task.total.left > 0 ? `${itemNoun(task.item, task.total.left)} still to pack` : "Everything is packed"}
               </p>
               <div className="mt-3 grid gap-2">
@@ -520,15 +471,17 @@ export default function CorporateTask({
             <p className="text-16 font-semibold text-ink">Everything is packed and dropped.</p>
           )}
 
+          {scanning && <div className="mt-3">{scanField}</div>}
+
           {/* Under the step: the box's contents, Undo last, Close, Reprint, Reopen. */}
           {box && box.lines.length > 0 && (step === "count" || step === "bib" || step === "choose") && (
             <div className="mt-4 border-t border-line-secondary pt-3">
-              <p className="text-12 font-medium uppercase tracking-wide text-ink-tertiary">In box {box.no}</p>
+              <p className="text-14 font-medium uppercase tracking-wide text-ink-tertiary">In box {box.no}</p>
               <ul className="mt-1 text-14 text-ink">
                 {box.lines.map((l) => (
                   <li key={l.id} className="flex justify-between gap-3 py-0.5">
                     <span>{lineText(l)}</span>
-                    <span className="font-mono text-12 text-ink-tertiary">{l.how === "bib" ? l.folder : l.stock}</span>
+                    <span className="font-mono text-14 text-ink-tertiary">{l.how === "bib" ? l.folder : l.stock}</span>
                   </li>
                 ))}
               </ul>
@@ -550,18 +503,18 @@ export default function CorporateTask({
           )}
           {box && step !== "new-box" && step !== "done" && (
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button size="sm" disabled={busy || !station} onClick={() => void reprint("order_box", box.code)}>
+              <Button className="h-11!" disabled={busy || !station} onClick={() => void reprint("order_box", box.code)}>
                 <Icon name="print" size={14} />
                 Reprint label
               </Button>
               {box.manifest && (step === "check" || step === "packed") && (
-                <Button size="sm" disabled={busy || !station} onClick={() => void reprint("manifest", box.manifest!)}>
+                <Button className="h-11!" disabled={busy || !station} onClick={() => void reprint("manifest", box.manifest!)}>
                   <Icon name="print" size={14} />
                   Reprint manifest
                 </Button>
               )}
               {(step === "check" || step === "packed") && (
-                <Button size="sm" disabled={busy} onClick={() => void act({ action: "reopen", box: box.code })}>
+                <Button className="h-11!" disabled={busy} onClick={() => void act({ action: "reopen", box: box.code })}>
                   Reopen box {box.no}
                 </Button>
               )}
@@ -570,9 +523,59 @@ export default function CorporateTask({
         </section>
       )}
 
+      {/* A green alert hides itself after 3 s. The slot keeps its height, so what is below doesn't jump up under
+          the picker's thumb (seen in the 5 Dec check: a tap meant for Drop boxes hit Reprint manifest). */}
+      {alert && (
+        <div className="min-h-[4.75rem]">
+          <ResultBanner banner={alert} />
+        </div>
+      )}
+
+      {/* Header: company, order, item, and what is due, packed and left. */}
+      <Card>
+        <p className="flex flex-wrap items-center gap-2 text-14 font-medium text-ink-tertiary">
+          <span className="uppercase tracking-wide">
+            {task.orderCode} · {itemName}
+          </span>
+          {/* 0048 (choice N): a short's top-up went into this task. */}
+          {task.topup && <StatusPill tone="info">Top-up</StatusPill>}
+        </p>
+        <p className="mt-0.5 break-words text-24 font-semibold text-ink">{task.company}</p>
+        <table className="mt-3 w-full text-14">
+          <thead>
+            <tr className="text-left text-14 text-ink-tertiary">
+              <th className="pb-1 font-medium">{task.item === "tshirt" ? "Size" : "Item"}</th>
+              <th className="pb-1 text-right font-medium">Due</th>
+              <th className="pb-1 text-right font-medium">Packed</th>
+              <th className="pb-1 text-right font-medium">Left</th>
+            </tr>
+          </thead>
+          <tbody className="tabular-nums">
+            {task.due.map((d) => (
+              <tr key={d.size ?? "-"} className="border-t border-line-secondary">
+                <td className="py-1.5 font-semibold text-ink">{d.size ?? CORP_ITEM_NAME[task.item]}</td>
+                <td className="py-1.5 text-right text-ink-secondary">{fmt(d.due)}</td>
+                <td className="py-1.5 text-right text-ink">{fmt(d.packed)}</td>
+                <td className={`py-1.5 text-right font-semibold ${d.left === 0 ? "text-on-tint-green" : "text-ink"}`}>{fmt(d.left)}</td>
+              </tr>
+            ))}
+            {task.due.length > 1 && (
+              <tr className="border-t border-line">
+                <td className="py-1.5 font-semibold text-ink">Total</td>
+                <td className="py-1.5 text-right text-ink-secondary">{fmt(task.total.due)}</td>
+                <td className="py-1.5 text-right text-ink">{fmt(task.total.packed)}</td>
+                <td className="py-1.5 text-right font-semibold text-ink">{fmt(task.total.left)}</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </Card>
+
+      <PrintPicker eventId={eventId} jobs={print.jobs} now={print.now} />
+
       {task.total.left > 0 && !showDrop && <Sources task={task} />}
 
-      <p className="px-1 text-12 text-ink-muted">
+      <p className="px-1 text-14 text-ink-muted">
         Can&apos;t finish? This task stays with you until it is done: ask a supervisor to release it.
       </p>
     </div>
@@ -612,7 +615,7 @@ function CountStep({
         <p className="text-14 font-semibold text-ink-tertiary">
           Box {box.no} · <span className="font-mono">{box.code}</span>
         </p>
-        <p className="mt-1 text-18 font-semibold text-ink">
+        <p className="mt-1 text-24 font-semibold text-ink">
           {whole.stock} went in whole ({lineText(whole)})
         </p>
         <p className="mt-1 text-14 text-ink-secondary">Nothing else goes in: close the box.</p>
@@ -645,7 +648,7 @@ function CountStep({
         </p>
       )}
       {task.item === "tshirt" && src && !typing && (
-        <Button size="sm" className="mt-2" disabled={busy} onClick={() => setTyping(true)}>
+        <Button className="h-11! mt-2" disabled={busy} onClick={() => setTyping(true)}>
           Type a quantity
         </Button>
       )}
@@ -672,7 +675,7 @@ function CountStep({
           </Button>
         </form>
       )}
-      {task.weigh && src && <p className="mt-1 text-12 text-ink-muted">Weigh them too: the scale checks your count.</p>}
+      {task.weigh && src && <p className="mt-1 text-14 text-ink-muted">Weigh them too: the scale checks your count.</p>}
     </>
   );
 }
@@ -684,12 +687,15 @@ function DropPanel({
   busy,
   onZoneFull,
   onBack,
+  scan,
 }: {
   task: CorpTaskView;
   zoneScanned: string | null;
   busy: boolean;
   onZoneFull: () => void;
   onBack: (() => void) | null;
+  /** The scan field, under the zone. */
+  scan: ReactNode;
 }) {
   const shown = task.boxes.filter((b) => b.status === "ready" || b.status === "staged");
   return (
@@ -701,6 +707,7 @@ function DropPanel({
           {zoneScanned ? "Now scan each box as you put it down." : "Scan the zone label, then each box."}
         </p>
       </section>
+      {scan}
       <Card>
         <ul className="divide-y divide-line-secondary">
           {shown.map((b) => (

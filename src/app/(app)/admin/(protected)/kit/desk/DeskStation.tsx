@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Banner, Button, Card, Checkbox, EmptyState, Icon, Modal, SegmentedControl, StatusPill, TextField } from "@/components/ds";
 import type { DeskBoard, DeskLookup, DeskOrder, DeskRunner } from "@/lib/expo";
 import { kitText } from "@/lib/support-shared";
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
 import { KIND_LABEL, buzz, chime, elapsed, postExpo, scanRefused, useLatestReply, usePoll, useRinging, type ScanVerdict } from "../expo-client";
 import AlertCards from "../AlertCards";
+import NowCard, { NOW_BUTTON } from "../NowCard";
 import type { KitAlert, KitAlerts } from "@/lib/alerts-shared";
 import { closeNotifications } from "@/lib/push-client";
 import { pretendFor } from "../../../../v/practice/practice-codes";
@@ -246,8 +247,8 @@ export default function DeskStation({
       tone: "done",
       title: `Order ${res.code} → pigeonhole ${res.crate}`,
       text: res.special
-        ? "Ask the runner to wait. A super user does the special task first, then it turns Ready on the right."
-        : "Ask the runner to wait; it turns Ready on the right.",
+        ? "Ask the runner to wait. A super user does the special task first, then it turns Ready at the top."
+        : "Ask the runner to wait; it turns Ready at the top.",
     });
     setLookup(null);
     setSelected([]);
@@ -319,83 +320,73 @@ export default function DeskStation({
   const ready = board?.open.filter((o) => o.status === "ready") ?? [];
   const picking = board?.open.filter((o) => o.status === "picking") ?? [];
 
+  const openPreview = (o: DeskOrder) => setPreview({ order: o, holeScanned: false });
+  const scanLabel = "Scan runner pass / BIB, or a pigeonhole label to hand over";
+  // The status line (docs/volunteer-now-card-design.md 3, Desk): under the Now card once a desk is chosen.
+  const statusLine = (
+    <div className="flex flex-wrap items-center gap-3">
+      {fixed ? (
+        station && (
+          <>
+            <span className="text-14 font-medium text-ink-secondary">This desk</span>
+            <StatusPill tone="info">{station}</StatusPill>
+            <span className="text-14 text-ink-muted">Set by the supervisor</span>
+          </>
+        )
+      ) : (
+        <>
+          <span className="text-14 font-medium text-ink-secondary">This desk</span>
+          <SegmentedControl
+            size="md"
+            ariaLabel="Desk station"
+            options={stations.map((s) => ({ value: s, label: s }))}
+            value={station ?? ""}
+            onChange={chooseStation}
+          />
+        </>
+      )}
+      {board && station && (
+        <span className="text-14 text-ink-tertiary">
+          Free pigeonholes: {board.crates.free}/{board.crates.total}
+        </span>
+      )}
+      {board?.bagBox && (
+        <StatusPill tone={board.bagBox.count < board.bagBox.threshold ? "warning" : "active"}>
+          {board.bagBox.code}: {board.bagBox.count} bag{board.bagBox.count === 1 ? "" : "s"}
+          {board.bagBox.count < board.bagBox.threshold ? " · restock called" : ""}
+        </StatusPill>
+      )}
+      {board?.heroStack && (
+        <StatusPill tone={board.heroStack.count < board.heroStack.threshold ? "warning" : "active"}>
+          {board.heroStack.code}: {heroNoun(board.heroStack.count)}
+          {board.heroStack.count < board.heroStack.threshold ? " · restock called" : ""}
+        </StatusPill>
+      )}
+      {boardError && <StatusPill tone="expired">Connection problem: retrying</StatusPill>}
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-4">
       <ResultBanner banner={note} onDismiss={() => setNote(null)} />
-      <div className="flex flex-wrap items-center gap-3">
-        {fixed ? (
-          station && (
-            <>
-              <span className="text-14 font-medium text-ink-secondary">This desk</span>
-              <StatusPill tone="info">{station}</StatusPill>
-              <span className="text-12 text-ink-muted">Set by the supervisor</span>
-            </>
-          )
-        ) : (
-          <>
-            <span className="text-14 font-medium text-ink-secondary">This desk</span>
-            <SegmentedControl
-              size="md"
-              ariaLabel="Desk station"
-              options={stations.map((s) => ({ value: s, label: s }))}
-              value={station ?? ""}
-              onChange={chooseStation}
-            />
-          </>
-        )}
-        {board && station && (
-          <span className="text-14 text-ink-tertiary">
-            Free pigeonholes: {board.crates.free}/{board.crates.total}
-          </span>
-        )}
-        {board?.bagBox && (
-          <StatusPill tone={board.bagBox.count < board.bagBox.threshold ? "warning" : "active"}>
-            {board.bagBox.code}: {board.bagBox.count} bag{board.bagBox.count === 1 ? "" : "s"}
-            {board.bagBox.count < board.bagBox.threshold ? " · restock called" : ""}
-          </StatusPill>
-        )}
-        {board?.heroStack && (
-          <StatusPill tone={board.heroStack.count < board.heroStack.threshold ? "warning" : "active"}>
-            {board.heroStack.code}: {heroNoun(board.heroStack.count)}
-            {board.heroStack.count < board.heroStack.threshold ? " · restock called" : ""}
-          </StatusPill>
-        )}
-        {boardError && <StatusPill tone="expired">Connection problem: retrying</StatusPill>}
-      </div>
-
-      {station && (
-        <AlertCards
-          alerts={alerts}
-          now={now}
-          busy={busy}
-          onSeen={(a) => void alertAction(a, "alert-seen")}
-          onRelease={(a) => void alertAction(a, "alert-release")}
-        />
-      )}
-
       {!station ? (
-        <Card>
-          {fixed ? (
-            <EmptyState title="No desk assigned yet">
-              <p className="text-14 text-ink-tertiary">Ask the supervisor to assign you a desk. This screen updates by itself.</p>
-            </EmptyState>
-          ) : (
-            <EmptyState title="Choose which desk this is to start." />
-          )}
-        </Card>
+        <>
+          {statusLine}
+          <Card>
+            {fixed ? (
+              <EmptyState title="No desk assigned yet">
+                <p className="text-14 text-ink-tertiary">Ask the supervisor to assign you a desk. This screen updates by itself.</p>
+              </EmptyState>
+            ) : (
+              <EmptyState title="Choose which desk this is to start." />
+            )}
+          </Card>
+        </>
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          {/* Left: scan + new order */}
-          <div className="flex min-w-0 flex-col gap-4">
-            <Card>
-              <ScanInput
-                label="Scan runner pass / BIB, or a pigeonhole label to hand over"
-                onScan={onScan}
-                disabled={busy || preview !== null}
-              />
-            </Card>
-            <ResultBanner banner={banner} />
-            {lookup && (
+        <>
+          {/* The Now card: a New order (the scan field under it), else the ready kits or the next pass. */}
+          {lookup ? (
+            <>
               <NewOrderCard
                 lookup={lookup}
                 selected={selected}
@@ -407,38 +398,32 @@ export default function DeskStation({
                   setSelected([]);
                 }}
               />
-            )}
-          </div>
-
-          {/* Right: this desk's orders */}
-          <div className="flex min-w-0 flex-col gap-4">
-            <Card title={`Ready to hand over (${ready.length})`}>
-              {ready.length === 0 ? (
-                <p className="text-14 text-ink-muted">Nothing ready yet.</p>
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {ready.map((o) => (
-                    <li key={o.id}>
-                      <button
-                        type="button"
-                        onClick={() => setPreview({ order: o, holeScanned: false })}
-                        className="flex w-full items-center gap-3 rounded-8 border border-[#ABEFC6] bg-tint-green px-4 py-3 text-left hover:border-[#75E0A7]"
-                      >
-                        <span className="font-mono text-24 font-semibold text-on-tint-green">{o.crate}</span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-14 font-medium text-ink">{runnerSummary(o)}</span>
-                          <span className="block text-12 text-ink-tertiary">
-                            {o.code} · ready {o.readyAt ? elapsed(o.readyAt, now) : ""} ago
-                          </span>
-                        </span>
-                        <Icon name="chevronRight" size={18} className="text-on-tint-green" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-
+              <Card>
+                <ScanInput label={scanLabel} onScan={onScan} disabled={busy || preview !== null} />
+              </Card>
+              <ResultBanner banner={banner} />
+              <DeskNow ready={ready} now={now} onOpen={openPreview} scan={null} />
+            </>
+          ) : (
+            <>
+              <DeskNow
+                ready={ready}
+                now={now}
+                onOpen={openPreview}
+                scan={<ScanInput big label={scanLabel} onScan={onScan} disabled={busy || preview !== null} />}
+              />
+              <ResultBanner banner={banner} />
+            </>
+          )}
+          <AlertCards
+            alerts={alerts}
+            now={now}
+            busy={busy}
+            onSeen={(a) => void alertAction(a, "alert-seen")}
+            onRelease={(a) => void alertAction(a, "alert-release")}
+          />
+          {statusLine}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <Card title={`Being picked (${picking.length})`}>
               {picking.length === 0 ? (
                 <p className="text-14 text-ink-muted">No orders being picked.</p>
@@ -449,10 +434,10 @@ export default function DeskStation({
                       <span className="w-16 font-mono text-16 font-semibold text-ink">{o.crate}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-14 text-ink">{runnerSummary(o)}</span>
-                        <span className="block text-12 text-ink-tertiary">
+                        <span className="block text-14 text-ink-tertiary">
                           {o.code} · {elapsed(o.createdAt, now)}
                         </span>
-                        {o.special && <span className="block text-12 text-on-tint-orange">{specialNote(o.special)}</span>}
+                        {o.special && <span className="block text-14 text-on-tint-orange">{specialNote(o.special)}</span>}
                       </span>
                       <span className="flex gap-1">
                         {o.tasks.map((t) => (
@@ -466,7 +451,7 @@ export default function DeskStation({
                         ))}
                       </span>
                       {canCancel && (
-                        <Button size="sm" variant="red" onClick={() => setCancelling(o)}>
+                        <Button className="h-11!" variant="red" onClick={() => setCancelling(o)}>
                           Cancel
                         </Button>
                       )}
@@ -490,7 +475,7 @@ export default function DeskStation({
               </Card>
             )}
           </div>
-        </div>
+        </>
       )}
 
       {preview && (
@@ -540,7 +525,7 @@ function RunnerRow({ r, checked, onToggle, disabled }: { r: DeskRunner; checked:
       <Checkbox checked={checked} onChange={onToggle} disabled={disabled || held(r)} ariaLabel={`Collect for ${r.name}`} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-14 font-medium text-ink">{r.name}</span>
-        <span className="block text-12 text-ink-tertiary">
+        <span className="block text-14 text-ink-tertiary">
           {/* A child runner (0049) collects a SUPERHERO BIB only. */}
           {[r.category, r.defaultItems.superhero ? "SUPERHERO BIB" : r.tshirt ? `T-shirt ${r.tshirt}` : "No T-shirt"].filter(Boolean).join(" · ")}
         </span>
@@ -557,13 +542,13 @@ function RunnerRow({ r, checked, onToggle, disabled }: { r: DeskRunner; checked:
                 {r.deskRemark}
               </span>
             ) : (
-              <span className="block text-12 text-ink-tertiary">Desk remark (closed by the support desk): {r.deskRemark}</span>
+              <span className="block text-14 text-ink-tertiary">Desk remark (closed by the support desk): {r.deskRemark}</span>
             ))}
           {r.savedKit && (
-            <span className="mt-1 block text-12 text-ink-secondary">Kit set by the support desk: {kitText(r.defaultItems)}</span>
+            <span className="mt-1 block text-14 text-ink-secondary">Kit set by the support desk: {kitText(r.defaultItems)}</span>
           )}
           {r.hasSpecialRemark && (
-            <span className="mt-1 block text-12 text-ink-tertiary">Has a special remark: a super user does it before the order is ready.</span>
+            <span className="mt-1 block text-14 text-ink-tertiary">Has a special remark: a super user does it before the order is ready.</span>
           )}
         </span>
       )}
@@ -592,10 +577,11 @@ export function NewOrderCard({
   const full = selected.length >= MAX_RUNNERS;
 
   return (
-    <Card
-      title="New order"
-      actions={
-        <Button size="sm" onClick={onClear}>
+    <NowCard
+      label="New order"
+      title="Check the runners"
+      aside={
+        <Button onClick={onClear} className="h-11!">
           Clear
         </Button>
       }
@@ -610,13 +596,13 @@ export function NewOrderCard({
       </ul>
 
       {lookup.group.length > 0 && (
-        <div className="mt-4">
+        <div>
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
             <p className="text-14 font-medium text-ink-secondary">
               Same booking{lookup.bookingCode ? ` (${lookup.bookingCode})` : ""}: tick who is being collected now
             </p>
             {eligible.length > 1 && (
-              <Button size="sm" onClick={() => onChange(eligible.slice(0, MAX_RUNNERS))} disabled={busy}>
+              <Button className="h-11!" onClick={() => onChange(eligible.slice(0, MAX_RUNNERS))} disabled={busy}>
                 Select all{eligible.length > MAX_RUNNERS ? ` (first ${MAX_RUNNERS})` : ""}
               </Button>
             )}
@@ -635,17 +621,78 @@ export function NewOrderCard({
         </div>
       )}
 
-      {full && <p className="mt-3 text-12 text-on-tint-orange">At most {MAX_RUNNERS} runners per order. Make a second order for the rest.</p>}
+      {full && <p className="text-14 text-on-tint-orange">At most {MAX_RUNNERS} runners per order. Make a second order for the rest.</p>}
 
-      <Button
-        variant="dark"
-        className="mt-4 h-12! w-full text-16!"
-        disabled={busy || selected.length === 0}
-        onClick={() => void onCreate()}
-      >
+      <Button variant="dark" className={NOW_BUTTON} disabled={busy || selected.length === 0} onClick={() => void onCreate()}>
         {busy ? "Creating…" : `Create order for ${selected.length} runner${selected.length === 1 ? "" : "s"}`}
       </Button>
-    </Card>
+    </NowCard>
+  );
+}
+
+/** "ready just now" under a minute, else "ready 2:10 ago". */
+function readyAgo(o: DeskOrder, now: number) {
+  if (!o.readyAt) return "";
+  return now - Date.parse(o.readyAt) < 60_000 ? "ready just now" : `ready ${elapsed(o.readyAt, now)} ago`;
+}
+
+/**
+ * The desk's Now card (docs/volunteer-now-card-design.md 3, Desk): the oldest ready order big, with the scan field
+ * (its pigeonhole label opens the handover); other ready orders as buttons. Nothing ready: the next runner's pass.
+ * scan null: under a New order, which has the scan field under it.
+ */
+export function DeskNow({
+  ready,
+  now,
+  onOpen,
+  scan,
+}: {
+  ready: DeskOrder[];
+  now: number;
+  onOpen: (o: DeskOrder) => void;
+  scan: ReactNode;
+}) {
+  // Oldest ready first: the runner who has waited longest is served first.
+  const sorted = [...ready].sort((a, b) => Date.parse(a.readyAt ?? a.createdAt) - Date.parse(b.readyAt ?? b.createdAt));
+  const first = sorted[0];
+  if (!first) {
+    return scan ? (
+      <NowCard label="Now" title="Scan the next runner's pass or BIB">
+        {scan}
+      </NowCard>
+    ) : null;
+  }
+  const rest = sorted.slice(1);
+  return (
+    <NowCard tone="done" label={`Ready to hand over · ${sorted.length}`}>
+      <button type="button" onClick={() => onOpen(first)} className="flex w-full items-center gap-4 text-left">
+        <span className="font-mono text-[56px] font-bold leading-[60px] text-on-tint-green">{first.crate}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-20 font-semibold text-ink">{runnerSummary(first)}</span>
+          <span className="block text-14 text-ink-secondary">
+            {first.code} · {readyAgo(first, now)}
+          </span>
+        </span>
+        <Icon name="chevronRight" size={22} className="shrink-0 text-on-tint-green" />
+      </button>
+      {scan && (
+        <>
+          <p className="text-18 font-semibold text-ink">Take the kit, then scan pigeonhole {first.crate}</p>
+          {scan}
+        </>
+      )}
+      {rest.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-14 text-ink-secondary">Also ready:</span>
+          {rest.map((o) => (
+            <Button key={o.id} onClick={() => onOpen(o)} className="h-11!">
+              <span className="font-mono font-semibold">{o.crate}</span>
+              {runnerSummary(o)}
+            </Button>
+          ))}
+        </div>
+      )}
+    </NowCard>
   );
 }
 

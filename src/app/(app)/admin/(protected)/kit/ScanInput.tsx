@@ -24,6 +24,7 @@ export default function ScanInput({
   placeholder = "Scan or type, then Enter",
   practice = false,
   pretend = null,
+  big = false,
 }: {
   label: string;
   /** Its answer sets the sound: true = accepted (beep), false = refused (low tone), nothing = no sound. */
@@ -37,6 +38,8 @@ export default function ScanInput({
   practice?: boolean;
   /** Practice runs: the dashed "Pretend scan" button for the code expected now, and "Try a wrong code". */
   pretend?: Pretend | null;
+  /** Inside a Now card (docs/volunteer-now-card-design.md 2): a 56 px field and camera button, a 16 px label. */
+  big?: boolean;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
@@ -76,7 +79,7 @@ export default function ScanInput({
           void submit(value);
         }}
       >
-        <label htmlFor={id} className="block text-14 font-medium text-ink-secondary">
+        <label htmlFor={id} className={`block font-medium text-ink-secondary ${big ? "text-16" : "text-14"}`}>
           {label}
         </label>
         <div className="mt-1.5 flex gap-2">
@@ -98,7 +101,7 @@ export default function ScanInput({
               inputMode="text"
               enterKeyHint="go"
               placeholder={placeholder}
-              className="h-12 w-full rounded-6 border border-line bg-white pl-12 pr-4 font-mono text-20 tracking-wide text-ink outline-hidden placeholder:font-sans placeholder:text-16 placeholder:tracking-normal placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent-soft disabled:cursor-not-allowed disabled:bg-surface-tertiary disabled:text-ink-muted"
+              className={`${big ? "h-14" : "h-12"} w-full rounded-6 border border-line bg-white pl-12 pr-4 font-mono text-20 tracking-wide text-ink outline-hidden placeholder:font-sans placeholder:text-16 placeholder:tracking-normal placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent-soft disabled:cursor-not-allowed disabled:bg-surface-tertiary disabled:text-ink-muted`}
             />
           </div>
           <button
@@ -107,7 +110,7 @@ export default function ScanInput({
             disabled={disabled}
             aria-label={`${label}: scan with camera`}
             title="Scan with camera"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-6 border border-dark bg-dark text-white hover:bg-ink disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-tertiary disabled:text-ink-disabled"
+            className={`flex ${big ? "h-14 w-14" : "h-12 w-12"} shrink-0 items-center justify-center rounded-6 border border-dark bg-dark text-white hover:bg-ink disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-tertiary disabled:text-ink-disabled`}
           >
             <Icon name="qr" size={22} />
           </button>

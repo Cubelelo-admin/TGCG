@@ -1,10 +1,11 @@
 "use client";
 
-import { Button, Card, EmptyState, Icon, StatusPill, TextField } from "@/components/ds";
+import { Button, Card, Icon, StatusPill } from "@/components/ds";
 import type { BinAlert, RefillRow, RefillSource, RestockBoard, StockBox } from "@/lib/expo";
 import { ITEM_NAME, type InvItem } from "@/lib/inventory-shared";
 import type { Pretend } from "../../../../v/practice/practice-codes";
 import ScanInput, { ResultBanner, type Alert } from "../ScanInput";
+import NowCard, { NOW_BUTTON } from "../NowCard";
 import type { ScanVerdict } from "../sound";
 import { elapsed } from "../time";
 
@@ -86,73 +87,138 @@ export function RestockView({
   const dest = box ? (box.item === "tshirt" ? `TS-${box.size ?? "?"}` : to) : null;
   const n = Number(qty);
   const mine = board.myLastRefill;
+  // The Now card (docs/volunteer-now-card-design.md 3, Restock): the box in hand, else the oldest alert, else all stocked.
+  const scanField = <ScanInput big label={label} onScan={onScan} disabled={busy} practice={practice} pretend={pretend} />;
+  const first = box ? null : (board.open[0] ?? null);
+  const firstBox = first ? (stockByCode.get(first.bin) ?? null) : null;
+  const src = first?.sources?.[0] ?? null;
+  const waited = first ? Math.max(0, Math.floor((serverNow - Date.parse(first.raisedAt)) / 1000)) : 0;
+  const urgent = first !== null && (waited >= URGENT_SECONDS || (firstBox !== null && firstBox.count === 0));
+  const others = box ? board.open : board.open.slice(1);
+  const what = box ? `${ITEM_NAME[box.item] ?? box.item}${box.size ? ` ${box.size}` : ""}` : "";
+
+  const nowCard = box ? (
+    <NowCard
+      label={`Refill · from ${box.code}`}
+      title={
+        dest ? (
+          <>
+            Put {what} into <span className="whitespace-nowrap font-mono">{dest}</span>
+          </>
+        ) : (
+          stack?.ask
+        )
+      }
+    >
+      <p className="text-16 text-ink-secondary">
+        {what} · {box.qtyLeft} left · {box.retail || box.item === "kit" ? "Retail" : "Corporate"}
+      </p>
+      {stack && !to && scanField}
+      {(!stack || to) && (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onRefill(n);
+          }}
+        >
+          <label htmlFor="restock-qty" className="text-16 font-medium text-ink">
+            How many?
+          </label>
+          <input
+            id="restock-qty"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={box.qtyLeft}
+            value={qty}
+            onChange={(e) => onQty(e.target.value)}
+            className="h-16 w-full rounded-8 border-2 border-dark bg-white px-4 text-32 font-semibold tabular-nums text-ink outline-hidden focus:ring-2 focus:ring-accent-soft"
+          />
+          <Button type="submit" variant="dark" disabled={busy || !qty} className={NOW_BUTTON}>
+            {qty ? `Refill ${qty}` : "Refill"}
+          </Button>
+          <Button type="button" onClick={() => onRefill(box.qtyLeft)} disabled={busy} className="h-12! w-full text-16!">
+            Whole box ({box.qtyLeft})
+          </Button>
+        </form>
+      )}
+      <button
+        type="button"
+        onClick={onClearBox}
+        disabled={busy}
+        className="min-h-11 self-center px-2 text-14 text-ink-tertiary underline disabled:opacity-50"
+      >
+        Wrong box? Clear {box.code}
+      </button>
+    </NowCard>
+  ) : first ? (
+    <NowCard
+      tone={urgent ? "urgent" : "ring"}
+      label={
+        <>
+          Refill · <span className="font-mono">{first.bin}</span>
+        </>
+      }
+      aside={
+        <p className="text-14 text-ink-secondary">
+          waiting{" "}
+          <span className={`font-semibold tabular-nums ${urgent ? "text-[#B42318]" : "text-ink"}`}>
+            {elapsed(first.raisedAt, serverNow)}
+          </span>
+        </p>
+      }
+      title={
+        firstBox ? (
+          src ? (
+            <>
+              Fetch box <span className="whitespace-nowrap font-mono">{src.code}</span>
+              {src.location ? <> from {src.location}</> : null}
+            </>
+          ) : (
+            "No box to refill from"
+          )
+        ) : (
+          <>
+            Refill BIB folder <span className="font-mono">{first.bin}</span>
+          </>
+        )
+      }
+    >
+      {firstBox && src && (
+        <p className="text-16 text-ink-secondary">
+          {src.qty} left in the box{src.open ? " (open)" : ""}
+          {src.retail ? "" : " · Corporate"} · {first.bin} has {firstBox.count}
+          {first.system ? "" : " · a picker found it empty"}
+        </p>
+      )}
+      {firstBox && !src && (
+        <p className="text-16 font-semibold text-[#B42318]">Tell the supervisor: no stock box is put away for {first.bin}.</p>
+      )}
+      {!firstBox && (
+        <Button variant="dark" onClick={() => onRefilled(first.bin)} disabled={busy} className={NOW_BUTTON}>
+          <Icon name="check" size={20} />
+          Refilled
+        </Button>
+      )}
+      {scanField}
+    </NowCard>
+  ) : (
+    <NowCard label="All bins stocked" title="Nothing to refill">
+      <p className="text-16 text-ink-secondary">A chime tells you when a box runs low or a picker flags a bin.</p>
+      {scanField}
+    </NowCard>
+  );
+
   return (
     <div className="flex flex-col gap-4">
-      <Card>
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-18 font-semibold text-ink">
-              {board.open.length === 0 ? "All bins stocked" : `${board.open.length} to refill`}
-            </p>
-            <p className="text-14 text-ink-tertiary">
-              T-shirts, kits, SUPERHERO BIBs: scan the stock box, then how many. BIB folders: scan the label after refilling.
-            </p>
-          </div>
-          {connError && <StatusPill tone="expired">Retrying</StatusPill>}
-        </div>
-        <div className="mt-4">
-          <ScanInput label={label} onScan={onScan} disabled={busy} practice={practice} pretend={pretend} />
-        </div>
-        {box && (
-          <div className="mt-3 rounded-12 border-2 border-dark p-3.5">
-            <p className="text-16 text-ink">
-              <span className="font-mono font-semibold">{box.code}</span> · {ITEM_NAME[box.item] ?? box.item}
-              {box.size ? ` ${box.size}` : ""} · {box.qtyLeft} left · {box.retail || box.item === "kit" ? "Retail" : "Corporate"}
-            </p>
-            <p className="mt-1 text-14 text-ink-secondary">
-              {dest ? (
-                <>
-                  → <span className="font-mono text-18 font-bold text-ink">{dest}</span>
-                </>
-              ) : (
-                stack?.ask
-              )}
-            </p>
-            {(!stack || to) && (
-              <form
-                className="mt-3 flex items-end gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  onRefill(n);
-                }}
-              >
-                <TextField
-                  label="How many"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={box.qtyLeft}
-                  value={qty}
-                  onChange={(e) => onQty(e.target.value)}
-                  className="w-28"
-                />
-                <Button type="submit" variant="dark" disabled={busy || !qty}>
-                  Refill
-                </Button>
-                <Button type="button" onClick={() => onRefill(box.qtyLeft)} disabled={busy}>
-                  Whole box ({box.qtyLeft})
-                </Button>
-              </form>
-            )}
-            <Button size="sm" className="mt-3" onClick={onClearBox} disabled={busy}>
-              <Icon name="undo" size={14} />
-              Clear {box.code}
-            </Button>
-          </div>
-        )}
-      </Card>
-
+      {nowCard}
       <ResultBanner banner={banner} />
+      {connError && (
+        <p>
+          <StatusPill tone="expired">Connection problem: retrying</StatusPill>
+        </p>
+      )}
 
       {mine && (
         <Card>
@@ -161,15 +227,15 @@ export function RestockView({
               <p className="mr-auto text-14 text-ink">
                 Take {mine.qty} back out of {mine.floor} and into {mine.box}?
               </p>
-              <Button variant="dark" size="sm" onClick={onUndo} disabled={busy}>
+              <Button className="h-11!" variant="dark" onClick={onUndo} disabled={busy}>
                 Yes, undo
               </Button>
-              <Button size="sm" onClick={() => onConfirmUndo(false)} disabled={busy}>
+              <Button className="h-11!" onClick={() => onConfirmUndo(false)} disabled={busy}>
                 Keep it
               </Button>
             </div>
           ) : (
-            <Button size="sm" onClick={() => onConfirmUndo(true)} disabled={busy}>
+            <Button className="h-11!" onClick={() => onConfirmUndo(true)} disabled={busy}>
               <Icon name="undo" size={14} />
               Undo: {mine.floor} +{mine.qty} from {mine.box}
             </Button>
@@ -177,24 +243,23 @@ export function RestockView({
         </Card>
       )}
 
-      {board.open.length === 0 ? (
-        <Card>
-          <EmptyState title="Nothing to refill. You'll hear a chime when a box runs low or a picker flags a bin." />
-        </Card>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {board.open.map((a) => (
-            <AlertRow
-              key={a.id}
-              alert={a}
-              box={stockByCode.get(a.bin) ?? null}
-              sources={a.sources}
-              serverNow={serverNow}
-              busy={busy}
-              onRefilled={() => onRefilled(a.bin)}
-            />
-          ))}
-        </ul>
+      {others.length > 0 && (
+        <div className="flex flex-col gap-3">
+          <p className="text-16 font-semibold text-ink">{box ? `To refill (${others.length})` : `Also low (${others.length})`}</p>
+          <ul className="flex flex-col gap-3">
+            {others.map((a) => (
+              <AlertRow
+                key={a.id}
+                alert={a}
+                box={stockByCode.get(a.bin) ?? null}
+                sources={a.sources}
+                serverNow={serverNow}
+                busy={busy}
+                onRefilled={() => onRefilled(a.bin)}
+              />
+            ))}
+          </ul>
+        </div>
       )}
 
       {stock.length > 0 && <StockCard stock={stock} />}
@@ -228,7 +293,7 @@ function RecentCard({ refills, cleared }: { refills: RefillRow[]; cleared: BinAl
               </span>
               {r.undone && <span className="ml-1.5 text-ink-muted">(undone)</span>}
             </span>
-            <span className="shrink-0 text-12 text-ink-tertiary">{time(r.at)}</span>
+            <span className="shrink-0 text-14 text-ink-tertiary">{time(r.at)}</span>
           </li>
         ))}
       </ul>
@@ -284,7 +349,7 @@ function AlertRow({
       {box &&
         (sources && sources.length > 0 ? (
           <div className="mt-2.5">
-            <p className="text-12 font-semibold uppercase tracking-wide text-ink-tertiary">Take from:</p>
+            <p className="text-14 font-semibold uppercase tracking-wide text-ink-tertiary">Take from:</p>
             <ul className="mt-1 flex flex-col gap-0.5">
               {sources.map((s) => (
                 <li key={s.code} className="text-14 text-ink">
@@ -323,7 +388,7 @@ export function StockCard({ stock, title = "Stock" }: { stock: StockBox[]; title
           );
         })}
       </ul>
-      <p className="mt-2 text-12 text-ink-muted">Red = below the refill level{levels(stock)}.</p>
+      <p className="mt-2 text-14 text-ink-muted">Red = below the refill level{levels(stock)}.</p>
     </Card>
   );
 }

@@ -104,7 +104,7 @@ export default function PackingList({
         </Button>
         {fileName && <span className="text-14 text-ink-secondary">{fileName}</span>}
       </div>
-      <p className="-mt-2 text-12 text-ink-muted">
+      <p className="-mt-2 text-14 text-ink-muted">
         CSV or Excel. Header row: item, size, qty (per box), boxes, ref (the supplier&apos;s box number, optional). A carton
         of mixed sizes is one row per size.
       </p>

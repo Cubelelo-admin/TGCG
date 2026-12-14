@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Card, Icon, TextField } from "@/components/ds";
+import { Button, Card, Icon } from "@/components/ds";
 import type { InvItemSetup } from "@/lib/inventory";
 import { fmt, retailRow, type KitBuild, type RetailBoard } from "@/lib/inventory-shared";
 import { ResultBanner, alertFrom, type Alert } from "../ScanInput";
+import NowCard, { NowField } from "../NowCard";
 import { postInventory } from "../inventory-client";
 import { buzz } from "../expo-client";
 import { MadeList, REPRINT_WHERE, WIDE_GRID } from "./InboundViews";
@@ -141,13 +142,9 @@ function StartBuild({ retail, busy, act, onStart }: { retail: RetailBoard; busy:
   const valid = n !== null && n >= 1 && n <= 5000;
 
   return (
-    <Card>
-      <p className="text-16 text-ink">
-        Kits: <span className="font-semibold tabular-nums">{fmt(kit?.have ?? 0)}</span> made of{" "}
-        <span className="font-semibold tabular-nums">{fmt(kit?.need ?? 0)}</span> needed
-      </p>
+    <NowCard label="Make kits" title={`${fmt(kit?.have ?? 0)} made of ${fmt(kit?.need ?? 0)} needed`}>
       <form
-        className="mt-4 flex flex-wrap items-end gap-2"
+        className="flex flex-wrap items-end gap-2"
         onSubmit={async (e) => {
           e.preventDefault();
           if (!valid) return;
@@ -156,16 +153,16 @@ function StartBuild({ retail, busy, act, onStart }: { retail: RetailBoard; busy:
           if (res?.ok) setQty("");
         }}
       >
-        <TextField label="How many kits?" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} className="w-36" />
-        <Button type="submit" variant="dark" className="h-10!" disabled={busy || !valid}>
-          <Icon name="kit" size={16} />
+        <NowField label="How many kits?" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} className="w-36" />
+        <Button type="submit" variant="dark" className="h-11! px-5! text-16!" disabled={busy || !valid}>
+          <Icon name="kit" size={18} />
           Start
         </Button>
       </form>
-      <p className="mt-2 text-12 text-ink-muted">
+      <p className="text-14 text-ink-muted">
         Each kit takes a bag, a bottle, a napkin and a bib clip set, from Retail boxes that are put away.
       </p>
-    </Card>
+    </NowCard>
   );
 }
 
@@ -188,7 +185,7 @@ function OpenBuilds({ retail, busy, act }: { retail: RetailBoard; busy: boolean;
                 <span className="ml-auto flex flex-wrap items-center gap-2">
                   <span className="text-14 text-ink">Put everything from {b.code} back?</span>
                   <Button
-                    size="sm"
+                    className="h-11!"
                     variant="red"
                     disabled={busy}
                     onClick={async () => {
@@ -198,12 +195,12 @@ function OpenBuilds({ retail, busy, act }: { retail: RetailBoard; busy: boolean;
                   >
                     Yes, cancel
                   </Button>
-                  <Button size="sm" disabled={busy} onClick={() => setAsking(null)}>
+                  <Button className="h-11!" disabled={busy} onClick={() => setAsking(null)}>
                     Keep it
                   </Button>
                 </span>
               ) : (
-                <Button size="sm" className="ml-auto" disabled={busy} onClick={() => setAsking(b.id)}>
+                <Button className="h-11! ml-auto" disabled={busy} onClick={() => setAsking(b.id)}>
                   Cancel
                 </Button>
               )}

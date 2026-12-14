@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, Icon, TextField } from "@/components/ds";
+import { Button, Icon } from "@/components/ds";
 import type { InvItemSetup } from "@/lib/inventory";
 import { ITEM_NAME, KIT_PARTS, fmt, type KitBuild, type KitPart } from "@/lib/inventory-shared";
 import type { Pretend } from "../../../../v/practice/practice-codes";
 import ScanInput from "../ScanInput";
+import NowCard, { NOW_BUTTON, NowField } from "../NowCard";
 import { int, type Jobs } from "./InboundViews";
 
 /**
@@ -66,13 +67,26 @@ export function OpenBuild({
   }
 
   return (
-    <Card>
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-18 font-semibold text-ink">
+    // The Now card (docs/volunteer-now-card-design.md 3, Inbound): what the build needs next.
+    <NowCard
+      label={
+        <>
           <span className="font-mono">{build.code}</span> · {fmt(build.qty)} {build.qty === 1 ? "kit" : "kits"}
-        </p>
-      </div>
-      <ul className="mt-3 divide-y divide-line-secondary">
+        </>
+      }
+      title={
+        allIn ? (
+          "All parts in: pick the kit box size"
+        ) : src ? (
+          <>
+            Take from <span className="whitespace-nowrap font-mono">{src.code}</span>: how many?
+          </>
+        ) : (
+          "Scan a Retail box (SB-…)"
+        )
+      }
+    >
+      <ul className="divide-y divide-line-secondary">
         {KIT_PARTS.map((p: KitPart) => {
           const done = build.counts[p] >= build.qty;
           return (
@@ -88,8 +102,9 @@ export function OpenBuild({
       </ul>
 
       {!allIn && (
-        <div className="mt-4">
+        <div>
           <ScanInput
+            big
             label="Scan a Retail box (SB-…)"
             practice={practice}
             pretend={pretend}
@@ -113,9 +128,9 @@ export function OpenBuild({
                   void add(int(qty));
                 }}
               >
-                <TextField label="How many" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} className="w-28" />
+                <NowField label="How many" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} className="w-28" />
                 {weighs && (
-                  <TextField
+                  <NowField
                     label={`Weight (g) · 1 = ${weigh!.unitG} g`}
                     inputMode="decimal"
                     value={grams}
@@ -123,27 +138,27 @@ export function OpenBuild({
                     className="w-40"
                   />
                 )}
-                <Button type="submit" variant="dark" className="h-10!" disabled={busy || int(qty) === null}>
+                <Button type="submit" variant="dark" className="h-11! px-5! text-16!" disabled={busy || int(qty) === null}>
                   Add
                 </Button>
                 {take > 0 && (
-                  <Button type="button" className="h-10!" disabled={busy} onClick={() => void add(take)}>
+                  <Button type="button" className="h-11! text-16!" disabled={busy} onClick={() => void add(take)}>
                     {take === src.qtyLeft ? `Take all ${fmt(take)}` : `Take ${fmt(take)}`}
                   </Button>
                 )}
               </form>
-              {weighs && <p className="mt-1 text-12 text-ink-muted">Weigh them too: the scale checks your count.</p>}
+              {weighs && <p className="mt-1 text-14 text-ink-muted">Weigh them too: the scale checks your count.</p>}
             </div>
           )}
         </div>
       )}
 
       {allIn && (
-        <div className="mt-4">
+        <div>
           <p className="mb-1.5 text-14 font-medium text-ink-secondary">Kit box size</p>
           <div className="flex flex-wrap items-center gap-2">
             {presets.map((p) => (
-              <Button key={p} variant={l === p ? "dark" : "outline"} onClick={() => setLot(String(p))} className="min-w-14">
+              <Button key={p} variant={l === p ? "dark" : "outline"} onClick={() => setLot(String(p))} className="h-11! min-w-14 text-16!">
                 {p}
               </Button>
             ))}
@@ -153,12 +168,12 @@ export function OpenBuild({
               placeholder={presets.length ? "Other" : "Kits per box"}
               value={presets.includes(l ?? -1) ? "" : lot}
               onChange={(e) => setLot(e.target.value)}
-              className="h-9 w-28 rounded-6 border border-line bg-white px-3 text-14 tabular-nums text-ink"
+              className="h-11 w-28 rounded-6 border border-line bg-white px-3 text-16 tabular-nums text-ink"
             />
           </div>
           <Button
             variant="dark"
-            className="mt-3 h-12! w-full text-16!"
+            className={`mt-3 ${NOW_BUTTON}`}
             disabled={busy || !station || boxes === null}
             onClick={async () => {
               const res = await act({ action: "kit-build-finish", buildId: build.id, lot: l, station });
@@ -180,8 +195,8 @@ export function OpenBuild({
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line-secondary pt-3">
-        <Button size="sm" disabled={busy || build.lines.length === 0} onClick={() => void act({ action: "kit-build-undo", buildId: build.id })}>
+      <div className="flex flex-wrap items-center gap-2 border-t border-line-secondary pt-3">
+        <Button className="h-11!" disabled={busy || build.lines.length === 0} onClick={() => void act({ action: "kit-build-undo", buildId: build.id })}>
           <Icon name="undo" size={14} />
           Undo last
         </Button>
@@ -189,7 +204,7 @@ export function OpenBuild({
           <>
             <span className="text-14 text-ink">Put everything from {build.code} back?</span>
             <Button
-              size="sm"
+              className="h-11!"
               variant="red"
               disabled={busy}
               onClick={async () => {
@@ -199,18 +214,18 @@ export function OpenBuild({
             >
               Yes, cancel
             </Button>
-            <Button size="sm" disabled={busy} onClick={() => setAsking(false)}>
+            <Button className="h-11!" disabled={busy} onClick={() => setAsking(false)}>
               Keep it
             </Button>
           </>
         ) : (
-          <Button size="sm" disabled={busy} onClick={() => setAsking(true)}>
+          <Button className="h-11!" disabled={busy} onClick={() => setAsking(true)}>
             Cancel build
           </Button>
         )}
       </div>
       {build.lines.length > 0 && (
-        <ul className="mt-3 text-12 text-ink-tertiary">
+        <ul className="text-14 text-ink-tertiary">
           {build.lines.slice(0, 5).map((ln, i) => (
             <li key={i}>
               +{fmt(ln.qty)} × {ITEM_NAME[ln.item]} from <span className="font-mono">{ln.stock}</span>
@@ -218,6 +233,6 @@ export function OpenBuild({
           ))}
         </ul>
       )}
-    </Card>
+    </NowCard>
   );
 }

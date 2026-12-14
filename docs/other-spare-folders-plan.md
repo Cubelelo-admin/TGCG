@@ -563,13 +563,13 @@ function FolderSettings({
 
 ## Task 8: Commit and push (after the user's yes)
 
-- [ ] **Step 1:** `git fetch`, then commit:
+- [x] **Step 1:** `git fetch`, then commit:
   - 0062 and its test;
   - `src/lib/inventory.ts`, the inventory route, `inventory/page.tsx`, `inventory/StorageTab.tsx`, `labels/page.tsx`;
   - `docs/other-spare-folders-design.md`, `docs/other-spare-folders-plan.md`, `docs/readable-labels-plan.md`.
 
   The message ends with the Co-Authored-By line. Rebase onto `origin/main` if it moved, then push.
-- [ ] **Step 2:** wait for the Vercel deploy to be READY. Live check: Inventory → Storage → BIB folders shows the spares and the new button, with no console errors.
+- [x] **Step 2:** wait for the Vercel deploy to be READY. Live check: Inventory → Storage → BIB folders shows the spares and the new button, with no console errors.
 
 ## Task 9: The user's checks
 
@@ -599,3 +599,4 @@ function FolderSettings({
 | 13 Dec 2026 | Tasks 1–2 | test failed first (column missing); with 0062: `TEST REPORT: 0 failed` (26 checks) on PGlite; ad hoc: a paid BIB 30005 fills BF-30001-30100 (1 BIB, 1 corporate, Other, listed once); 0047, 0054, 0061 tests 0 failed; 0046 test 2 failed (order box and manifest print), the same without 0062 and in the earlier baseline (by design since 0047); LF |
 | 13 Dec 2026 | Tasks 3–5 | tsc, eslint clean on all 5 files; LF (inventory.ts and labels/page.tsx were CRLF after the rebase, written back LF); `next build --webpack` exit 0; before 0062 on production (localhost, read only): 58 folders as before, button "Numbers per folder: 100 · Spare Other folders: 3", help text right, panel shows both fields with Save disabled (Cancel only), no console errors |
 | 14 Dec 2026 | Tasks 6–7 | the user ran 0062 and its test on production: `TEST REPORT: 0 failed`; read only: setting 3, 60 folders (58 + BF-30101-30200 and BF-30201-30300 empty; BF-30001-30100 holds the 3 rehearsal runners), nothing put away, no test0062 rows left; localhost (read only): Inventory BIB folders 60, the 2 empty ones tagged Spare, button "Numbers per folder: 100 · Spare Other folders: 3"; Labels → BIB folders → A6: 60 labels (57 race + 3 Other; the plan's 61 was wrong, the 58 before 0062 already held BF-30001-30100; it stays 60 after the cleanup), none past the box, Other ones read "Other"; no console errors |
+| 14 Dec 2026 | Task 8 | PUSHED dad0941; Vercel deploy Ready; live www.tgcg.run Inventory → BIB folders: 60, the 2 empty Other folders tagged Spare, button "Numbers per folder: 100 · Spare Other folders: 3", no console errors |

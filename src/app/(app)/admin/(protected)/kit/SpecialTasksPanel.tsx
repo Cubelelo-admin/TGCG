@@ -5,6 +5,7 @@ import { Button, Card, Modal, StatusPill } from "@/components/ds";
 import type { RunnerItems, SpecialTask } from "@/lib/expo";
 import InlineConfirm from "@/components/InlineConfirm";
 import { ResultBanner, alertFrom, type Alert } from "./ScanInput";
+import NowCard from "./NowCard";
 import ItemEditor, { cleanItems, itemsSummary } from "./ItemEditor";
 import { chime, elapsed, postExpo, usePoll } from "./expo-client";
 
@@ -19,6 +20,7 @@ export default function SpecialTasksPanel({
   me,
   isAdmin,
   readOnly = false,
+  onScreen = false,
 }: {
   eventId: string;
   /** The signed-in email, to tell my tasks from others'. */
@@ -26,6 +28,11 @@ export default function SpecialTasksPanel({
   isAdmin: boolean;
   /** View on the Support desk (0058): the list without Take, Edit order, Mark done or Release. */
   readOnly?: boolean;
+  /**
+   * The volunteer app (docs/volunteer-now-card-design.md 2): nothing at 0, for admins too; with tasks, the orange Now
+   * card. The Support desk leaves it off and keeps its card with "No special tasks waiting".
+   */
+  onScreen?: boolean;
 }) {
   const [tasks, setTasks] = useState<SpecialTask[] | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -59,11 +66,11 @@ export default function SpecialTasksPanel({
     return res.ok;
   }
 
-  // Volunteers only see the panel when there is something to do; admins always.
-  if (!tasks || (tasks.length === 0 && !isAdmin)) return null;
+  // Volunteers only see the panel when there is something to do; admins too, except in the volunteer app (onScreen).
+  if (!tasks || (tasks.length === 0 && (!isAdmin || onScreen))) return null;
 
-  return (
-    <Card title={`Special tasks (${tasks.length})`} className="mb-4 border-[#FEDF89]!">
+  const body = (
+    <>
       <ResultBanner banner={banner} onDismiss={() => setBanner(null)} className="mb-3" />
       {tasks.length === 0 ? (
         <p className="text-14 text-ink-muted">No special tasks waiting.</p>
@@ -79,7 +86,7 @@ export default function SpecialTasksPanel({
                   <span className="text-14 text-ink-secondary">
                     {t.order.code} · desk {t.order.station}
                   </span>
-                  <span className="text-12 text-ink-tertiary">waiting {elapsed(t.queuedAt, now + offset)}</span>
+                  <span className="text-14 text-ink-tertiary">waiting {elapsed(t.queuedAt, now + offset)}</span>
                   <span className="ml-auto">
                     {t.status === "accepted" ? (
                       <StatusPill tone={mineTask ? "info" : "pending"}>{mineTask ? "Yours" : `With ${t.takenBy ?? "someone"}`}</StatusPill>
@@ -123,13 +130,13 @@ export default function SpecialTasksPanel({
                 ) : (
                   <div className="mt-3 flex flex-wrap gap-2">
                     {t.status === "queued" && (
-                      <Button variant="dark" size="sm" disabled={busy !== null} onClick={() => void act(`take:${t.id}`, { action: "special-take", taskId: t.id })}>
+                      <Button className="h-11!" variant="dark" disabled={busy !== null} onClick={() => void act(`take:${t.id}`, { action: "special-take", taskId: t.id })}>
                         Take
                       </Button>
                     )}
                     {canWork && (
                       <Button
-                        size="sm"
+                        className="h-11!"
                         disabled={busy !== null}
                         onClick={() =>
                           setEditing({ task: t, items: Object.fromEntries(t.runners.map((r) => [r.registrationId, r.items])) })
@@ -140,8 +147,8 @@ export default function SpecialTasksPanel({
                     )}
                     {canWork && (
                       <Button
+                        className="h-11!"
                         variant="dark"
-                        size="sm"
                         disabled={busy !== null}
                         onClick={() => setConfirmDone(t.id)}
                       >
@@ -149,7 +156,7 @@ export default function SpecialTasksPanel({
                       </Button>
                     )}
                     {t.status === "accepted" && canWork && (
-                      <Button size="sm" disabled={busy !== null} onClick={() => void act(`rel:${t.id}`, { action: "special-release", taskId: t.id })}>
+                      <Button className="h-11!" disabled={busy !== null} onClick={() => void act(`rel:${t.id}`, { action: "special-release", taskId: t.id })}>
                         Release
                       </Button>
                     )}
@@ -195,6 +202,18 @@ export default function SpecialTasksPanel({
           />
         </Modal>
       )}
+    </>
+  );
+  if (onScreen) {
+    return (
+      <NowCard tone="ring" label={`Special tasks · ${tasks.length}`} title="An order needs something extra" className="mb-4">
+        {body}
+      </NowCard>
+    );
+  }
+  return (
+    <Card title={`Special tasks (${tasks.length})`} className="mb-4 border-[#FEDF89]!">
+      {body}
     </Card>
   );
 }

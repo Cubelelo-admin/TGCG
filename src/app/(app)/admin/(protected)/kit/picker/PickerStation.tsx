@@ -9,6 +9,7 @@ import { closeNotifications, onPush, type PushScope } from "@/lib/push-client";
 import { DEFAULT_SIREN_AFTER_S } from "@/lib/alerts-shared";
 import { PICKER_ITEMS, isCorpItem, itemNoun } from "@/lib/corporate-shared";
 import TaskScreen from "./TaskScreen";
+import PickerHome from "./PickerHome";
 import CorporateTask from "./CorporateTask";
 import { itemCount } from "./steps";
 
@@ -290,36 +291,45 @@ export default function PickerStation({
     );
   }
 
+  const itemsLine = isVolunteer
+    ? mySpecialties.length > 0
+      ? `Your items: ${mySpecialties.map((k) => KIND_LABEL[k]).join(", ")}`
+      : "Ask the supervisor for your items"
+    : mySpecialties.length > 0
+      ? `You pick: ${mySpecialties.map((k) => KIND_LABEL[k]).join(", ")}`
+      : "Tick what you pick below";
+
+  // Between tasks (docs/volunteer-now-card-design.md 3, Picker): the Now card first, then Pause and the items.
   return (
     <div className="flex flex-col gap-4">
       <ResultBanner banner={note} onDismiss={() => setNote(null)} />
-      <Card>
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-18 font-semibold text-ink">{active ? "You're active" : "You're paused"}</p>
-            <p className="text-14 text-ink-tertiary">
-              {active
-                ? task
-                  ? "Finish this task to get the next one."
-                  : `Waiting for a task · ${state.queued} in the queue`
-                : "Tap Start to receive tasks."}
-            </p>
-          </div>
-          {active ? (
-            // With an offer on screen, Pause hands it back (0032).
-            <Button onClick={() => setActive(false)} disabled={busy} className="h-12! px-5!">
-              Pause
-            </Button>
-          ) : (
-            <Button variant="green" onClick={() => setActive(true)} disabled={busy || mySpecialties.length === 0} className="h-12! px-6! text-16!">
-              Start
-            </Button>
-          )}
-        </div>
-        <div className="mt-4 border-t border-line-secondary pt-3">
-          {isVolunteer ? (
+      <ResultBanner banner={banner} />
+      <PickerHome
+        active={active}
+        queued={state.queued}
+        offer={
+          task?.status === "offered" ? (
+            <OfferCard
+              task={task}
+              // An expo task's kind is an expo item; only a corporate task can be a SUPERHERO BIB (0049).
+              notMine={!task.corp && !(mySpecialties as readonly string[]).includes(task.kind)}
+              ringingFor={ringingFor(task.offeredAt, now + offset)}
+              busy={busy}
+              onAccept={() => act({ action: "accept", taskId: task.id }, "done", "Accepted")}
+              onDecline={() => act({ action: "decline", taskId: task.id }, "note")}
+            />
+          ) : null
+        }
+        busy={busy}
+        canStart={mySpecialties.length > 0}
+        itemsLine={itemsLine}
+        connError={connError}
+        onStart={() => setActive(true)}
+        onPause={() => setActive(false)}
+        items={
+          isVolunteer ? (
             <>
-              <p className="mb-2 text-12 font-medium uppercase tracking-wide text-ink-tertiary">Your items</p>
+              <p className="mb-2 text-14 font-medium uppercase tracking-wide text-ink-tertiary">Your items</p>
               {mySpecialties.length > 0 ? (
                 <>
                   <div className="flex flex-wrap gap-2">
@@ -329,9 +339,7 @@ export default function PickerStation({
                       </StatusPill>
                     ))}
                   </div>
-                  <p className="mt-2 text-12 text-ink-muted">
-                    Set by the supervisor. A task waiting over 90 s can go to anyone free.
-                  </p>
+                  <p className="mt-2 text-14 text-ink-muted">Set by the supervisor. A task waiting over 90 s can go to anyone free.</p>
                 </>
               ) : (
                 <ResultBanner
@@ -341,7 +349,7 @@ export default function PickerStation({
             </>
           ) : (
             <>
-              <p className="mb-2 text-12 font-medium uppercase tracking-wide text-ink-tertiary">I pick</p>
+              <p className="mb-2 text-14 font-medium uppercase tracking-wide text-ink-tertiary">I pick</p>
               <div className="flex flex-wrap gap-4">
                 {ALL_KINDS.map((k) => (
                   <Checkbox
@@ -358,32 +366,11 @@ export default function PickerStation({
                   />
                 ))}
               </div>
-              <p className="mt-2 text-12 text-ink-muted">
-                Admin preview: tick items to test. A task waiting over 90 s can go to anyone free.
-              </p>
+              <p className="mt-2 text-14 text-ink-muted">Admin preview: tick items to test. A task waiting over 90 s can go to anyone free.</p>
             </>
-          )}
-        </div>
-        {connError && (
-          <p className="mt-3">
-            <StatusPill tone="expired">Connection problem: retrying</StatusPill>
-          </p>
-        )}
-      </Card>
-
-      <ResultBanner banner={banner} />
-
-      {task?.status === "offered" && (
-        <OfferCard
-          task={task}
-          // An expo task's kind is an expo item; only a corporate task can be a SUPERHERO BIB (0049).
-          notMine={!task.corp && !(mySpecialties as readonly string[]).includes(task.kind)}
-          ringingFor={ringingFor(task.offeredAt, now + offset)}
-          busy={busy}
-          onAccept={() => act({ action: "accept", taskId: task.id }, "done", "Accepted")}
-          onDecline={() => act({ action: "decline", taskId: task.id }, "note")}
-        />
-      )}
+          )
+        }
+      />
     </div>
   );
 }
@@ -426,7 +413,7 @@ export function OfferCard({
         {corp ? (
           // A corporate task (0047): the company, the item and the order, with how many are due.
           <div className="min-w-0">
-            <p className="flex flex-wrap items-center gap-2 text-12 font-medium text-on-tint-orange">
+            <p className="flex flex-wrap items-center gap-2 text-14 font-medium text-on-tint-orange">
               <span className="uppercase tracking-wide">New corporate task</span>
               {/* 0048 (choice N): a short's top-up went into this task. */}
               {corp.topup && <StatusPill tone="info">Top-up</StatusPill>}
@@ -442,14 +429,14 @@ export function OfferCard({
           </div>
         ) : (
           <div>
-            <p className="text-12 font-medium uppercase tracking-wide text-on-tint-orange">New task · {task.orderCode}</p>
+            <p className="text-14 font-medium uppercase tracking-wide text-on-tint-orange">New task · {task.orderCode}</p>
             <p className="mt-1 text-32 font-semibold text-ink">{itemCount(task.kind, count)}</p>
             <p className="mt-1 text-14 text-ink-secondary">From {task.bins.map((b) => b.code).join(", ")}</p>
           </div>
         )}
         <div className="text-right">
           <p className={`text-32 font-semibold tabular-nums ${ringingFor >= 60 ? "text-[#D92D20]" : "text-ink"}`}>{mmss(ringingFor)}</p>
-          <p className="text-12 text-ink-tertiary">Ringing</p>
+          <p className="text-14 text-ink-tertiary">Ringing</p>
         </div>
       </div>
       {notMine && (
