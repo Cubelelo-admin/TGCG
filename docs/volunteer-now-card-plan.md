@@ -1155,7 +1155,7 @@ Each screen is checked in a 390 × 844 frame (an iframe on a localhost page, as 
   - Create with the chips wrapping and Make stuck to the bottom at 390 px;
   - Put away "1 of 2" then "2 of 2";
   - the kit build Now card.
-- [ ] **Step 7: laptop width and other pages:**
+- [x] **Step 7: laptop width and other pages:** (Support desk checked 2026-12-14 on localhost at /admin/expo?tab=support: Special tasks (0) card with "No special tasks waiting.", Search / Remarks / Recent changes open, no console errors)
   - the Inventory page's Create (wide, Make in the form);
   - the Support desk's special tasks card (unchanged, with its empty text);
   - no console errors anywhere.
@@ -1163,13 +1163,13 @@ Each screen is checked in a 390 × 844 frame (an iframe on a localhost page, as 
 
 ## Task 12: Commit and push
 
-- [ ] **Step 1:** ask the user. With their yes, `git fetch`, then commit:
+- [x] **Step 1:** ask the user. With their yes, `git fetch`, then commit:
   - the code files;
   - `docs/volunteer-now-card-design.md` and `docs/volunteer-now-card-plan.md`;
   - the Task 8 ticks in `docs/other-spare-folders-plan.md`.
 
   The message is one line describing the change, then the Co-Authored-By line. Rebase onto any new commits and push.
-- [ ] **Step 2:** wait for the Vercel deploy to be READY. Live check on www.tgcg.run: `/v?as=picker` and `/v?as=restock` show the Now card first, with no console errors.
+- [x] **Step 2:** wait for the Vercel deploy to be READY. Live check on www.tgcg.run: `/v?as=picker` and `/v?as=restock` show the Now card first, with no console errors.
 
 ## Task 13: The user's phone check
 
@@ -1203,3 +1203,4 @@ Each screen is checked in a 390 × 844 frame (an iframe on a localhost page, as 
 | 14 Dec 2026 | Plan written | APPROVED by the user |
 | 14 Dec 2026 | Tasks 1-10 | Built. tsc, eslint (kit/ and v/) clean; `next build --webpack` EXIT 0; every changed file LF. Additions while building: `NowField` in NowCard.tsx (a 44 px field with a 14 px label, for the five inbound number fields: the Dock TextField is 36 px and admin-wide); TaskCamera's camera-off button 44 px; the desk's "turns Ready on the right" became "at the top" (DeskStation + practice); the desk practice's step 2 hint says booking family show under the runner (another pass replaces the order, it does not add); Put away's scan labels name the codes (SB-/BF-, LOC-) instead of repeating the title; codes in Now card titles stay on one line; Add / Take / Start 44 px to line up with the fields. |
 | 14 Dec 2026 | Task 11 | Steps 1-6 and 8 PASSED on localhost (390 px frames, admin, practice overlays only): idle screens of all five roles with the Now card first, no Special tasks (0), no sideways scrolling; every practice run end to end (picker 8 steps, desk 6, handover 8 incl. bottom-bar part question, restock 4, inbound 10). Fixed: the BIB folder code in the restock title broke mid-code (break-all dropped). Step 7: the Inventory page's wide Create keeps Make in the form; /admin/expo, /admin/kit/picker, /admin/labels render 200. The Support desk (/admin/expo/support) could not be checked: the dev server's compile worker fails on any page not compiled before (Jest worker exceptions; also on a 404), pages compiled earlier render; `next build` compiled it, and with onScreen off the panel is the same Card as before. Step 8: kit_log has 0 rows in the last 3 hours. |
+| 14 Dec 2026 | Task 12 | PUSHED 5175f32; Vercel deploy READY (www.tgcg.run); live /v as picker, restock and desk at 390 px: Now card first, no Special tasks (0), no sideways scrolling, no console errors. |
