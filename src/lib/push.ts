@@ -67,8 +67,19 @@ async function sendAll(sends: Send[]): Promise<Outcome[]> {
   return outcomes;
 }
 
+/**
+ * In-process guard (14 Dec review, item 7): every poll and battery report asks for a sweep, about 15 a second with 40
+ * phones. The SQL throttle answers most of them with nothing, but each is still a round trip. One server instance
+ * asks at most once a second per event; the SQL's 2 s decides the real pace, so a ring waits at most ~1 s more.
+ */
+const SWEEP_GAP_MS = 1000;
+const lastSweep = new Map<string, number>();
+
 /** The poll sweep. Never throws: it runs in `after()`. Before 0053 is applied the RPC is missing and it does nothing. */
 export async function pushSweep(eventId: string) {
+  const now = Date.now();
+  if (now - (lastSweep.get(eventId) ?? 0) < SWEEP_GAP_MS) return;
+  lastSweep.set(eventId, now);
   try {
     const { data, error } = await createServiceClient().rpc("kit_push_sweep", { p_event_id: eventId });
     if (error) {
