@@ -8,6 +8,8 @@ import { PretendScan, REFUSED_ALERT, ResultBanner, isTouchFirst, type Alert } fr
 import { buzz, scanRefused, scanSound } from "../sound";
 import { fromPractice, isPracticeCode, type Pretend } from "../../../../v/practice/practice-codes";
 import TaskCamera from "./TaskCamera";
+import { deskOf } from "@/lib/codes";
+import DeskTag from "../DeskTag";
 import { cameraLine, currentStep, progress, takeWhat, taskSteps, type Step } from "./steps";
 
 // "Camera off" is remembered on this phone (localStorage), read through useSyncExternalStore.
@@ -252,6 +254,7 @@ function StepCard({
           <p className="mt-1.5 text-18 font-semibold text-ink">Drop everything in pigeonhole</p>
           {/* One exception to the Dock type scale: read at arm's length while carrying the items. */}
           <p className="my-1 break-all font-mono text-[56px] font-bold leading-[62px] text-on-tint-green">{task.crate ?? "—"}</p>
+          {task.crate && deskOf(task.crate) && <DeskTag station={deskOf(task.crate)!} className="mb-1" />}
           <p className="text-16 text-ink-secondary">Then scan its label to finish.</p>
         </section>
         {scanner}
@@ -299,7 +302,10 @@ function StepCard({
         )}
         {step.type === "open" && (
           <>
-            <p className="text-14 font-semibold uppercase tracking-wide text-ink-tertiary">Go to bin</p>
+            <p className="text-14 font-semibold uppercase tracking-wide text-ink-tertiary">
+              {bin.path ? "Go to BIB file" : "Go to bin"}
+            </p>
+            {bin.path && <BibPath path={bin.path} file={bin.code} />}
             <p className="break-all font-mono text-36 font-bold text-ink">{bin.code}</p>
             <p className="mt-2 text-14 text-ink-secondary">Scan its label to open it.</p>
           </>
@@ -353,5 +359,17 @@ function StepCard({
         </div>
       )}
     </>
+  );
+}
+
+/** Where a BIB file is (0063): "BIB → BIB-2 → FA-12", or a warning when it isn't in a BIB box yet. */
+function BibPath({ path, file }: { path: { location: string | null; box: string | null }; file: string }) {
+  if (!path.box && !path.location) {
+    return <p className="mt-0.5 text-16 font-semibold text-[#B54708]">Not put away yet: ask the BIB lead</p>;
+  }
+  return (
+    <p className="mt-0.5 text-18 font-semibold text-ink">
+      {path.location ?? "?"} → {path.box ?? "no BIB box"} → {file}
+    </p>
   );
 }

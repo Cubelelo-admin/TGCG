@@ -18,20 +18,20 @@ import PracticeLabel from "./PracticeLabel";
 
 /*
  * The inbound practice (docs/v-practice-run-part2-design.md 2.5): ten steps. Create 3 boxes of 50 T-shirts M (their
- * label drawn on screen), put SB-000901 away on Rack A, then finish kit build MK-0007 with 40 bottles from Retail box
- * SB-000318. The real views (InboundViews.tsx, OpenBuild.tsx) with pretend answers: nothing is sent, nothing prints.
+ * label drawn on screen), put T-M-1 away at TSHIRT, then finish kit build MK-0007 with 40 bottles from Retail box
+ * WB-3. The real views (InboundViews.tsx, OpenBuild.tsx) with pretend answers: nothing is sent, nothing prints.
  * No print-station picker: choosing one would change this phone's saved station.
  */
 
 type InboundRun = { build: KitBuild; banner: Alert | null };
 
 const STATION = "P1";
-const CORPORATE_BOX = "SB-000903";
+const CORPORATE_BOX = "T-M-3";
 const IGNORE = () => undefined;
 
-const NEW_PRETEND: Pretend = { label: "new box SB-000901", code: "PRACTICE-SB-NEW", wrongCode: "PRACTICE-LOC-A" };
-const RACK_PRETEND: Pretend = { label: "Rack A", code: "PRACTICE-LOC-A", wrongCode: "LOC-9999" };
-const BOTTLE_PRETEND: Pretend = { label: "Retail box SB-000318", code: "PRACTICE-SB-BOTTLE", wrongCode: CORPORATE_BOX };
+const NEW_PRETEND: Pretend = { label: "new box T-M-1", code: "PRACTICE-SB-NEW", wrongCode: "PRACTICE-LOC-A" };
+const RACK_PRETEND: Pretend = { label: "TSHIRT", code: "PRACTICE-LOC-A", wrongCode: "TABLEX" };
+const BOTTLE_PRETEND: Pretend = { label: "Retail box WB-3", code: "PRACTICE-SB-BOTTLE", wrongCode: CORPORATE_BOX };
 
 const CREATE_TIP: Coach = { head: "Here:", text: "T-shirt, M, 50 a box, 3 boxes." };
 const MADE_TIP: Coach = { head: "Made:", text: "the boxes are made. Stick the labels on, then go on." };
@@ -111,7 +111,7 @@ function createScreen(step: 1 | 2 | 3) {
             <div className="flex flex-col items-center gap-3">
               <PracticeLabel
                 code={PRETEND.newBox}
-                face={stockBoxFace({ item: "tshirt", itemName: "T-shirt", size: "M", qty: 50, retail: true, supplierRef: null, buildCode: null })}
+                face={stockBoxFace({ code: PRETEND.newBox, item: "tshirt", itemName: "T-shirt", size: "M", qty: 50, retail: true, supplierRef: null, buildCode: null })}
                 qrText={NEW_PRETEND.code}
               />
               <p className="text-14 text-ink-tertiary">In the real app this prints on {STATION}.</p>
@@ -140,9 +140,9 @@ function lookup(ctx: RunContext<InboundRun>, step: number, code: string): Lookup
 function place(ctx: RunContext<InboundRun>, step: number, box: string, location: string) {
   if (location === PRETEND.rack) {
     if (step === 5) ctx.next();
-    return { ok: true, message: `${box} put away at Rack A`, result: "placed" };
+    return { ok: true, message: `${box} put away at TSHIRT`, result: "placed" };
   }
-  const text = `Unknown location ${location}. Scan the label on the rack.`;
+  const text = `Unknown location ${location}. Scan the location label (TSHIRT, BIB…).`;
   ctx.coach(text);
   return { ok: false, message: text };
 }
@@ -257,7 +257,7 @@ export const INBOUND_SCRIPT: Script<InboundRun> = {
   offer: "Make stock boxes for a carton, put one away and finish a kit build.",
   title: "Practice: Inbound",
   intro: "You'll make stock boxes for a new carton, put one away and finish a kit build. About 5 minutes.",
-  outline: ["Create: the boxes and their labels", "Put away: the box, then the rack", "Make kits: from Retail boxes only"],
+  outline: ["Create: the boxes and their labels", "Put away: the box, then the location", "Make kits: from Retail boxes only"],
   sheetLine: "Scan the codes on the Inbound page of the practice sheet, as on the day. No sheet? Tap Pretend scan.",
   initial: { build: BUILD, banner: null },
   steps: [
@@ -276,7 +276,7 @@ export const INBOUND_SCRIPT: Script<InboundRun> = {
     // 3
     {
       say: () => "Now put a box away: open Put away",
-      why: () => "A box isn't in stock until it's on a rack.",
+      why: () => "A box isn't in stock until it's at a location.",
       render: createScreen(3),
     },
     // 4
@@ -287,7 +287,7 @@ export const INBOUND_SCRIPT: Script<InboundRun> = {
     },
     // 5
     {
-      say: () => "Put it on Rack A and scan the rack's label",
+      say: () => "Put it at TSHIRT and scan the TSHIRT label",
       why: () => "…then where it goes. The same two scans move a box later.",
       render: placeScreen(5),
     },

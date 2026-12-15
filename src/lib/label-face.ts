@@ -17,7 +17,7 @@ export interface LabelFace {
   kicker?: string;
   /** The item word, on one line: T-SHIRT, BOTTLE, KITS. A manifest's company. */
   name?: string;
-  /** The very large line(s): M, 30, A1, Z-01, 30001 and 30100, BOX 5. */
+  /** The very large line(s): the label's short code since 0063 (T-XS-3, FA-12, A-3, ZA-1, CB-4, TSHIRT). */
   hero: string[];
   /** The biggest size for a hero line, in px. */
   heroMax: number;
@@ -50,8 +50,9 @@ export function fitPx(text: string, max: number, width: number, lines = 1, min =
   return Math.max(min, Math.floor(Math.min(max, whole, word)));
 }
 
-/** A stock box, kit boxes too. `itemName` is ITEM_NAME's word ("T-shirt", "Bib clip set"). */
+/** A stock box, kit boxes too (0063): the code very large, the item and count under it. `itemName` is ITEM_NAME's word. */
 export function stockBoxFace(b: {
+  code: string;
   item: string;
   itemName: string;
   size: string | null;
@@ -64,46 +65,57 @@ export function stockBoxFace(b: {
   const retail = b.retail || b.item === "kit";
   const band = { text: retail ? "RETAIL" : "CORPORATE", solid: !retail };
   if (b.item === "kit") {
-    return { band, name: "KITS", hero: [n], heroMax: 150, sub: "ready-made kits", foot: [b.buildCode ? `Kit box · ${b.buildCode}` : "Kit box"] };
+    return { band, hero: [b.code], heroMax: 130, sub: `${n} kits`, foot: [b.buildCode ? `Kit box · ${b.buildCode}` : "Kit box"] };
   }
   const foot = ["Stock box", ...(b.supplierRef ? [`Supplier box ${b.supplierRef}`] : [])];
-  const name = b.itemName.toUpperCase();
-  return b.size
-    ? { band, name, hero: [b.size], heroMax: 150, sub: `${n} pcs`, foot }
-    : { band, name, hero: [n], heroMax: 110, sub: "pcs", foot };
+  return { band, hero: [b.code], heroMax: 130, sub: `${b.itemName}${b.size ? ` ${b.size}` : ""} · ${n} pcs`, foot };
 }
 
-export function locationFace(name: string): LabelFace {
-  return { kicker: "LOCATION", hero: [name], heroMax: 190, heroLines: 3, foot: [] };
+/** A location (0063): its code is its name (TSHIRT, TABLE-2). */
+export function locationFace(code: string): LabelFace {
+  return { kicker: "LOCATION", hero: [code], heroMax: 150, heroLines: 2, foot: [] };
 }
 
+/** ZA-1: the code, then its row and size. */
 export function zoneFace(code: string, sizeTag: string): LabelFace {
   const tag = sizeTag ? sizeTag.charAt(0).toUpperCase() + sizeTag.slice(1) : "";
-  return { kicker: "ZONE", hero: [code], heroMax: 124, ...(tag ? { sub: tag } : {}), foot: ["Corporate boxes wait here"] };
+  const row = /^Z([A-Z])-/.exec(code)?.[1];
+  const sub = [row ? `Row ${row}` : "", tag].filter(Boolean).join(" · ");
+  return { kicker: "ZONE", hero: [code], heroMax: 130, ...(sub ? { sub } : {}), foot: ["Corporate boxes wait here"] };
 }
 
-/** BF-30001-30100: 30001 / to / 30100 and the category. BF-MISC: MISC. */
-export function folderFace(code: string, category: string | null): LabelFace {
-  const [, from, to] = code.split("-");
-  if (code === "BF-MISC" || !from || !to) {
-    return { kicker: "BIB FOLDER", hero: ["MISC"], heroMax: 124, note: "BIBs outside the numbered folders", foot: [] };
+/** A BIB file (0063): FA-12 very large, its BIBs (42001–42100) and race under it. FM-1 holds BIBs in no series. */
+export function folderFace(code: string, range: string, race: string | null): LabelFace {
+  if (!range) {
+    return { kicker: "BIB FILE", hero: [code], heroMax: 130, sub: "BIBs in no series", foot: ["Goes in a BIB box"] };
   }
-  return { kicker: "BIB FOLDER", hero: [from, to], heroJoin: "to", heroMax: 96, ...(category ? { note: category } : {}), foot: [] };
+  return { kicker: "BIB FILE", hero: [code], heroMax: 130, sub: `BIB ${range}`, ...(race ? { note: race } : {}), foot: ["Goes in a BIB box"] };
 }
 
-export function orderBoxFace(b: { company: string; boxNo: number; item: string; orderCode: string }): LabelFace {
+/** A BIB box (0063): holds BIB files of any race. */
+export function bibBoxFace(code: string): LabelFace {
+  return { kicker: "BIB BOX", hero: [code], heroMax: 130, sub: "BIB files inside", foot: ["Put away at a location"] };
+}
+
+/** A T-shirt box on the expo floor (0063): T-M. Pickers take shirts from it; restock refills it. */
+export function floorBoxFace(size: string): LabelFace {
+  return { kicker: "EXPO FLOOR", hero: [`T-${size}`], heroMax: 150, sub: `T-shirt ${size}`, foot: ["Refilled from T-shirt stock boxes"] };
+}
+
+export function orderBoxFace(b: { code: string; company: string; boxNo: number; item: string; orderCode: string }): LabelFace {
   return {
     band: { text: b.company, solid: true },
-    hero: [`BOX ${b.boxNo}`],
-    heroMax: 120,
-    sub: b.item,
+    hero: [b.code],
+    heroMax: 130,
+    sub: `BOX ${b.boxNo} · ${b.item}`,
     ...(b.orderCode ? { note: `Order ${b.orderCode}` } : {}),
     foot: [],
   };
 }
 
-/** A manifest: the company, BOX n and where it came from at the top; the table is LabelData.table. */
+/** A manifest: the company, its code and where it came from at the top; the table is LabelData.table. */
 export function manifestFace(m: {
+  code: string;
   company: string;
   boxNo: number;
   boxCode: string;
@@ -114,26 +126,26 @@ export function manifestFace(m: {
 }): LabelFace {
   return {
     name: m.company,
-    hero: [`BOX ${m.boxNo}`],
+    hero: [m.code],
     heroMax: 44,
-    note: `${m.orderCode} · ${m.boxCode} · Manifest`,
+    note: `${m.orderCode} · ${m.boxCode} · BOX ${m.boxNo}`,
     foot: [`Total ${m.total}`, `Packed by ${m.packedBy} · ${m.at}`],
   };
 }
 
-/** A desk's kit stack (BAG-A) or SUPERHERO stack (KID-A). */
+/** A desk's kit stack (A-0) or SUPERHERO stack (KID-A, until 0065). */
 export function deskStackFace(code: string, station: string, superhero: boolean): LabelFace {
   return {
     kicker: superhero ? "DESK SUPERHERO STACK" : "DESK KIT STACK",
     hero: [code],
-    heroMax: 124,
+    heroMax: 150,
     sub: `Desk ${station}`,
     foot: [superhero ? "Scan with a SUPERHERO box at restock" : "Scan once per kit at handover"],
   };
 }
 
 export function pigeonholeFace(label: string, station: string): LabelFace {
-  return { kicker: "PIGEONHOLE", hero: [label], heroMax: 124, sub: `Desk ${station}`, foot: ["Any order"] };
+  return { kicker: "PIGEONHOLE", hero: [label], heroMax: 150, sub: `Desk ${station}`, foot: ["Any order"] };
 }
 
 /** One Test print label: its code is the QR's text (SAMPLE-…, which no station knows). */
@@ -155,26 +167,28 @@ const sample = (code: string, face: LabelFace, table?: [string, string, string][
 
 /** Test print (design 4): one label of each kind, with the widest real cases (XXXL, a long location, a long company). */
 export function sampleLabels(): SampleLabel[] {
-  const box = (item: string, itemName: string, size: string | null, qty: number, retail: boolean, supplierRef: string | null, buildCode: string | null) =>
-    stockBoxFace({ item, itemName, size, qty, retail, supplierRef, buildCode });
+  const box = (code: string, item: string, itemName: string, size: string | null, qty: number, retail: boolean, supplierRef: string | null, buildCode: string | null) =>
+    stockBoxFace({ code, item, itemName, size, qty, retail, supplierRef, buildCode });
   return [
-    sample("SAMPLE-SB-T", box("tshirt", "T-shirt", "M", 10, false, "17", null)),
-    sample("SAMPLE-SB-X", box("tshirt", "T-shirt", "XXXL", 40, true, null, null)),
-    sample("SAMPLE-SB-B", box("bottle", "Bottle", null, 30, true, null, null)),
-    sample("SAMPLE-SB-C", box("clip", "Bib clip set", null, 1200, false, null, null)),
-    sample("SAMPLE-SB-K", box("kit", "Kit", null, 50, true, null, "MK-0004")),
-    sample("SAMPLE-LOC-1", locationFace("A1")),
-    sample("SAMPLE-LOC-2", locationFace("Registration hall rack 12 shelf B")),
-    sample("SAMPLE-Z", zoneFace("Z-01", "medium")),
-    sample("SAMPLE-BF", folderFace("BF-30001-30100", "Other")),
-    sample("SAMPLE-BF-M", folderFace("BF-MISC", null)),
-    sample("SAMPLE-KB", orderBoxFace({ company: "Sample Industries Private Limited", boxNo: 12, item: "T-shirt", orderCode: "O-0000" })),
+    sample("SAMPLE-SB-T", box("T-M-1", "tshirt", "T-shirt", "M", 10, false, "17", null)),
+    sample("SAMPLE-SB-X", box("T-XXXL-12", "tshirt", "T-shirt", "XXXL", 40, true, null, null)),
+    sample("SAMPLE-SB-B", box("WB-3", "bottle", "Bottle", null, 30, true, null, null)),
+    sample("SAMPLE-SB-C", box("BC-1", "clip", "Bib clip set", null, 1200, false, null, null)),
+    sample("SAMPLE-SB-K", box("KIT-4", "kit", "Kit", null, 50, true, null, "MK-0004")),
+    sample("SAMPLE-LOC-1", locationFace("TSHIRT")),
+    sample("SAMPLE-LOC-2", locationFace("REGISTRATION-12")),
+    sample("SAMPLE-Z", zoneFace("ZA-1", "medium")),
+    sample("SAMPLE-BF", folderFace("FE-1", "30001–30100", "Other")),
+    sample("SAMPLE-BF-M", folderFace("FM-1", "", null)),
+    sample("SAMPLE-BIB", bibBoxFace("BIB-12")),
+    sample("SAMPLE-T", floorBoxFace("XXXL")),
+    sample("SAMPLE-KB", orderBoxFace({ code: "CB-12", company: "Sample Industries Private Limited", boxNo: 12, item: "T-shirt", orderCode: "O-0000" })),
     sample(
       "SAMPLE-MF",
-      manifestFace({ company: "Sample Industries Private Limited", boxNo: 12, boxCode: "KB-000000", orderCode: "O-0000", total: "70", packedBy: "Sample Picker", at: "17 Dec, 6:20 pm" }),
+      manifestFace({ code: "MF-12", company: "Sample Industries Private Limited", boxNo: 12, boxCode: "CB-12", orderCode: "O-0000", total: "70", packedBy: "Sample Picker", at: "17 Dec, 6:20 pm" }),
       [["T-shirt", "XS", "10"], ["T-shirt", "S", "10"], ["T-shirt", "M", "10"], ["T-shirt", "L", "10"], ["T-shirt", "XL", "10"], ["T-shirt", "XXL", "10"], ["T-shirt", "XXXL", "10"]],
     ),
-    sample("SAMPLE-BAG-A", deskStackFace("BAG-A", "A", false)),
-    sample("SAMPLE-A1-S", pigeonholeFace("A1-S", "A")),
+    sample("SAMPLE-BAG-A", deskStackFace("A-0", "A", false)),
+    sample("SAMPLE-A1-S", pigeonholeFace("A-12", "A")),
   ];
 }

@@ -3,6 +3,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { allRows, loadRetailBoard } from "@/lib/inventory";
 import { ITEM_NAME, SIZES, type InvItem } from "@/lib/inventory-shared";
 import { todayIst } from "@/lib/floor-board";
+import { deskStack } from "@/lib/codes";
 import { listStations, loadHoleCounts, loadSpecialTasks, loadStock, loadStockSettings } from "@/lib/expo";
 import { loadSupportRemarks } from "@/lib/support";
 
@@ -296,7 +297,7 @@ export async function loadExpoOverview(eventId: string): Promise<ExpoOverview> {
   const desks: ExpoDeskRow[] = stations.map((station) => {
     const h = holes.find((x) => x.station === station);
     const handed = today.filter((o) => o.station === station);
-    const bag = stock.find((b) => b.code === `BAG-${station}`);
+    const bag = stock.find((b) => b.code === deskStack(station));
     return {
       station,
       volunteersOn: staffRows.filter((a) => a.role === "desk" && a.desk === station && onEmails.has(a.email.toLowerCase())).length,

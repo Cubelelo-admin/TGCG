@@ -4,6 +4,7 @@ import { SIZES as TSHIRT_SIZES_ORDER } from "@/lib/inventory-shared";
 import { loadHeroCode } from "@/lib/inventory";
 import { DEFAULT_SIREN_AFTER_S } from "@/lib/alerts-shared";
 import type { PickerItem } from "@/lib/corporate-shared";
+import { codeSort, deskStack } from "@/lib/codes";
 
 /*
  * Read side of the expo on-demand flow (0030, docs/expo-on-demand-design.md). Writes go
@@ -11,7 +12,7 @@ import type { PickerItem } from "@/lib/corporate-shared";
  *  - desk:   runner name, BIB, category, T-shirt size, booking group. No phone/email/ID.
  *  - picker: item kinds, sizes, BIB numbers, bin and crate labels. No names at all, and a
  *            line's size/BIB only once its source bin has been scanned (opened_at set). A T-shirt
- *            bin's size shows from the start: its code (TS-M) says it anyway.
+ *            bin's size shows from the start: its code (T-M) says it anyway.
  */
 
 /**
@@ -40,8 +41,8 @@ export const KIND_LABEL: Record<PickerTaskKind, string> = {
  */
 export const PICK_KINDS: ExpoKind[] = ["bib", "tshirt"];
 
-/** The desk's bag box, scanned at handover once per runner who gets a bag (0037). */
-export const bagBoxCode = (station: string) => `BAG-${station.toUpperCase()}`;
+/** The desk's kit stack (A-0 since 0063), scanned at handover once per runner who gets a kit (0037). */
+export const bagBoxCode = deskStack;
 
 /** The desk's SUPERHERO stack (0049, choice E): KID-A. Its count drops by the order's SUPERHERO BIBs at handover. */
 export const heroStackCode = (station: string) => `KID-${station.toUpperCase()}`;
@@ -297,7 +298,7 @@ export interface DeskOrder {
   special: { status: "queued" | "accepted"; takenBy: string | null } | null;
 }
 
-/** One stock box (0037): a T-shirt size box (TS-M), a desk's bag box (BAG-A) or (0049) a desk's SUPERHERO stack (KID-A). */
+/** One stock box (0037): a T-shirt floor box (T-M), a desk's kit stack (A-0) or (0049) a desk's SUPERHERO stack (KID-A). */
 export interface StockBox {
   code: string;
   kind: StockKind;
@@ -780,7 +781,7 @@ export interface PickerLine {
 
 export interface PickerBin {
   code: string;
-  /** T-shirt bins: the size, from the start (the code TS-M already says it). null otherwise. */
+  /** T-shirt bins: the size, from the start (the code T-M already says it). null otherwise. */
   size: string | null;
   count: number;
   picked: number;
@@ -788,7 +789,38 @@ export interface PickerBin {
   opened: boolean;
   /** A picker flagged this bin empty (0031) and the alert is open: restock is on the way. A low-stock alert alone doesn't count. */
   empty: boolean;
+  /** BIB files (0063): where the file is, location → BIB box → file. null for other bins. */
+  path: { location: string | null; box: string | null } | null;
   lines: PickerLine[];
+}
+
+/** For each BIB file code: its BIB box and that box's location (0063), or the file's own location before 0063. */
+async function bibPaths(eventId: string, codes: string[]): Promise<Map<string, { location: string | null; box: string | null }>> {
+  const out = new Map<string, { location: string | null; box: string | null }>();
+  if (codes.length === 0) return out;
+  const supabase = createServiceClient();
+  const { data: files } = await supabase
+    .from("kit_bib_folders")
+    .select("code, bib_box, location_id")
+    .eq("event_id", eventId)
+    .in("code", codes);
+  const rows = (files ?? []) as { code: string; bib_box: string | null; location_id: string | null }[];
+  const boxCodes = [...new Set(rows.map((r) => r.bib_box).filter((b): b is string => !!b))];
+  const { data: boxes } = boxCodes.length
+    ? await supabase.from("kit_bib_boxes").select("code, location_id").eq("event_id", eventId).in("code", boxCodes)
+    : { data: [] };
+  const boxAt = new Map(((boxes ?? []) as { code: string; location_id: string | null }[]).map((b) => [b.code, b.location_id]));
+  const locIds = [...new Set(rows.map((r) => (r.bib_box ? boxAt.get(r.bib_box) : r.location_id)).filter((x): x is string => !!x))];
+  const { data: locs } = locIds.length
+    ? await supabase.from("kit_locations").select("id, code").in("id", locIds)
+    : { data: [] };
+  const locCode = new Map(((locs ?? []) as { id: string; code: string }[]).map((l) => [l.id, l.code]));
+  for (const code of codes) {
+    const r = rows.find((x) => x.code === code);
+    const locId = r ? (r.bib_box ? boxAt.get(r.bib_box) : r.location_id) : null;
+    out.set(code, { box: r?.bib_box ?? null, location: locId ? (locCode.get(locId) ?? null) : null });
+  }
+  return out;
 }
 
 export interface PickerTask {
@@ -941,6 +973,7 @@ export async function loadPickerState(eventId: string, email: string): Promise<P
       picked: 0,
       opened: false,
       empty: false,
+      path: null,
       lines: [],
     };
     const opened = l.opened_at !== null;
@@ -955,7 +988,7 @@ export async function loadPickerState(eventId: string, email: string): Promise<P
     });
     bins.set(l.bin_code, bin);
   }
-  const binList = [...bins.values()].sort((a, b) => a.code.localeCompare(b.code));
+  const binList = [...bins.values()].sort((a, b) => codeSort(a.code, b.code));
   for (const b of binList) b.lines.sort((x, y) => (x.bib ?? "").localeCompare(y.bib ?? ""));
 
   if (task.status === "accepted" && binList.length > 0) {
@@ -971,6 +1004,10 @@ export async function loadPickerState(eventId: string, email: string): Promise<P
       (alerts ?? []).filter((a) => a.raised_by !== "system" || a.reports > 1).map((a) => a.bin_code as string),
     );
     for (const b of binList) b.empty = open.has(b.code);
+  }
+  if (task.status === "accepted" && task.kind === "bib") {
+    const paths = await bibPaths(eventId, binList.map((b) => b.code));
+    for (const b of binList) b.path = paths.get(b.code) ?? null;
   }
 
   state.task = {

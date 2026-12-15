@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, Card, Icon, StatusPill } from "@/components/ds";
+import { floorTee } from "@/lib/codes";
 import type { BinAlert, RefillRow, RefillSource, RestockBoard, StockBox } from "@/lib/expo";
 import { ITEM_NAME, type InvItem } from "@/lib/inventory-shared";
 import type { Pretend } from "../../../../v/practice/practice-codes";
@@ -30,7 +31,7 @@ export interface BoxInfo {
 
 /** The desk stack a kit or SUPERHERO box needs: its floor kind and the words. */
 export function stackFor(box: BoxInfo): { kind: StockBox["kind"]; ask: string } | null {
-  if (box.item === "kit") return { kind: "bag", ask: "Scan the desk's kit stack (BAG-A)" };
+  if (box.item === "kit") return { kind: "bag", ask: "Scan the desk's kit stack (A-0)" };
   if (box.item === "superhero") return { kind: "superhero", ask: "Scan the desk's SUPERHERO stack (KID-A)" };
   return null;
 }
@@ -83,8 +84,8 @@ export function RestockView({
   const stock = board.stock;
   const stockByCode = new Map(stock.map((b) => [b.code, b]));
   const stack = box ? stackFor(box) : null;
-  const label = box && stack && !to ? stack.ask : "Scan a stock box (SB-…), or a refilled BIB folder's label";
-  const dest = box ? (box.item === "tshirt" ? `TS-${box.size ?? "?"}` : to) : null;
+  const label = box && stack && !to ? stack.ask : "Scan a stock box (T-M-1, KIT-1…), or a refilled BIB file's label";
+  const dest = box ? (box.item === "tshirt" ? floorTee(box.size ?? "?") : to) : null;
   const n = Number(qty);
   const mine = board.myLastRefill;
   // The Now card (docs/volunteer-now-card-design.md 3, Restock): the box in hand, else the oldest alert, else all stocked.
@@ -180,7 +181,7 @@ export function RestockView({
           )
         ) : (
           <>
-            Refill BIB folder <span className="font-mono">{first.bin}</span>
+            Refill BIB file {first.bin}
           </>
         )
       }
@@ -271,7 +272,7 @@ export function RestockView({
 
 // ↓ RecentCard, AlertRow, StockCard, levels: moved unchanged from RestockStation.tsx
 
-/** Refills from stock boxes and BIB folders marked refilled, newest first. */
+/** Refills from stock boxes and BIB files marked refilled, newest first. */
 function RecentCard({ refills, cleared }: { refills: RefillRow[]; cleared: BinAlert[] }) {
   const rows = [
     ...refills.map((r) => ({ key: r.id, at: r.at, code: r.floor, text: `+${r.qty} from ${r.box}`, undone: r.undone })),
@@ -312,7 +313,7 @@ function AlertRow({
   alert: BinAlert;
   /** Set when the bin is a floor count: it is refilled from a stock box, not with the button. */
   box: StockBox | null;
-  /** Where to take from (a floor count), or null (a BIB folder). */
+  /** Where to take from (a floor count), or null (a BIB file). */
   sources: RefillSource[] | null;
   serverNow: number;
   busy: boolean;

@@ -110,7 +110,9 @@ export interface CorpBibRun {
   from: number;
   to: number;
   count: number;
+  /** The BIB file (FA-12), its BIB box (0063) and where that box is. */
   folder: string;
+  box?: string | null;
   location: string | null;
 }
 

@@ -24,6 +24,7 @@ import { loadStockBox } from "@/lib/inventory";
 import { alertRefusal, loadOpenAlerts, pushSweep, seenLabel } from "@/lib/push";
 import { loadTvBoard } from "@/lib/tv-board";
 import { loadFloorExtra } from "@/lib/floor-board";
+import { deskNameBad } from "@/lib/codes";
 
 export const runtime = "nodejs";
 
@@ -36,7 +37,7 @@ export const runtime = "nodejs";
  * the station or specialties their screen sends are ignored. Admins are not restricted.
  * Every scan during a picker's task goes to task-scan (kit_task_scan, 0035; kit_expo_scan since 0051), one call per scan. pick-bin, pick-item and
  * put-away stay so a phone still on the old screen keeps working; the new screen doesn't use them.
- * Kit flow v2 (0037): fulfil is the desk's handover (pigeonhole, bag box × bags, runner's QR), and each runner then gets
+ * Kit flow v2 (0037): fulfil is the desk's handover (pigeonhole, kit stack A-0 × kits, runner's QR), and each runner then gets
  * the "kit collected" WhatsApp after the response. Since 0049 it calls kit_expo_handover, which adds the SUPERHERO BIB
  * code scanned once per child (heroCode, heroes); 0038's kit_handover stays in the database, unused here.
  * Stock settings, the SUPERHERO stack size (0049), count corrections and desk setup are admin-only.
@@ -55,7 +56,7 @@ export const runtime = "nodejs";
  * 0058: staff by their level's page (ACTION_PAGE); inside a case they act as admins, and see mobiles by contact details.
  */
 
-const CARTONS_RETIRED = "Cartons are retired: refill from a stock box (SB-…)";
+const CARTONS_RETIRED = "Cartons are retired: refill from a stock box (T-M-1, KIT-1…)";
 
 const NO_DESK = "No desk assigned yet: ask the supervisor";
 
@@ -196,7 +197,10 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("setup-desks"),
     eventId,
-    stations: z.array(z.string().trim().regex(/^[A-Za-z]{1,3}$/, "Desk names are 1 to 3 letters")).min(1).max(10),
+    stations: z
+      .array(z.string().trim().refine((s) => !deskNameBad(s), "Desk names are 1 to 3 letters that look like no other label"))
+      .min(1)
+      .max(10),
     holes: z.number().int().min(1).max(30), // pigeonholes per desk, one size (0055)
   }),
 ]);
@@ -701,7 +705,7 @@ export async function POST(request: Request) {
     }
 
     case "refill-box-info": {
-      // The restock screen's box card (0051): what the scanned SB- box holds. No runner data.
+      // The restock screen's box card (0051): what the scanned stock box (T-M-1…) holds. No runner data.
       const box = await loadStockBox(body.eventId, body.box);
       if (!box) return NextResponse.json({ ok: false, message: `Unknown stock box ${body.box.toUpperCase()}` });
       return NextResponse.json({

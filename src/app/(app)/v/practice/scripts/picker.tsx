@@ -14,7 +14,7 @@ import { SHIRTS, bibTask, teeTask } from "./data";
 /*
  * The picker practice (docs/v-practice-run-design.md section 2.4): eight steps. Start, lock the phone until a real push
  * rings it (Part 2, docs/v-practice-run-part2-design.md 2.2), accept the T-shirt task, scan 2 shirts and pigeonhole
- * B4, then a BIB task (bin label, BIB 10234, B4: choice A), Pause, and the two buttons for when it goes wrong. The
+ * B-4, then a BIB task (bin label, BIB 10234, B-4: choice A), Pause, and the two buttons for when it goes wrong. The
  * real offer card and task screen, with pretend data. The paused / active card is drawn here with the station's look
  * (choice G).
  */
@@ -53,15 +53,15 @@ function StationCard({ active, offer = null, onToggle }: { active: boolean; offe
 /** The T-shirt task's Pretend scans: each shirt, then the pigeonhole. */
 function teePretend(step: Step): Pretend | null {
   if (step.type === "shirts") return { label: "T-shirt M", code: "PRACTICE-TEE-M", wrongCode: "PRACTICE-HOLE-B4" };
-  if (step.type === "drop") return { label: "pigeonhole B4", code: "PRACTICE-HOLE-B4", wrongCode: "PRACTICE-TEE-M" };
+  if (step.type === "drop") return { label: "pigeonhole B-4", code: "PRACTICE-HOLE-B4", wrongCode: "PRACTICE-TEE-M" };
   return null;
 }
 
 /** The BIB task's Pretend scans: the bin label, the BIB, then the pigeonhole. */
 function bibPretend(step: Step): Pretend | null {
-  if (step.type === "open") return { label: "BIB bin BF-10201-10300", code: "PRACTICE-BIN-BIB", wrongCode: "PRACTICE-BIB-10234" };
+  if (step.type === "open") return { label: "BIB file FC-3", code: "PRACTICE-BIN-BIB", wrongCode: "PRACTICE-BIB-10234" };
   if (step.type === "bib") return { label: "BIB 10234", code: "PRACTICE-BIB-10234", wrongCode: "PRACTICE-TEE-M" };
-  if (step.type === "drop") return { label: "pigeonhole B4", code: "PRACTICE-HOLE-B4", wrongCode: "PRACTICE-BIB-10234" };
+  if (step.type === "drop") return { label: "pigeonhole B-4", code: "PRACTICE-HOLE-B4", wrongCode: "PRACTICE-BIB-10234" };
   return null;
 }
 
@@ -70,13 +70,13 @@ function teeScan(ctx: RunContext<PickerRun>, code: string): boolean {
   const { shirts } = ctx.state;
   if (code === PRETEND.shirt) {
     if (shirts >= SHIRTS) {
-      ctx.set({ alert: { tone: "error", title: "Not needed: you have both shirts", text: "Now scan pigeonhole B4." } });
-      ctx.coach("That's another shirt: you already have both. Now scan pigeonhole B4.");
+      ctx.set({ alert: { tone: "error", title: "Not needed: you have both shirts", text: "Now scan pigeonhole B-4." } });
+      ctx.coach("That's another shirt: you already have both. Now scan pigeonhole B-4.");
       return false;
     }
     const n = shirts + 1;
     const alert: Alert = { tone: "done", title: `T-shirt M ${n} of ${SHIRTS} ✓` };
-    if (n >= SHIRTS) ctx.next({ shirts: n, alert: { ...alert, text: "Now put them in pigeonhole B4 and scan its label." } });
+    if (n >= SHIRTS) ctx.next({ shirts: n, alert: { ...alert, text: "Now put them in pigeonhole B-4 and scan its label." } });
     else {
       ctx.set({ shirts: n, alert });
       ctx.coach(null);
@@ -86,18 +86,18 @@ function teeScan(ctx: RunContext<PickerRun>, code: string): boolean {
   if (code === PRETEND.hole) {
     if (shirts < SHIRTS) {
       ctx.set({ alert: { tone: "warn", title: "Not all picked yet", text: `Scan ${SHIRTS - shirts} more T-shirt M first.` } });
-      ctx.coach("That's pigeonhole B4. Scan the shirts first, the pigeonhole last.");
+      ctx.coach("That's pigeonhole B-4. Scan the shirts first, the pigeonhole last.");
       return false;
     }
-    ctx.next({ alert: { tone: "done", title: "Done: B4 has its T-shirts", text: "Here comes the next task." } });
+    ctx.next({ alert: { tone: "done", title: "Done: B-4 has its T-shirts", text: "Here comes the next task." } });
     return true;
   }
-  ctx.set({ alert: { tone: "error", title: `Not for this task: ${code}`, text: shirts < SHIRTS ? "Scan the QR on a size M shirt." : "Scan pigeonhole B4." } });
-  ctx.coach(shirts < SHIRTS ? "Scan a T-shirt M: PRACTICE-TEE-M on the sheet." : "Scan pigeonhole B4: PRACTICE-HOLE-B4 on the sheet.");
+  ctx.set({ alert: { tone: "error", title: `Not for this task: ${code}`, text: shirts < SHIRTS ? "Scan the QR on a size M shirt." : "Scan pigeonhole B-4." } });
+  ctx.coach(shirts < SHIRTS ? "Scan a T-shirt M: PRACTICE-TEE-M on the sheet." : "Scan pigeonhole B-4: PRACTICE-HOLE-B4 on the sheet.");
   return false;
 }
 
-/** One scan in the BIB task (step 5): the bin label, BIB 10234, then B4. */
+/** One scan in the BIB task (step 5): the bin label, BIB 10234, then B-4. */
 function bibScan(ctx: RunContext<PickerRun>, code: string): boolean {
   const { binOpen, bibPicked } = ctx.state;
   if (!binOpen) {
@@ -110,20 +110,20 @@ function bibScan(ctx: RunContext<PickerRun>, code: string): boolean {
     ctx.coach(
       code === PRETEND.bib
         ? "That's the BIB. Scan the bin's label first: it opens the bin."
-        : "Scan the BIB bin's label: PRACTICE-BIN-BIB on the sheet."
+        : "Scan the BIB file's label: PRACTICE-BIN-BIB on the sheet."
     );
     return false;
   }
   if (!bibPicked) {
     if (code === PRETEND.bib) {
-      ctx.set({ bibPicked: true, alert: { tone: "done", title: "BIB 10234 ✓", text: "Now put it in pigeonhole B4 and scan its label." } });
+      ctx.set({ bibPicked: true, alert: { tone: "done", title: "BIB 10234 ✓", text: "Now put it in pigeonhole B-4 and scan its label." } });
       ctx.coach(null);
       return true;
     }
     ctx.set({ alert: { tone: "error", title: `Not BIB 10234: ${code}`, text: "Take BIB 10234 from the bin and scan it." } });
     ctx.coach(
       code === PRETEND.hole
-        ? "That's pigeonhole B4. Scan BIB 10234 first, the pigeonhole last."
+        ? "That's pigeonhole B-4. Scan BIB 10234 first, the pigeonhole last."
         : code === PRETEND.shirt
           ? "That's a T-shirt QR. Take BIB 10234 from the bin and scan it."
           : "Scan BIB 10234: PRACTICE-BIB-10234 on the sheet."
@@ -131,11 +131,11 @@ function bibScan(ctx: RunContext<PickerRun>, code: string): boolean {
     return false;
   }
   if (code === PRETEND.hole) {
-    ctx.next({ alert: { tone: "done", title: "Done: B4 has its BIB", text: "Waiting for the next task." } });
+    ctx.next({ alert: { tone: "done", title: "Done: B-4 has its BIB", text: "Waiting for the next task." } });
     return true;
   }
-  ctx.set({ alert: { tone: "warn", title: "Already picked", text: "Now scan pigeonhole B4." } });
-  ctx.coach(code === PRETEND.bib ? "That's the BIB again. Scan pigeonhole B4." : "Scan pigeonhole B4: PRACTICE-HOLE-B4 on the sheet.");
+  ctx.set({ alert: { tone: "warn", title: "Already picked", text: "Now scan pigeonhole B-4." } });
+  ctx.coach(code === PRETEND.bib ? "That's the BIB again. Scan pigeonhole B-4." : "Scan pigeonhole B-4: PRACTICE-HOLE-B4 on the sheet.");
   return false;
 }
 
@@ -163,7 +163,7 @@ export const PICKER_SCRIPT: Script<PickerRun> = {
   minutes: 3,
   offer: "Serve one pretend runner from start to finish.",
   title: "Practice: Picker",
-  intro: "You'll take two pretend tasks for runner Asha K and put them in pigeonhole B4. About 3 minutes.",
+  intro: "You'll take two pretend tasks for runner Asha K and put them in pigeonhole B-4. About 3 minutes.",
   outline: [
     "Start, then accept the task that rings",
     "Scan each thing you pick, then the pigeonhole",
@@ -232,7 +232,7 @@ export const PICKER_SCRIPT: Script<PickerRun> = {
     },
     // 5
     {
-      say: () => "Put them in pigeonhole B4 and scan its label",
+      say: () => "Put them in pigeonhole B-4 and scan its label",
       why: () => "The scan tells the desk the shirts are in.",
       render: teeScreen,
     },
@@ -240,10 +240,10 @@ export const PICKER_SCRIPT: Script<PickerRun> = {
     {
       say: (s) =>
         !s.binOpen
-          ? "Next task, BIB 10234: scan the BIB bin's label"
+          ? "Next task, BIB 10234: scan the BIB file's label"
           : !s.bibPicked
             ? "Take BIB 10234 and scan it"
-            : "Now scan pigeonhole B4",
+            : "Now scan pigeonhole B-4",
       why: (s) =>
         !s.binOpen
           ? "BIBs are filed in bins of 100. The label opens the bin."

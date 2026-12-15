@@ -234,7 +234,7 @@ export function HandoverOrderCard({
               <p className="text-16 text-ink-secondary">
                 {zones ? `Fetch them from ${zones}. ` : ""}Every box is scanned out before anyone signs.
               </p>
-              <ScanInput big label="Scan each box label" onScan={onScan} disabled={busy} practice={practice} pretend={pretend} />
+              <ScanInput big label="Scan each box label (CB-…)" onScan={onScan} disabled={busy} practice={practice} pretend={pretend} />
               <div>
                 <p className="text-18 font-semibold tabular-nums text-ink">
                   {scannedNow.length} of {partCodes.length} scanned out

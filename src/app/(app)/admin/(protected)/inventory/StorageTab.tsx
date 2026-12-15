@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Button, Card, Icon, SegmentedControl, StatusPill, TextArea, TextField } from "@/components/ds";
-import type { BibFolder, InvLocation, InvZone, ZoneSize } from "@/lib/inventory";
+import { Button, Card, Icon, Modal, SegmentedControl, Select, StatusPill, TextArea, TextField } from "@/components/ds";
+import type { BibBox, BibFolder, InvLocation, InvZone, ZoneSize } from "@/lib/inventory";
+import { fileRace } from "@/lib/codes";
 import type { PrintKind } from "@/lib/inventory-shared";
 import { ResultBanner } from "../kit/ScanInput";
 import { inventoryHref, type ListKey } from "./tabs";
@@ -11,9 +12,11 @@ import { PrintActions, RowPrint, useInventoryPrint } from "./print";
 import { PlainTable, TD } from "./ui";
 
 /**
- * Storage (spec 4.4): Locations, Zones and BIB folders, one card at a time (the list is in the URL; the switch
+ * Storage (spec 4.4): Locations, Zones and BIB files, one card at a time (the list is in the URL; the switch
  * swaps at once, all three are loaded). Each card prints its labels to the station or as A4 / A6, and adds behind a
- * button. Codes, ranges and counts only.
+ * button. Codes, ranges and counts only. Since 0063 (docs/short-codes-design.md): a location's code is its name
+ * (TSHIRT, BIB…, renamable), zones are numbered per row (ZA-1), and BIB files go into BIB boxes (BIB-1…), which go
+ * to a location: the BIB files view has a BIB boxes card under it.
  */
 export default function StorageTab({
   eventId,
@@ -21,6 +24,7 @@ export default function StorageTab({
   locations,
   zones,
   folders,
+  bibBoxes,
   folderSize,
   spareFolders,
 }: {
@@ -29,6 +33,7 @@ export default function StorageTab({
   locations: InvLocation[];
   zones: InvZone[];
   folders: BibFolder[];
+  bibBoxes: BibBox[];
   folderSize: number;
   spareFolders: number;
 }) {
@@ -36,7 +41,7 @@ export default function StorageTab({
   const options: { value: ListKey; label: string }[] = [
     { value: "locations", label: `Locations ${locations.length}` },
     { value: "zones", label: `Zones ${zones.length}` },
-    { value: "folders", label: `BIB folders ${folders.length}` },
+    { value: "folders", label: `BIB files ${folders.length}` },
   ];
   return (
     <div className="flex flex-col gap-4">
@@ -53,7 +58,12 @@ export default function StorageTab({
       />
       {shown === "locations" && <LocationsCard eventId={eventId} locations={locations} />}
       {shown === "zones" && <ZonesCard eventId={eventId} zones={zones} />}
-      {shown === "folders" && <FoldersCard eventId={eventId} folders={folders} folderSize={folderSize} spareFolders={spareFolders} />}
+      {shown === "folders" && (
+        <>
+          <FoldersCard eventId={eventId} folders={folders} folderSize={folderSize} spareFolders={spareFolders} />
+          <BibBoxesCard boxes={bibBoxes} />
+        </>
+      )}
     </div>
   );
 }
@@ -119,20 +129,23 @@ function ListCard({
 const holds = (l: InvLocation) => {
   const parts = [
     l.boxes > 0 ? (l.boxes === 1 ? "1 box" : `${l.boxes} boxes`) : "",
-    l.folders > 0 ? (l.folders === 1 ? "1 folder" : `${l.folders} folders`) : "",
+    l.bibBoxes > 0 ? (l.bibBoxes === 1 ? "1 BIB box" : `${l.bibBoxes} BIB boxes`) : "",
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : "Empty";
 };
 
 function LocationsCard({ eventId, locations }: { eventId: string; locations: InvLocation[] }) {
   const action = useAction("inventory");
+  const { readOnly } = useInventoryPrint();
+  const [renaming, setRenaming] = useState<string | null>(null);
   return (
     <ListCard
       title="Locations"
       help={
         <>
-          Where stock is kept, e.g. &ldquo;Rack A · Shelf 2&rdquo;. Each gets a code (LOC-0001) and a QR label. Inbound scans the box,
-          then the location. A location can&apos;t be renamed: a wrong one is simply not used.
+          Where stock is kept, by what it holds: TSHIRT, BOTTLE, BIB, CLIP, NAPKIN, BAG, KIT. The code is the name and is
+          printed big on the label. Inbound scans the box, then the location; BIB files go into a BIB box first, and the BIB
+          box goes to a location. Rename one and reprint its label.
         </>
       }
       kind="location"
@@ -150,20 +163,67 @@ function LocationsCard({ eventId, locations }: { eventId: string; locations: Inv
       {locations.length === 0 ? (
         <p className="text-14 text-ink-muted">No locations yet.</p>
       ) : (
-        <PlainTable head={["Code", "Name", "Holds", ""]} right={[3]}>
+        <PlainTable head={["Location", "Holds", ""]} right={[2]}>
           {locations.map((l) => (
             <tr key={l.code}>
-              <td className={`${TD} font-mono text-ink-secondary`}>{l.code}</td>
-              <td className={`${TD} font-medium text-ink`}>{l.name}</td>
+              <td className={`${TD} font-semibold text-ink`}>{l.code}</td>
               <td className={`${TD} text-ink-secondary`}>{holds(l)}</td>
               <td className={`${TD} text-right`}>
-                <RowPrint kind="location" code={l.code} setAlert={action.setAlert} />
+                <span className="inline-flex items-center gap-2">
+                  {!readOnly && (
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        action.setAlert(null);
+                        setRenaming(l.code);
+                      }}
+                    >
+                      Rename
+                    </Button>
+                  )}
+                  <RowPrint kind="location" code={l.code} setAlert={action.setAlert} />
+                </span>
               </td>
             </tr>
           ))}
         </PlainTable>
       )}
+      {renaming && !readOnly && (
+        <RenameLocation eventId={eventId} code={renaming} action={action} close={() => setRenaming(null)} />
+      )}
     </ListCard>
+  );
+}
+
+/** Rename one location (kit_location_rename): its boxes stay with it; the new code needs a new label. */
+function RenameLocation({ eventId, code, action, close }: { eventId: string; code: string; action: Action; close: () => void }) {
+  const [to, setTo] = useState(code);
+  const next = to.trim().toUpperCase();
+  return (
+    <Modal
+      open
+      title={`Rename ${code}`}
+      onClose={close}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button onClick={close}>Cancel</Button>
+          <Button
+            variant="dark"
+            disabled={action.busy || !next || next === code}
+            onClick={async () => {
+              const res = await action.run({ action: "location-rename", eventId, code, to: next });
+              close();
+              if (res.ok) action.setAlert({ tone: "done", title: `${code} is now ${next}`, text: "Print its new label." });
+            }}
+          >
+            {action.busy ? "Saving…" : "Save"}
+          </Button>
+        </div>
+      }
+    >
+      <TextField label="New code" value={to} onChange={(e) => setTo(e.target.value.toUpperCase())} />
+      <p className="mt-2 text-14 text-ink-tertiary">Letters, numbers and dashes, 2 to 16, e.g. TABLE-2. Boxes there stay there.</p>
+    </Modal>
   );
 }
 
@@ -171,18 +231,19 @@ function AddLocations({ eventId, action, close }: { eventId: string; action: Act
   const [names, setNames] = useState("");
   const list = names
     .split("\n")
-    .map((n) => n.trim())
+    .map((n) => n.trim().toUpperCase())
     .filter(Boolean);
   return (
     <div className="flex flex-col gap-3">
       <TextArea
-        label="New locations, one per line"
+        label="New location codes, one per line"
         rows={3}
         value={names}
         onChange={(e) => setNames(e.target.value)}
-        placeholder={"Rack A · Shelf 1\nRack A · Shelf 2"}
+        placeholder={"TSHIRT\nTABLE-2"}
         className="max-w-md"
       />
+      <p className="-mt-1 text-14 text-ink-tertiary">Letters, numbers and dashes, 2 to 16, e.g. TABLE-2. The code is printed on the label.</p>
       <div className="flex gap-2">
         <Button onClick={close}>Cancel</Button>
         <Button
@@ -214,7 +275,7 @@ function ZonesCard({ eventId, zones }: { eventId: string; zones: InvZone[] }) {
   return (
     <ListCard
       title="Zones"
-      help="Where finished order boxes wait for handover. Numbered on from the highest (Z-01, Z-02…)."
+      help="Where finished corporate boxes wait for handover. Numbered per row: ZA-1, ZA-2, then ZB-1."
       kind="zone"
       type="zones"
       refs={zones.map((z) => z.code)}
@@ -251,9 +312,11 @@ function ZonesCard({ eventId, zones }: { eventId: string; zones: InvZone[] }) {
 function AddZones({ eventId, action, close }: { eventId: string; action: Action; close: () => void }) {
   const [count, setCount] = useState("4");
   const [tag, setTag] = useState<ZoneSize>("large");
+  const [row, setRow] = useState("A");
   const n = int(count);
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+      <Select label="Row" options={ROWS} value={row} onChange={setRow} width={120} />
       <TextField label="How many" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} className="sm:w-28" />
       <div>
         <p className="mb-1.5 text-14 font-medium text-ink-secondary">Size</p>
@@ -265,19 +328,25 @@ function AddZones({ eventId, action, close }: { eventId: string; action: Action;
           variant="dark"
           disabled={action.busy || n === null || n < 1 || n > 50}
           onClick={async () => {
-            const res = await action.run({ action: "zones-add", eventId, count: n, sizeTag: tag });
+            const res = await action.run({ action: "zones-add", eventId, count: n, sizeTag: tag, row });
             if (res.ok) close();
           }}
         >
           <Icon name="plus" size={16} />
-          {action.busy ? "Adding…" : `Add ${n ?? ""} ${n === 1 ? "zone" : "zones"}`}
+          {action.busy ? "Adding…" : `Add ${n ?? ""} ${n === 1 ? "zone" : "zones"} in row ${row}`}
         </Button>
       </div>
     </div>
   );
 }
 
-/* ------------------------------------------------------------ BIB folders */
+/** Zone rows A–Z (ZA-1, ZB-1…). */
+const ROWS = Array.from({ length: 26 }, (_, i) => {
+  const r = String.fromCharCode(65 + i);
+  return { value: r, label: `Row ${r}` };
+});
+
+/* -------------------------------------------------------------- BIB files */
 
 function FoldersCard({
   eventId,
@@ -291,22 +360,22 @@ function FoldersCard({
   spareFolders: number;
 }) {
   const action = useAction("inventory");
-  const away = folders.filter((f) => f.location).length;
+  const boxed = folders.filter((f) => f.box).length;
   return (
     <ListCard
-      title="BIB folders"
+      title="BIB files"
       help={
         <>
           <p>
-            BIBs stay in folders of a number range. Each folder gets a QR label and a location, put away like a stock box. A folder
-            appears once a paid runner&apos;s BIB is in it
+            BIBs stay in files of a number range: FA 42K, FB 21K, FC 10K, FD 6K, FE Other (FA-1, FA-2…). Each file gets a label
+            and goes into a BIB box (BIB-1…), which holds files of any race. A file appears once a paid runner&apos;s BIB is in it
             {spareFolders > 0
-              ? `; the first ${spareFolders} Other ${spareFolders === 1 ? "folder (BF-30001 on) is" : "folders (BF-30001 on) are"} always here, for Other Registrations at the expo`
+              ? `; the first ${spareFolders} Other ${spareFolders === 1 ? "file (FE-1) is" : `files (FE-1 to FE-${spareFolders}) are`} always here, for Other Registrations at the expo`
               : ""}
             . Reprint after registrations close.
           </p>
           <p className="mt-1 text-ink-secondary">
-            {folders.length === 1 ? "1 folder" : `${folders.length} folders`} · {away} put away
+            {folders.length === 1 ? "1 file" : `${folders.length} files`} · {boxed} in a BIB box
           </p>
         </>
       }
@@ -315,26 +384,28 @@ function FoldersCard({
       refs={folders.map((f) => f.code)}
       action={action}
       addDark={false}
-      addLabel={`Numbers per folder: ${folderSize} · Spare Other folders: ${spareFolders}`}
+      addLabel={`Numbers per file: ${folderSize} · Spare Other files: ${spareFolders}`}
       renderAdd={(close) => (
         <FolderSettings eventId={eventId} folderSize={folderSize} spareFolders={spareFolders} action={action} close={close} />
       )}
     >
       {folders.length === 0 ? (
-        <p className="text-14 text-ink-muted">No folders yet: none of the paid runners has a BIB.</p>
+        <p className="text-14 text-ink-muted">No files yet: none of the paid runners has a BIB.</p>
       ) : (
-        <PlainTable head={["Folder", "Numbers", "Runners", "Location", ""]} right={[4]} scroll min={640}>
+        <PlainTable head={["File", "BIBs", "Race", "Runners", "Box", "Location", ""]} right={[6]} scroll min={760}>
           {folders.map((f) => (
             <tr key={f.code}>
-              <td className={`${TD} font-mono text-ink-secondary`}>{f.code}</td>
+              <td className={`${TD} font-semibold text-ink`}>{f.code}</td>
               <td className={TD}>
                 <span className="font-semibold text-ink">{f.range}</span>
                 {f.category && <span className="block text-12 text-ink-tertiary">{f.category}</span>}
               </td>
+              <td className={`${TD} text-ink-secondary`}>{fileRace(f.code) || "—"}</td>
               <td className={`${TD} text-ink-secondary`}>
                 {f.bibs === 0 ? <StatusPill tone="pending">Spare</StatusPill> : `${f.expo} expo · ${f.corporate} corporate`}
               </td>
-              <td className={TD}>{f.location ? <span className="text-ink-secondary">{f.location}</span> : <StatusPill tone="warning">Not put away</StatusPill>}</td>
+              <td className={TD}>{f.box ? <span className="text-ink-secondary">{f.box}</span> : <StatusPill tone="warning">Not in a box</StatusPill>}</td>
+              <td className={`${TD} text-ink-secondary`}>{f.location ?? "—"}</td>
               <td className={`${TD} text-right`}>
                 <RowPrint kind="bib_folder" code={f.code} setAlert={action.setAlert} />
               </td>
@@ -366,8 +437,8 @@ function FolderSettings({
   const changed = (n !== null && n !== folderSize) || (s !== null && s !== spareFolders);
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-      <TextField label="Numbers per folder" inputMode="numeric" value={size} onChange={(e) => setSize(e.target.value)} className="sm:w-40" />
-      <TextField label="Spare Other folders" inputMode="numeric" value={spares} onChange={(e) => setSpares(e.target.value)} className="sm:w-40" />
+      <TextField label="Numbers per file" inputMode="numeric" value={size} onChange={(e) => setSize(e.target.value)} className="sm:w-40" />
+      <TextField label="Spare Other files" inputMode="numeric" value={spares} onChange={(e) => setSpares(e.target.value)} className="sm:w-40" />
       <div className="flex gap-2">
         <Button onClick={close}>Cancel</Button>
         <Button
@@ -389,5 +460,34 @@ function FolderSettings({
         </Button>
       </div>
     </div>
+  );
+}
+
+/* -------------------------------------------------------------- BIB boxes */
+
+/** BIB boxes (0063): made on the first put-away of a file into one; each goes to a location. Labels print on the Labels page. */
+function BibBoxesCard({ boxes }: { boxes: BibBox[] }) {
+  const files = (list: string[]) => (list.length > 6 ? `${list.slice(0, 6).join(", ")} + ${list.length - 6} more` : list.join(", "));
+  return (
+    <Card title="BIB boxes">
+      <p className="-mt-2 mb-4 text-14 text-ink-tertiary">
+        A BIB box holds BIB files of any race and goes to a location. Box labels print on the Labels page (BIB-1 to BIB-20 and on).
+      </p>
+      {boxes.length === 0 ? (
+        <p className="text-14 text-ink-muted">
+          No BIB boxes yet: print BIB box labels on the Labels page, then put files in them on Inbound → Put away.
+        </p>
+      ) : (
+        <PlainTable head={["Box", "Location", "Files"]} scroll min={560}>
+          {boxes.map((b) => (
+            <tr key={b.code}>
+              <td className={`${TD} font-semibold text-ink`}>{b.code}</td>
+              <td className={TD}>{b.location ? <span className="text-ink-secondary">{b.location}</span> : <StatusPill tone="warning">Not put away</StatusPill>}</td>
+              <td className={`${TD} text-ink-secondary`}>{b.files.length ? files(b.files) : "Empty"}</td>
+            </tr>
+          ))}
+        </PlainTable>
+      )}
+    </Card>
   );
 }

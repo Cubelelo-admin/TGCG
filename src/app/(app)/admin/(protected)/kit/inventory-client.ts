@@ -134,7 +134,7 @@ export function usePrintJobs(eventId: string) {
   return { jobs, now, add };
 }
 
-/** "SB-000178, SB-000179 and 4 more" */
+/** "T-M-1, T-M-2 and 4 more" */
 function refList(refs: string[]): string {
   return refs.length <= 4 ? refs.join(", ") : `${refs.slice(0, 3).join(", ")} and ${refs.length - 3} more`;
 }

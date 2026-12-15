@@ -9,7 +9,6 @@ import {
   SIZES,
   boxWhat,
   fmt,
-  folderRange,
   retailRow,
   type CreateItem,
   type InboundAnswer,
@@ -17,6 +16,7 @@ import {
   type RetailBoard,
   type Size,
 } from "@/lib/inventory-shared";
+import { OLD_LABEL, codeKind, isOldCode, normCode } from "@/lib/codes";
 import type { Pretend } from "../../../../v/practice/practice-codes";
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
 import NowCard, { ChoiceChips, NOW_BUTTON, NowField, StickyActions } from "../NowCard";
@@ -69,7 +69,7 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n ==
 /** One buzz on a done pair, two on a refusal. */
 export const buzzFor = (ok: boolean) => (ok ? buzz(150) : navigator.vibrate?.([200, 120, 200]));
 
-/** "not put away", "at Rack A · Shelf 2" (with the status when it isn't plain stock). */
+/** "not put away", "at TSHIRT" (with the status when it isn't plain stock). */
 export function boxWhere(b: StockBoxDetail) {
   if (b.status === "whole") return "went out whole in an order";
   if (b.status === "empty") return "empty";
@@ -420,15 +420,25 @@ export function CreateView({
 
 /* ------------------------------------------------------ Put away or move */
 
-type Held = { code: string; text: string };
+type Held = {
+  code: string;
+  text: string;
+  /** Where it goes next (0063): a BIB file into a BIB box, anything else to a location. */
+  into: "location" | "bibbox";
+};
 
-/** stock-lookup's answer: the box or BIB folder a label names. */
+/** stock-lookup's answer: the stock box, BIB file or BIB box (0063) a label names. */
 export type LookupAnswer = {
   ok: boolean;
   message?: string;
   box?: StockBoxDetail;
-  folder?: { code: string; range: string; category: string | null; location: string | null };
+  folder?: { code: string; range: string; category: string | null; box?: string | null; location: string | null };
+  bibBox?: { code: string; location: string | null; files: string[] };
 };
+
+/** What can be put away (0063): a stock box or BIB box goes to a location, a BIB file into a BIB box. */
+const PLACEABLE = new Set(["stock_box", "bib_file", "bib_box"]);
+const FIRST_SCAN = "Scan a stock box (T-XS-1…), BIB file (FA-1…) or BIB box (BIB-1…) label";
 
 export function PlaceView({
   wide,
@@ -476,15 +486,21 @@ export function PlaceView({
       return false;
     }
     let text: string;
+    let into: Held["into"] = "location";
     if (res.box) {
       const b = res.box;
       text = `${b.code} · ${boxWhat(b.item, b.size, b.qtyLeft)} · ${boxWhere(b)}`;
+    } else if (res.folder) {
+      const f = res.folder;
+      into = "bibbox";
+      text = `${f.code} · ${f.range} · ${f.box ? `in ${f.box}${f.location ? ` at ${f.location}` : ""}` : "not in a BIB box"}`;
     } else {
-      const f = res.folder!;
-      text = `${f.code} · ${folderRange(f.code)} · ${f.location ? `at ${f.location}` : "not put away"}`;
+      const b = res.bibBox!;
+      const files = b.files.length === 1 ? "1 file" : `${b.files.length} files`;
+      text = `${b.code} · ${files} · ${b.location ? `at ${b.location}` : "not put away"}`;
     }
-    setHeld({ code, text });
-    setBanner({ tone: "note", title: text, text: "Now scan the location." });
+    setHeld({ code, text, into });
+    setBanner({ tone: "note", title: text, text: into === "bibbox" ? "Now scan the BIB box it goes into." : "Now scan the location." });
     return true;
   }
 
@@ -496,7 +512,7 @@ export function PlaceView({
     setBanner(alertFrom(res.ok, res.message ?? (res.ok ? "Done" : "Try again")));
     const msg = res.message ?? "";
     // A wrong location keeps the box in hand: scan the right one. Anything else starts over.
-    if (!res.ok && /^(Scan a location|Unknown location)/.test(msg)) return false;
+    if (!res.ok && /^Unknown location|goes into a BIB box|goes to a location/.test(msg)) return false;
     setHeld(null);
     if (res.ok) {
       setDone((d) => [{ key: Date.now(), text: msg }, ...d].slice(0, 8));
@@ -507,15 +523,18 @@ export function PlaceView({
 
   /** One put-away scan: true = taken (beep), false = refused (low tone). */
   async function onScan(raw: string): Promise<ScanVerdict> {
-    const v = raw.trim().toUpperCase();
-    if (/^(SB|BF)-/.test(v)) return hold(v);
+    const v = normCode(raw);
+    if (isOldCode(v)) {
+      buzzFor(false);
+      setBanner({ tone: "error", title: OLD_LABEL });
+      return false;
+    }
+    const kind = codeKind(v);
+    // A BIB box is a second scan when a file is in hand, else the first.
+    if (kind && PLACEABLE.has(kind) && !(kind === "bib_box" && held?.into === "bibbox")) return hold(v);
     if (!held) {
       buzzFor(false);
-      setBanner(
-        /^LOC-/.test(v)
-          ? { tone: "error", title: "Scan the box first, then the location" }
-          : { tone: "error", title: "Scan a stock box (SB-…) or BIB folder (BF-…) label" }
-      );
+      setBanner({ tone: "error", title: kind ? FIRST_SCAN : "Scan the box first, then where it goes" });
       return false;
     }
     return putAway(held.code, v);
@@ -523,10 +542,11 @@ export function PlaceView({
 
   /** Reprint a label: the box or folder must exist (stock-lookup), then its label prints again. */
   async function reprintScan(raw: string): Promise<ScanVerdict> {
-    const v = raw.trim().toUpperCase();
-    if (!/^(SB|BF)-/.test(v)) {
+    const v = normCode(raw);
+    const kind = codeKind(v);
+    if (!kind || !PLACEABLE.has(kind)) {
       buzzFor(false);
-      setBanner({ tone: "error", title: "Scan a stock box (SB-…) or BIB folder (BF-…) label" });
+      setBanner({ tone: "error", title: isOldCode(v) ? OLD_LABEL : FIRST_SCAN });
       return false;
     }
     setBusy(true);
@@ -544,13 +564,13 @@ export function PlaceView({
       label={reprinting ? "Reprint a label" : held ? "Put away · 2 of 2" : "Put away · 1 of 2"}
       title={
         reprinting ? (
-          "Scan the box or BIB folder to reprint"
+          "Scan the box, BIB file or BIB box to reprint"
         ) : held ? (
           <>
-            Now scan the location for <span className="whitespace-nowrap font-mono">{held.code}</span>
+            Now scan {held.into === "bibbox" ? "the BIB box" : "the location"} for <span className="whitespace-nowrap">{held.code}</span>
           </>
         ) : (
-          "Scan the box or BIB folder"
+          "Scan the box, BIB file or BIB box"
         )
       }
     >
@@ -559,7 +579,7 @@ export function PlaceView({
           <ScanInput
             key="reprint"
             big
-            label={station ? "Box label (SB-…) or BIB folder label (BF-…)" : "Pick a print station first"}
+            label={station ? "Box, BIB file or BIB box label" : "Pick a print station first"}
             onScan={reprintScan}
             disabled={busy || !station}
           />
@@ -577,14 +597,22 @@ export function PlaceView({
         </>
       ) : (
         <>
-          <ScanInput key="place" big label={held ? "Location label (LOC-…)" : "Box label (SB-…) or BIB folder label (BF-…)"} onScan={onScan} disabled={busy} practice={practice} pretend={pretend} />
+          <ScanInput
+            key="place"
+            big
+            label={held ? (held.into === "bibbox" ? "BIB box label (BIB-…)" : "Location label (TSHIRT, BIB…)") : "Box, BIB file or BIB box label"}
+            onScan={onScan}
+            disabled={busy}
+            practice={practice}
+            pretend={pretend}
+          />
           {held && (
             <Button className="h-11! self-start" onClick={() => setHeld(null)}>
               <Icon name="undo" size={16} />
               Clear {held.code}
             </Button>
           )}
-          <p className="text-14 text-ink-muted">The same two scans move a box that is already put away.</p>
+          <p className="text-14 text-ink-muted">A BIB file goes into a BIB box; boxes go to a location. The same two scans move them.</p>
           {onReprint && (
             <Button
               className="h-11! self-start"
@@ -607,7 +635,7 @@ export function PlaceView({
   const doneCard = (done.length > 0 || wide) && (
     <Card title="Done here">
       {done.length === 0 ? (
-        <p className="text-14 text-ink-muted">Boxes and folders put away from here show up here.</p>
+        <p className="text-14 text-ink-muted">Boxes and BIB files put away from here show up here.</p>
       ) : (
         <ul className="divide-y divide-line-secondary">
           {done.map((d) => (

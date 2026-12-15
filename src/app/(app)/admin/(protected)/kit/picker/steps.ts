@@ -6,7 +6,7 @@ import type { PickerBin, PickerLine, PickerTask, PickerTaskKind } from "@/lib/ex
  * step is skipped when its turn comes. T-shirts and packs: one step per bin (take, then scan the
  * bin label, which picks them). BIBs: open the bin, then one step per BIB. Last: the pigeonhole.
  * T-shirts since 0051 (choice C): one step per size, "shirts": scan each shirt's QR (kit_expo_scan); no bin label.
- * The size's bin stays TS-M, so "Bin is empty" still flags it.
+ * The size's floor box stays T-M (0063), so "Bin is empty" still flags it.
  */
 
 export type Step =

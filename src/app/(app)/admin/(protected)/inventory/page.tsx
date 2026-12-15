@@ -7,6 +7,7 @@ import {
   inventoryReady,
   loadBibFolderSize,
   loadOtherSpareFolders,
+  loadBibBoxes,
   loadBibFolders,
   loadHeroCode,
   loadInvItems,
@@ -105,11 +106,12 @@ async function TabBody({ tab, list, eventId, readOnly }: { tab: TabKey; list: Li
       return <DesksTab eventId={eventId} settings={settings} stock={stock} stations={stations} holes={holes} readOnly={readOnly} />;
     }
     case "storage": {
-      const [ready, locations, zones, folders, folderSize, spareFolders] = await Promise.all([
+      const [ready, locations, zones, folders, bibBoxes, folderSize, spareFolders] = await Promise.all([
         inventoryReady(),
         loadLocations(eventId),
         loadZones(eventId),
         loadBibFolders(eventId),
+        loadBibBoxes(eventId),
         loadBibFolderSize(eventId),
         loadOtherSpareFolders(eventId),
       ]);
@@ -122,6 +124,7 @@ async function TabBody({ tab, list, eventId, readOnly }: { tab: TabKey; list: Li
           locations={locations}
           zones={zones}
           folders={folders}
+          bibBoxes={bibBoxes}
           folderSize={folderSize}
           spareFolders={spareFolders}
         />

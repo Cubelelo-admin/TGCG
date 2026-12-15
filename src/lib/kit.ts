@@ -191,5 +191,3 @@ export async function getRecentExceptions(eventId: string): Promise<KitLogEntry[
   }));
 }
 
-/** Size bins printed for the pick floor. */
-export const KIT_BIN_CODES = ["TS-XS", "TS-S", "TS-M", "TS-L", "TS-XL", "TS-XXL", "TS-XXXL", "PACK"] as const;

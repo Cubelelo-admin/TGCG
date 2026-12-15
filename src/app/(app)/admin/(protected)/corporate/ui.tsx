@@ -12,7 +12,7 @@ import type { OpenShort } from "@/lib/corporate-page";
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
 
-/** "Packing", "Ready in Z-03, Z-04", "Handed over", "Cancelled". */
+/** "Packing", "Ready in ZA-3, ZA-4", "Handed over", "Cancelled". */
 export function orderStatusText(o: Pick<CorpOrder, "status" | "zones">) {
   if (o.status === "ready") return o.zones.length ? `Ready in ${o.zones.join(", ")}` : "Ready";
   if (o.status === "picking") return "Packing";

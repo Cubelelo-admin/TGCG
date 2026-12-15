@@ -8,6 +8,7 @@ import { NO_ALERTS, type KitAlert, type KitAlerts } from "@/lib/alerts-shared";
 import { closeNotifications } from "@/lib/push-client";
 import { ResultBanner, type Banner } from "../ScanInput";
 import { CancelModal } from "../desk/DeskStation";
+import { deskColour, deskStack } from "@/lib/codes";
 import { KIND_LABEL, buzz, chime, elapsed, postExpo, useLatestReply, usePoll, useRinging } from "../expo-client";
 import BoardShell, { boardDate, updatedAgo, type BoardTab } from "./BoardShell";
 import AlertSettings from "./AlertSettings";
@@ -628,7 +629,7 @@ function Desks({
         const oldestReady = readyOrders
           .filter((o) => o.readyAt)
           .sort((a, b) => Date.parse(a.readyAt!) - Date.parse(b.readyAt!))[0];
-        const bag = stock.get(`BAG-${c.station.toUpperCase()}`);
+        const bag = stock.get(deskStack(c.station));
         const kid = stock.get(`KID-${c.station.toUpperCase()}`);
         const deskAlerts = alerts.filter((a) => a.station === c.station);
         const overdue = deskAlerts.filter((a) => a.kind === "overdue");
@@ -673,7 +674,13 @@ function Desks({
           <section key={c.station} className="flex flex-col gap-3 rounded-12 border border-line-secondary p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-20 font-semibold text-ink">Desk {c.station}</p>
+                <p className="flex items-center gap-2 text-20 font-semibold text-ink">
+                  <span aria-hidden className={`size-3 shrink-0 rounded-full ${deskColour(c.station).dot}`} />
+                  Desk {c.station}
+                  {deskColour(c.station).name && (
+                    <span className="text-14 font-medium text-ink-tertiary">{deskColour(c.station).name}</span>
+                  )}
+                </p>
                 <p className="truncate text-12 text-ink-tertiary">{d?.people.length ? d.people.join(" · ") : "No one assigned"}</p>
               </div>
               <StatusPill tone={tone}>{pill}</StatusPill>

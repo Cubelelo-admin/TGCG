@@ -10,7 +10,7 @@ import { NoticeContext, type Notice, type NoticeApi } from "./notice-context";
 /**
  * The volunteer app's notices and printer (14 Dec). One printer at the event, so a phone has no "Prints on" card: the
  * first print asks for the printer in a pop-up and remembers it; the account menu changes it. What the printer does
- * ("SB-000178 printed", "not printed yet") shows as a toast under the header for a few seconds and waits in the bell
+ * ("T-M-1 printed", "not printed yet") shows as a toast under the header for a few seconds and waits in the bell
  * until it is opened: opening the bell reads them, and read notices leave it.
  */
 

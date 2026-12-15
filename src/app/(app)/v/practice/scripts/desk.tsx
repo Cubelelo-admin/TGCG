@@ -15,7 +15,7 @@ import { ASHA, LOOKUP, READY_ORDER } from "./data";
 type DeskRun = { selected: string[]; holeScanned: boolean };
 
 const SCAN_LABEL = "Scan runner pass / BIB, or a pigeonhole label to hand over";
-const ORDER_MADE = { tone: "done" as const, title: "Order K-0417 → pigeonhole B4", text: "Ask the runner to wait; it turns Ready at the top." };
+const ORDER_MADE = { tone: "done" as const, title: "Order K-0417 → pigeonhole B-4", text: "Ask the runner to wait; it turns Ready at the top." };
 
 /** The desk as on the station: the Now card (DeskNow or the New order), then Being picked. */
 function DeskFrame({ now, children, stage }: { now: ReactNode; children?: ReactNode; stage: "none" | "picking" | "ready" }) {
@@ -61,7 +61,7 @@ export const DESK_SCRIPT: Script<DeskRun> = {
   outline: [
     "Scan her pass and start her order",
     "Wait while a picker fills the pigeonhole",
-    "Hand over: pigeonhole, bag box, her pass",
+    "Hand over: pigeonhole, kit stack, her pass",
   ],
   sheetLine: "Scan the codes on the practice sheet with the camera, as on the day. No sheet? Tap Pretend scan.",
   initial: { selected: [], holeScanned: false },
@@ -121,7 +121,7 @@ export const DESK_SCRIPT: Script<DeskRun> = {
     // 3: moves on by itself (spec 9.5)
     {
       say: () => "Ask Asha to wait",
-      why: () => "A picker is filling pigeonhole B4. It moves to Ready by itself.",
+      why: () => "A picker is filling pigeonhole B-4. It moves to Ready by itself.",
       auto: 3000,
       render: (ctx) => (
         <DeskFrame
@@ -132,7 +132,7 @@ export const DESK_SCRIPT: Script<DeskRun> = {
               label={SCAN_LABEL}
               practice
               onScan={() => {
-                ctx.coach("Wait: B4 turns ready in a few seconds.");
+                ctx.coach("Wait: B-4 turns ready in a few seconds.");
                 return false;
               }}
             />,
@@ -144,7 +144,7 @@ export const DESK_SCRIPT: Script<DeskRun> = {
     },
     // 4
     {
-      say: () => "B4 is ready: take the kit and scan pigeonhole B4",
+      say: () => "B-4 is ready: take the kit and scan pigeonhole B-4",
       why: () => "Scanning its label opens the handover.",
       render: (ctx) => (
         <DeskFrame
@@ -166,8 +166,8 @@ export const DESK_SCRIPT: Script<DeskRun> = {
                       return true;
                     }
                     if (v === PRETEND.pass)
-                      ctx.coach("That's Asha's pass. Scan the pigeonhole label B4 first; her pass is the last scan.");
-                    else ctx.coach("Scan pigeonhole B4's label: PRACTICE-HOLE-B4 on the sheet.");
+                      ctx.coach("That's Asha's pass. Scan the pigeonhole label B-4 first; her pass is the last scan.");
+                    else ctx.coach("Scan pigeonhole B-4's label: PRACTICE-HOLE-B4 on the sheet.");
                     return false;
                   }}
                 />
@@ -181,8 +181,8 @@ export const DESK_SCRIPT: Script<DeskRun> = {
     {
       say: (s) =>
         s.holeScanned
-          ? "Take one bag and scan bag box BAG-B; last, scan Asha's pass"
-          : "Scan pigeonhole B4, then the bag box, then Asha's pass",
+          ? "Take one kit bag and scan kit stack B-0; last, scan Asha's pass"
+          : "Scan pigeonhole B-4, then the kit stack, then Asha's pass",
       why: () => "The count of bags at your desk drops by one. Her pass proves the kit goes to the right runner.",
       render: (ctx) => (
         <DeskFrame stage="ready" now={<DeskNow ready={[READY_ORDER]} now={READY_AT} onOpen={() => undefined} scan={null} />}>
@@ -205,7 +205,7 @@ export const DESK_SCRIPT: Script<DeskRun> = {
       why: () => "One more card, then you're done.",
       render: () => (
         <DeskFrame stage="none" now={null}>
-          <ResultBanner banner={{ tone: "done", title: "Handed over K-0417", text: "Pigeonhole B4 is free · 1 bag from BAG-B" }} />
+          <ResultBanner banner={{ tone: "done", title: "Handed over K-0417", text: "Pigeonhole B-4 is free · 1 bag from B-0" }} />
           <Card title="When it doesn't go like this">
             <ul className="flex list-disc flex-col gap-1.5 pl-5 text-14 text-ink">
               <li>

@@ -17,8 +17,8 @@ const PAGE: Record<SheetPage, { title: string; lead: string; tag: string; how: s
     lead: "Open Practice run in the volunteer app and scan these with the camera. They do nothing at a real desk.",
     tag: "Desk + Picker",
     how: [
-      "Desk: pass → pigeonhole B4 → bag box → pass again.",
-      "Picker: T-shirt M twice → B4, then the BIB bin → BIB 10234 → B4.",
+      "Desk: pass → pigeonhole B-4 → kit stack B-0 → pass again.",
+      "Picker: T-shirt M twice → B-4, then the BIB file FC-3 → BIB 10234 → B-4.",
       LAY,
     ],
   },
@@ -32,13 +32,13 @@ const PAGE: Record<SheetPage, { title: string; lead: string; tag: string; how: s
     title: "Practice sheet · Restock",
     lead: SCAN,
     tag: "Restock",
-    how: ["Restock: box → type 20 → Refill. Then the BIB folder's label.", LAY],
+    how: ["Restock: box → type 20 → Refill. Then the BIB file's label.", LAY],
   },
   inbound: {
     title: "Practice sheet · Inbound",
     lead: SCAN,
     tag: "Inbound",
-    how: ["Inbound: the new box → Rack A, then the bottle box for the kit build.", LAY],
+    how: ["Inbound: the new box → TSHIRT, then the bottle box for the kit build.", LAY],
   },
 };
 

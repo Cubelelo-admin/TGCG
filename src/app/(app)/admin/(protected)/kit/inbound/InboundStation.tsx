@@ -26,6 +26,7 @@ import {
   type Surface,
   type Tab,
 } from "./InboundViews";
+import { codeKind } from "@/lib/codes";
 
 interface InboundBoard {
   ready: boolean;
@@ -41,7 +42,7 @@ const MIGRATION_NOTE = "Run migration 0046 first: the inventory tables aren't in
 /**
  * Inbound (role inbound, or an admin), 0046. Create: make stock boxes, typed or from the supplier's packing list
  * (0050); each box is marked Retail while Retail holds less than the expo need, Corporate after; their labels print at
- * the chosen print station. Put away: the box (SB-) or BIB folder (BF-), then the location (LOC-); the same two scans
+ * the chosen print station. Put away (0063): a stock box or BIB box, then the location; a BIB file, then its BIB box; the same two scans
  * move it (choice B). On /v Put away also reprints a box's or folder's label. Correct (the Inventory page only, admins,
  * from 9 Dec): scan a box, type the counted number and a reason; move an unopened box between Retail and Corporate
  * (0050, choice E). Make kits (0050): MakeKits.tsx. Stock (/v only): what is in store and what waits to be put away.
@@ -87,11 +88,12 @@ export default function InboundStation({
   // Loads now, then every 30 s while the tab is in front (other phones put boxes away too).
   usePoll(refresh, 30_000);
 
-  /** Prints a label again: BF- is a BIB folder, anything else a stock box. Changes no stock. */
+  /** Prints a label again (0063): a BIB file, a BIB box or a stock box, by its code. Changes no stock. */
   async function reprint(code: string): Promise<Alert> {
     const at = ensure ? await ensure() : station;
     if (!at) return { tone: "warn", title: "Pick a print station first" };
-    const kind = code.trim().toUpperCase().startsWith("BF-") ? "bib_folder" : "stock_box";
+    const k = codeKind(code);
+    const kind = k === "bib_file" ? "bib_folder" : k === "bib_box" ? "bib_box" : "stock_box";
     const res = await postInventory<{ jobs?: { id: string; ref: string }[] }>({
       action: "print-send",
       eventId,
@@ -240,8 +242,8 @@ function CorrectTab({
   /** One count scan: true = the box is shown (beep), false = refused (low tone). */
   async function look(code: string): Promise<ScanVerdict> {
     const v = code.trim().toUpperCase();
-    if (v.startsWith("BF-")) {
-      setBanner({ tone: "error", title: "BIB folders have no count", text: "Scan a stock box (SB-…)." });
+    if (codeKind(v) === "bib_file" || codeKind(v) === "bib_box") {
+      setBanner({ tone: "error", title: "BIB files and boxes have no count", text: "Scan a stock box (T-XS-1, BG-1…)." });
       return false;
     }
     setBusy(true);

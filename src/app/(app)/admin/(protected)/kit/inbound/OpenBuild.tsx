@@ -86,7 +86,7 @@ export function OpenBuild({
             Take from <span className="whitespace-nowrap font-mono">{src.code}</span>: how many?
           </>
         ) : (
-          "Scan a Retail box (SB-…)"
+          "Scan a Retail box (T-M-1, WB-1…)"
         )
       }
     >
@@ -109,7 +109,7 @@ export function OpenBuild({
         <div>
           <ScanInput
             big
-            label="Scan a Retail box (SB-…)"
+            label="Scan a Retail box (T-M-1, WB-1…)"
             practice={practice}
             pretend={pretend}
             disabled={busy}

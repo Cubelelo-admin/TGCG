@@ -4,8 +4,10 @@ import Link from "next/link";
 import { getAdminEvent } from "@/lib/admin-event";
 import { loadCrateLabels, loadStock } from "@/lib/expo";
 import {
+  bibBoxLabel,
   folderLabel,
   inventoryReady,
+  loadBibFolderSize,
   loadBibFolders,
   loadLocations,
   loadWaitingStockBoxes,
@@ -14,7 +16,8 @@ import {
   stockBoxLabel,
   zoneLabel,
 } from "@/lib/inventory";
-import { deskStackFace, pigeonholeFace, sampleLabels } from "@/lib/label-face";
+import { deskStackFace, floorBoxFace, pigeonholeFace, sampleLabels } from "@/lib/label-face";
+import { TEE_SIZES, floorTee } from "@/lib/codes";
 import { Card, EmptyState, Icon, PageHeader, buttonClass } from "@/components/ds";
 import PrintButton from "./PrintButton";
 import A6Label, { A6_LIST_CSS, type DrawnLabel } from "./A6Label";
@@ -26,7 +29,8 @@ type Format = "a4" | "a6";
  * The label kinds (0046, plan Task 9). Part 1 removes the per-runner expo bag labels (choice C). Group boxes went in
  * Part 2 (0047): order boxes and manifests print at the print station. BIB files moved to BIB folders. 0051: T-shirt
  * size bins (pickers scan the shirt's QR) and cartons (refills come from stock boxes) go; desk kit stacks (BAG-A) and
- * desk SUPERHERO stacks (KID-A) print one per desk.
+ * desk SUPERHERO stacks (KID-A) print one per desk. 0063: short codes (T-XS-1, FA-1, TSHIRT, ZA-1, A-1, A-0), BIB files,
+ * BIB boxes (BIB-1 on, a run from / to) and the T-shirt boxes on the expo floor (T-XS …).
  */
 const KINDS: { type: string; title: string; note: string; until?: string }[] = [
   {
@@ -34,12 +38,14 @@ const KINDS: { type: string; title: string; note: string; until?: string }[] = [
     title: "Test print",
     note: "One label of each kind with made-up codes (SAMPLE-…): print it on the label printer to check the sizes. Scanning one answers Unknown.",
   },
-  { type: "locations", title: "Locations", note: "Where stock is kept (LOC-…)." },
-  { type: "zones", title: "Zones", note: "Where finished order boxes wait (Z-…)." },
-  { type: "folders", title: "BIB folders", note: "One per folder holding a paid runner's BIB, plus the spare Other folders (BF-30001 on). Reprint after registrations close." },
-  { type: "stockboxes", title: "Stock boxes", note: "The ones not put away yet (SB-…). New boxes print at the print station." },
-  { type: "crates", title: "Pigeonholes", note: "Per desk, as set up on Inventory → Desks." },
-  { type: "stacks", title: "Desk kit stacks", note: "One per desk (BAG-A): scanned per kit at handover and at restock." },
+  { type: "locations", title: "Locations", note: "Where boxes are kept (TSHIRT, BIB, KIT…)." },
+  { type: "zones", title: "Zones", note: "Where finished order boxes wait (ZA-1, ZB-1…)." },
+  { type: "folders", title: "BIB files", note: "One per file holding a paid runner's BIB, plus the spare Other files (FE-1 on). Reprint after registrations close." },
+  { type: "bibboxes", title: "BIB boxes", note: "BIB-1 to BIB-20 (change the range in the address: from=…&to=…). BIB files go in them." },
+  { type: "floorboxes", title: "Expo T-shirt boxes", note: "One per size on the expo floor (T-XS … T-XXXL): pickers take shirts from them." },
+  { type: "stockboxes", title: "Stock boxes", note: "The ones not put away yet (T-XS-1, BG-1…). New boxes print at the print station." },
+  { type: "crates", title: "Pigeonholes", note: "Per desk, as set up on Inventory → Desks (A-1, A-2…)." },
+  { type: "stacks", title: "Desk kit stacks", note: "One per desk (A-0): scanned per kit at handover and at restock." },
   { type: "herostacks", title: "Desk SUPERHERO stacks", note: "One per desk (KID-A): scanned at restock." },
 ];
 
@@ -72,7 +78,18 @@ export default async function KitLabelsPage({
   } else if (kind.type === "zones") {
     for (const z of await loadZones(event.id)) labels.push(await zoneLabel(z, qr));
   } else if (kind.type === "folders") {
-    for (const f of await loadBibFolders(event.id)) labels.push(await folderLabel(f, qr));
+    const [folders, size] = await Promise.all([loadBibFolders(event.id), loadBibFolderSize(event.id)]);
+    for (const f of folders) labels.push(await folderLabel({ code: f.code, category: f.category, size }, qr));
+  } else if (kind.type === "bibboxes") {
+    const n = (v: string | undefined, d: number) => (v && /^\d{1,3}$/.test(v) ? Math.min(999, Math.max(1, Number(v))) : d);
+    const a = n(from, 1);
+    const b = Math.min(n(to, Math.max(a, 20)), a + 199);
+    for (let i = a; i <= b; i++) labels.push(await bibBoxLabel(`BIB-${i}`, qr));
+  } else if (kind.type === "floorboxes") {
+    for (const size of TEE_SIZES) {
+      const code = floorTee(size);
+      labels.push({ code, title: code, lines: [`T-shirt ${size}`, "Expo floor"], face: floorBoxFace(size), qr: await qr(code) });
+    }
   } else if (kind.type === "stockboxes") {
     for (const b of await loadWaitingStockBoxes(event.id)) labels.push(await stockBoxLabel(b, qr));
   } else if (kind.type === "stacks" || kind.type === "herostacks") {
@@ -106,7 +123,7 @@ export default async function KitLabelsPage({
   }
 
   // A4: every kind is scanned on the floor or in the store (bigger stickers, two to a row).
-  const large = ["samples", "stacks", "herostacks", "crates", "locations", "zones", "folders", "stockboxes"].includes(kind.type);
+  const large = ["samples", "stacks", "herostacks", "crates", "locations", "zones", "folders", "bibboxes", "floorboxes", "stockboxes"].includes(kind.type);
   const other = format === "a6" ? "a4" : "a6";
   const keep = new URLSearchParams({ type: kind.type, format: other, ...(from ? { from } : {}), ...(to ? { to } : {}) });
 
@@ -168,7 +185,7 @@ export default async function KitLabelsPage({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={l.qr} alt={l.code} width={large ? 150 : 84} height={large ? 150 : 84} className="shrink-0" />
               <div className="min-w-0">
-                {/* A code (TS-M, A1-S) fits one big line; a name (a location, a BIB range, 25 × T-shirt M) wraps. */}
+                {/* A code (T-M-1, A-1) fits one big line; a name (a location, a BIB range, 25 × T-shirt M) wraps. */}
                 <p
                   className={`font-semibold ${
                     !large ? "truncate text-24 leading-none" : l.title.length > 8 ? "line-clamp-3 break-words text-24 leading-tight" : "truncate text-32 leading-none"

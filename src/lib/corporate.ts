@@ -467,7 +467,7 @@ export async function orderBoxLabel(eventId: string, code: string, qr: Qr = labe
     kind: "order_box",
     title: b.kit_group ?? "Order box",
     lines: [`Box ${b.box_no}`, `${orderCode} · ${item}`],
-    face: orderBoxFace({ company: b.kit_group ?? "Order box", boxNo: b.box_no, item, orderCode }),
+    face: orderBoxFace({ code: b.code, company: b.kit_group ?? "Order box", boxNo: b.box_no, item, orderCode }),
     qr: await qr(b.code),
   };
 }
@@ -524,6 +524,7 @@ export async function manifestLabel(eventId: string, code: string, qr: Qr = labe
     subtitle: `${box.code} · Box ${box.box_no} · ${orderCode}`,
     lines: [`Total ${total.toLocaleString("en-IN")}`, `Packed by ${packedBy}`, IST.format(new Date(man.created_at))],
     face: manifestFace({
+      code: man.code,
       company: box.kit_group ?? "Manifest",
       boxNo: box.box_no,
       boxCode: box.code,

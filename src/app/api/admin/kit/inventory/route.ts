@@ -7,6 +7,7 @@ import {
   inventoryReady,
   labelFor,
   loadHeroCode,
+  loadBibBoxes,
   loadBibFolderSize,
   loadBibFolders,
   loadInvItems,
@@ -21,7 +22,8 @@ import {
   loadTshirtCodes,
   loadZones,
 } from "@/lib/inventory";
-import { folderRange, type LabelData, type PrintKind } from "@/lib/inventory-shared";
+import { type LabelData, type PrintKind } from "@/lib/inventory-shared";
+import { codeKind, isOldCode, OLD_LABEL } from "@/lib/codes";
 
 export const runtime = "nodejs";
 
@@ -74,7 +76,9 @@ const bodySchema = z.discriminatedUnion("action", [
   // 0049 (choice G): kit_hero_code_learn refuses an empty or over-long code in its own words.
   z.object({ action: z.literal("hero-learn"), eventId, code: z.string().max(400) }),
   z.object({ action: z.literal("locations-add"), eventId, names: z.array(z.string().max(200)).max(500) }),
-  z.object({ action: z.literal("zones-add"), eventId, count: int, sizeTag: z.string().trim().max(20) }),
+  // 0063: zones are numbered per row (ZA-1); the row is one letter, A when an older screen sends none.
+  z.object({ action: z.literal("zones-add"), eventId, count: int, sizeTag: z.string().trim().max(20), row: z.string().trim().max(2).default("A") }),
+  z.object({ action: z.literal("location-rename"), eventId, code: z.string().trim().max(40), to: z.string().trim().max(40) }),
   z.object({ action: z.literal("folder-size"), eventId, size: int }),
   z.object({ action: z.literal("other-folders"), eventId, count: int }),
   // admin, 0050
@@ -146,6 +150,7 @@ const ADMIN_ONLY = new Set<Action>([
   "tshirt-learn",
   "hero-learn",
   "locations-add",
+  "location-rename",
   "zones-add",
   "folder-size",
   "other-folders",
@@ -186,6 +191,7 @@ const ACTION_PAGE: Record<Action, ActionRule> = {
   "tshirt-learn": needEdit("inventory"),
   "hero-learn": needEdit("inventory"),
   "locations-add": needEdit("inventory"),
+  "location-rename": needEdit("inventory"),
   "zones-add": needEdit("inventory"),
   "folder-size": needEdit("inventory"),
   "other-folders": needEdit("inventory"),
@@ -339,7 +345,16 @@ export async function POST(request: Request) {
         return rpc("kit_location_create", { p_event_id: body.eventId, p_names: body.names, p_admin: email });
 
       case "zones-add":
-        return rpc("kit_zone_create", { p_event_id: body.eventId, p_count: body.count, p_size_tag: body.sizeTag, p_admin: email });
+        return rpc("kit_zone_create", {
+          p_event_id: body.eventId,
+          p_row: body.row,
+          p_count: body.count,
+          p_size_tag: body.sizeTag,
+          p_admin: email,
+        });
+
+      case "location-rename":
+        return rpc("kit_location_rename", { p_event_id: body.eventId, p_code: body.code, p_new: body.to, p_admin: email });
 
       case "folder-size":
         return rpc("kit_bib_folder_size_save", { p_event_id: body.eventId, p_size: body.size, p_admin: email });
@@ -390,14 +405,20 @@ export async function POST(request: Request) {
 
       case "stock-lookup": {
         const term = body.code.trim().toUpperCase();
-        if (term.startsWith("BF-")) {
+        const kind = codeKind(term);
+        if (kind === "bib_file") {
           const folder = (await loadBibFolders(body.eventId)).find((f) => f.code === term);
-          if (!folder) return NextResponse.json({ ok: false, message: `${term} is not a BIB folder of this event` });
+          if (!folder) return NextResponse.json({ ok: false, message: `${term} is not a BIB file of this event` });
           return NextResponse.json({
             ok: true,
-            folder: { code: folder.code, range: folderRange(folder.code), category: folder.category, location: folder.location },
+            folder: { code: folder.code, range: folder.range, category: folder.category, box: folder.box, location: folder.location },
           });
         }
+        if (kind === "bib_box") {
+          const found = (await loadBibBoxes(body.eventId)).find((b) => b.code === term);
+          return NextResponse.json({ ok: true, bibBox: found ?? { code: term, location: null, files: [] } });
+        }
+        if (isOldCode(term)) return NextResponse.json({ ok: false, message: OLD_LABEL });
         const box = await loadStockBox(body.eventId, term);
         if (!box) return NextResponse.json({ ok: false, message: `Unknown stock box ${term}` });
         return NextResponse.json({ ok: true, box });

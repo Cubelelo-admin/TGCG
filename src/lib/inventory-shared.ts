@@ -3,6 +3,7 @@
  * station and the admin cards import it. The server loaders are in ./inventory.ts.
  */
 
+import { fileRangeText } from "./codes";
 import type { LabelFace } from "./label-face";
 
 /** T-shirt sizes in size order. lib/expo re-exports it as TSHIRT_SIZES_ORDER (expo is server-only). */
@@ -39,14 +40,15 @@ export function boxWhat(item: string, size: string | null, qty: number): string 
 }
 
 /** kit_print_jobs.kind. order_box and manifest print since 0047 (corporate packing). */
-export type PrintKind = "stock_box" | "location" | "zone" | "bib_folder" | "order_box" | "manifest";
+export type PrintKind = "stock_box" | "location" | "zone" | "bib_folder" | "bib_box" | "order_box" | "manifest";
 export type PrintJobState = "waiting" | "printing" | "printed";
 
 export const PRINT_KIND_NAME: Record<PrintKind, string> = {
   stock_box: "Stock box",
   location: "Location",
   zone: "Zone",
-  bib_folder: "BIB folder",
+  bib_folder: "BIB file",
+  bib_box: "BIB box",
   order_box: "Order box",
   manifest: "Manifest",
 };
@@ -164,9 +166,8 @@ export interface InboundAnswer {
   codes?: { code: string; retail: boolean }[];
 }
 
-/** "BIB 21001–21100" for BF-21001-21100; "BIB misc" for BF-MISC. */
-export function folderRange(code: string): string {
-  if (code === "BF-MISC") return "BIB misc";
-  const [, from, to] = code.split("-");
-  return from && to ? `BIB ${from}–${to}` : code;
+/** "BIB 21001–21100" for FB-1 at 100 a file (0063); "BIB misc" for FM-1. */
+export function folderRange(code: string, size: number): string {
+  const r = fileRangeText(code, size);
+  return r ? `BIB ${r}` : "BIB misc";
 }

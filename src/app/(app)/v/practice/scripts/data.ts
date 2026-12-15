@@ -61,7 +61,7 @@ const ORDER: DeskOrder = {
 /** Desk step 3: being picked. */
 export const PICKING_ORDER = ORDER;
 
-/** Desk steps 4-5: ready; the handover takes one bag from BAG-B. */
+/** Desk steps 4-5: ready; the handover takes one bag from B-0. */
 export const READY_ORDER: DeskOrder = {
   ...ORDER,
   status: "ready",
@@ -74,7 +74,7 @@ export const READY_ORDER: DeskOrder = {
 
 export const SHIRTS = 2;
 
-/** Picker steps 2-4: 2 T-shirts size M from bin TS-M for pigeonhole B4. */
+/** Picker steps 2-4: 2 T-shirts size M from bin T-M for pigeonhole B-4. */
 export function teeTask(status: PickerTask["status"], picked: number): PickerTask {
   return {
     id: "practice-tee",
@@ -87,12 +87,13 @@ export function teeTask(status: PickerTask["status"], picked: number): PickerTas
     crate: PRETEND.hole,
     bins: [
       {
-        code: "TS-M",
+        code: "T-M",
         size: "M",
         count: SHIRTS,
         picked,
         opened: true,
         empty: false,
+        path: null,
         lines: Array.from({ length: SHIRTS }, (_, i) => ({
           lineId: `practice-tee-${i + 1}`,
           size: "M",
@@ -106,7 +107,7 @@ export function teeTask(status: PickerTask["status"], picked: number): PickerTas
   };
 }
 
-/** Picker step 5: BIB 10234 from bin BF-10201-10300 for B4. Its number shows once the bin is open, as on the day. */
+/** Picker step 5: BIB 10234 from file FC-3 for B-4. Its number shows once the bin is open, as on the day. */
 export function bibTask(opened: boolean, picked: boolean): PickerTask {
   return {
     id: "practice-bib",
@@ -125,6 +126,7 @@ export function bibTask(opened: boolean, picked: boolean): PickerTask {
         picked: picked ? 1 : 0,
         opened,
         empty: false,
+        path: { location: "BIB", box: "BIB-2" },
         lines: [{ lineId: "practice-bib-1", size: null, bib: opened ? PRETEND.bib : null, picked }],
       },
     ],
@@ -135,7 +137,7 @@ export function bibTask(opened: boolean, picked: boolean): PickerTask {
 
 /* ------------------------------------------------- Handover (Part 2 spec 2.3, choice N) */
 
-/** As the real list shows an order with items still to come: in progress, 2 boxes in Z-03. */
+/** As the real list shows an order with items still to come: in progress, 2 boxes in ZA-3. */
 export const ACME: HandoverOrderRow = {
   id: "practice-acme",
   code: PRETEND.order,
@@ -184,10 +186,10 @@ export const ACME_ORDER: HandoverOrderView = {
 
 /* ------------------------------------------------- Restock (Part 2 spec 2.4) */
 
-/** Bin TS-M: 3 left, below the refill level. */
-export const TEE_FLOOR: StockBox = { code: "TS-M", kind: "tshirt", size: "M", station: null, count: 3, threshold: 10, cap: 60 };
+/** Bin T-M: 3 left, below the refill level. */
+export const TEE_FLOOR: StockBox = { code: "T-M", kind: "tshirt", size: "M", station: null, count: 3, threshold: 10, cap: 60 };
 
-/** SB-000417, as refill-box-info answers it. */
+/** T-M-4, as refill-box-info answers it. */
 export const TEE_BOX: BoxInfo = {
   code: PRETEND.teeBox,
   item: "tshirt",
@@ -195,7 +197,7 @@ export const TEE_BOX: BoxInfo = {
   qtyLeft: 40,
   status: "stock",
   retail: true,
-  location: "Rack A",
+  location: "TSHIRT",
 };
 
 export const REFILL_QTY = 20;
@@ -214,7 +216,7 @@ export function restockBoard(moment: "tee" | "bib" | "done", raisedAt: string): 
           reports: 1,
           resolvedAt: null,
           system: true,
-          sources: [{ code: PRETEND.teeBox, qty: TEE_BOX.qtyLeft, location: "Rack A", open: false, retail: true }],
+          sources: [{ code: PRETEND.teeBox, qty: TEE_BOX.qtyLeft, location: "TSHIRT", open: false, retail: true }],
         },
       ],
       recent: [],
@@ -280,8 +282,8 @@ export const MADE_ANSWER: InboundAnswer & { print: { ok: boolean; jobs: { id: st
   corporate: 1,
   codes: [
     { code: PRETEND.newBox, retail: true },
-    { code: "SB-000902", retail: true },
-    { code: "SB-000903", retail: false },
+    { code: "T-M-2", retail: true },
+    { code: "T-M-3", retail: false },
   ],
   print: { ok: true, jobs: [] },
 };
@@ -311,10 +313,10 @@ export const BUILD: KitBuild = {
   counts: { bag: KIT_QTY, bottle: 0, napkin: KIT_QTY, clip: KIT_QTY },
   source: null,
   lines: [
-    { stock: "SB-000212", item: "clip", qty: KIT_QTY },
-    { stock: "SB-000207", item: "napkin", qty: KIT_QTY },
-    { stock: "SB-000203", item: "bag", qty: KIT_QTY },
+    { stock: "BC-2", item: "clip", qty: KIT_QTY },
+    { stock: "NK-2", item: "napkin", qty: KIT_QTY },
+    { stock: "BG-2", item: "bag", qty: KIT_QTY },
   ],
 };
 /** Step 9: 4 kit boxes of 10. */
-export const KIT_BOXES = ["SB-000921", "SB-000922", "SB-000923", "SB-000924"];
+export const KIT_BOXES = ["KIT-1", "KIT-2", "KIT-3", "KIT-4"];

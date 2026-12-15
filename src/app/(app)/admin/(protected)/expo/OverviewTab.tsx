@@ -174,7 +174,7 @@ function Desks({ desks, holesPerDesk, avg }: { desks: ExpoDeskRow[]; holesPerDes
   return (
     <Card title="Desks" actions={setUp}>
       <PlainTable
-        head={["Desk", "Volunteers on", "Pigeonholes in use", "Being picked", "Ready", "Handed over today", "Pass to handover", "Bag box"]}
+        head={["Desk", "Volunteers on", "Pigeonholes in use", "Being picked", "Ready", "Handed over today", "Pass to handover", "Kit stack"]}
         right={[2, 3, 4, 5, 6]}
         min={820}
       >

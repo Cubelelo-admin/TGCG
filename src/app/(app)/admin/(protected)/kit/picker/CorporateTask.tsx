@@ -19,6 +19,7 @@ import { usePrinter } from "../print/PrintNotices";
 import { usePrintJobs } from "../inventory-client";
 import { buzz, useLatestReply, usePoll, type ScanVerdict } from "../expo-client";
 import { postCorp } from "../corporate-client";
+import { codeKind } from "@/lib/codes";
 
 type Job = { id: string; ref: string };
 
@@ -177,22 +178,22 @@ export default function CorporateTask({
   }
 
   async function scanDrop(v: string): Promise<boolean> {
-    if (/^Z-/.test(v)) {
+    if (codeKind(v) === "zone") {
       setZoneScanned(v);
       return say(true, `Zone ${v}: now scan each packed box`);
     }
-    if (!zoneScanned) return say(false, `Scan the zone label first (${task!.zone ?? "Z-…"}), then each box`);
+    if (!zoneScanned) return say(false, `Scan the zone label first (${task!.zone ?? "ZA-…"}), then each box`);
     const res = await act({ action: "drop", zone: zoneScanned, box: v });
     if (!res.ok && /^Wrong zone/.test(res.message ?? "")) setZoneScanned(null);
     return res.ok;
   }
 
   async function scanBib(v: string): Promise<boolean> {
-    if (v.startsWith("BF-")) {
+    if (codeKind(v) === "bib_file") {
       setBib({ ...NO_BIB, folder: v });
-      return say(true, `Folder ${v}: now scan the first BIB of the run`);
+      return say(true, `File ${v}: now scan the first BIB of the run`);
     }
-    if (!bib.folder) return say(false, "Scan the BIB folder first (BF-…)");
+    if (!bib.folder) return say(false, "Scan the BIB file first (FA-…)");
     if (!/^\d+$/.test(v)) return say(false, "Scan the BIB barcode");
     if (!bib.first || bib.count !== null) {
       setBib({ ...NO_BIB, folder: bib.folder, first: v });
@@ -223,13 +224,13 @@ export default function CorporateTask({
         return (await act({ action: mode === "whole" ? "whole" : "source", code: v })).ok;
       case "count":
         if (hasWhole) return say(false, "The box holds a whole stock box: close it");
-        if (v.startsWith("SB-")) return (await act({ action: "source", code: v })).ok;
+        if (codeKind(v) === "stock_box") return (await act({ action: "source", code: v })).ok;
         if (task!.item === "tshirt") return (await act({ action: "shirt", code: v })).ok;
-        return say(false, "Scan a stock box (SB-…): type the quantity below");
+        return say(false, "Scan a stock box (T-M-1, WB-1…): type the quantity below");
       case "bib":
         return scanBib(v);
       case "check": {
-        if (v.startsWith("MF-")) {
+        if (codeKind(v) === "manifest") {
           setManifest(v);
           return say(true, `Manifest ${v}: now scan the box label`);
         }
@@ -290,12 +291,12 @@ export default function CorporateTask({
             ? "Nothing else goes in: close the box"
             : task.item === "tshirt"
             ? box?.source
-              ? `Scan each shirt (another SB- switches the stock box)`
+              ? `Scan each shirt (another stock box label switches the box)`
               : "Scan the stock box you take from"
             : "Scan the stock box you take from"
           : step === "bib"
             ? !bib.folder
-              ? "Scan the BIB folder"
+              ? "Scan the BIB file"
               : !bib.first || bib.count !== null
                 ? "Scan the first BIB of the run"
                 : "Scan the last BIB of the run"
@@ -409,7 +410,7 @@ export default function CorporateTask({
                 Box {box.no} · <span className="font-mono">{box.code}</span>
               </p>
               <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-16">
-                <dt className="text-ink-tertiary">Folder</dt>
+                <dt className="text-ink-tertiary">File</dt>
                 <dd className="font-mono font-semibold text-ink">{bib.folder ?? "—"}</dd>
                 <dt className="text-ink-tertiary">First</dt>
                 <dd className="font-mono font-semibold text-ink">{bib.first ?? "—"}</dd>
@@ -765,8 +766,16 @@ function Sources({ task }: { task: CorpTaskView }) {
             <li key={`${r.folder}|${r.from}`} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
               <span className="font-mono text-16 font-semibold text-ink">{r.from === r.to ? r.from : `${r.from}–${r.to}`}</span>
               <span className="text-ink-secondary">
-                {itemNoun("bib", r.count)} · <span className="font-mono">{r.folder}</span> ·{" "}
-                {r.location ?? <span className="text-[#B54708]">not put away</span>}
+                {itemNoun("bib", r.count)} ·{" "}
+                {r.box ? (
+                  <>
+                    {r.location ?? <span className="text-[#B54708]">box not put away</span>} → {r.box} → {r.folder}
+                  </>
+                ) : (
+                  <>
+                    {r.folder} · <span className="text-[#B54708]">not in a BIB box</span>
+                  </>
+                )}
               </span>
             </li>
           ))}

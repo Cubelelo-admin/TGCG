@@ -32,7 +32,7 @@ const IGNORE = () => undefined;
 const NORTHWIND_TIP: Coach = { head: "Northwind Foods:", text: "they aren't here yet. Tap Acme Labs." };
 const SHORT_TIP: Coach = { head: "Report short:", text: "for real it records what's missing. Here, carry on." };
 const BACK_TIP: Coach = { head: "All orders:", text: "for real it goes back to the list. Here, stay with Acme Labs." };
-const CANCEL_TIP: Coach = { head: "Cancel:", text: "then the boxes stay in Z-03. Here, hand over these 2." };
+const CANCEL_TIP: Coach = { head: "Cancel:", text: "then the boxes stay in ZA-3. Here, hand over these 2." };
 const ADMIN_TIP: Coach = { head: "Admin code:", text: "for real an admin reads you a code by phone. Here, use the WhatsApp code." };
 const REFRESH_TIP: Coach = { head: "Refresh list:", text: "for real it reads the receivers an admin just added. Here, pick Ravi." };
 

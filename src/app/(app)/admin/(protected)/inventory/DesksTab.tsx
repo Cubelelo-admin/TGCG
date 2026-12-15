@@ -8,6 +8,7 @@ import InlineConfirm from "@/components/InlineConfirm";
 import { ResultBanner } from "../kit/ScanInput";
 import { int, useAction, type Action } from "./useAction";
 import { PlainTable, TD } from "./ui";
+import { deskColour, deskNameBad } from "@/lib/codes";
 
 const GROUPS: { kind: StockKind; title: string; note: string }[] = [
   { kind: "tshirt", title: "T-shirt size boxes", note: "On the floor, one per size, shared by every desk." },
@@ -189,8 +190,8 @@ function DesksCard({
     .map((s) => s.trim().toUpperCase())
     .filter(Boolean);
   const n = int(count);
-  const valid = list.length > 0 && list.every((s) => /^[A-Z]{1,3}$/.test(s)) && n !== null && n >= 1 && n <= MAX_HOLES;
-  const example = list[0] ? `${list[0]}1–${list[0]}${n ?? "?"}` : "";
+  const valid = list.length > 0 && list.every((s) => !deskNameBad(s)) && n !== null && n >= 1 && n <= MAX_HOLES;
+  const example = list[0] ? `${list[0]}-1 to ${list[0]}-${n ?? "?"}` : "";
   const byDesk = new Map(holes.map((h) => [h.station, h]));
 
   function step(by: number) {
@@ -199,7 +200,7 @@ function DesksCard({
 
   function ask() {
     if (!valid) {
-      setAlert({ tone: "error", title: `Desks are 1 to 3 letters each, pigeonholes 1 to ${MAX_HOLES} per desk` });
+      setAlert({ tone: "error", title: `Desks are 1 to 3 letters that look like no other label (not BG, CB, ZA, FA, KIT…), pigeonholes 1 to ${MAX_HOLES} per desk` });
       return;
     }
     setAlert(null);
@@ -244,6 +245,7 @@ function DesksCard({
             const h = byDesk.get(s);
             return (
               <span key={s} className="flex h-10 items-center gap-2 rounded-8 bg-surface-secondary px-3 text-ink">
+                <span aria-hidden className={`size-2.5 rounded-full ${deskColour(s).dot}`} />
                 <span className="text-18 font-semibold">{s}</span>
                 <span className="text-12 tabular-nums text-ink-tertiary">{h ? `${h.free}/${h.total} free` : "no pigeonholes"}</span>
               </span>
@@ -254,8 +256,8 @@ function DesksCard({
         <p className="text-14 text-ink-muted">No desks yet.</p>
       )}
       <p className="mt-3 text-14 text-ink-tertiary">
-        Each desk: its pigeonholes (one size, for a single runner or a group), a bag box (BAG-) and, when the event has
-        child runners, a SUPERHERO stack (KID-).
+        Each desk (A, B, C… in red, blue, green): its pigeonholes A-1, A-2… (one size, for a single runner or a group), a
+        kit stack A-0 and, when the event has child runners, a SUPERHERO stack (KID-A).
       </p>
       {editing && (
         <div className="mt-4 flex flex-col gap-3 border-t border-line-secondary pt-4">
@@ -308,7 +310,7 @@ function DesksCard({
           </Link>
           <Link href="/admin/labels?type=stacks" className={buttonClass({ variant: "outline", size: "sm" })}>
             <Icon name="print" size={14} />
-            Bag boxes
+            Kit stacks (A-0)
           </Link>
           <Link href="/admin/labels?type=herostacks" className={buttonClass({ variant: "outline", size: "sm" })}>
             <Icon name="print" size={14} />
@@ -337,7 +339,7 @@ function BoxSizesCard({ eventId, settings, readOnly }: { eventId: string; settin
   const valid = t !== null && t >= 1 && b !== null && b >= 1 && h !== null && h >= 1 && h <= 10000 && p !== null && p >= 1 && p <= 100;
   const rows: { key: SizeKey; name: string; cap: number }[] = [
     { key: "tshirt", name: "T-shirt size box", cap: settings.tshirtCap },
-    { key: "bag", name: "Bag box per desk", cap: settings.bagCap },
+    { key: "bag", name: "Kit stack per desk (A-0)", cap: settings.bagCap },
     { key: "hero", name: "SUPERHERO stack", cap: settings.heroCap },
   ];
   const pctNow = editing ? p : settings.thresholdPct;

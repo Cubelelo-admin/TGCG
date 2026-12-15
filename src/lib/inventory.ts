@@ -5,7 +5,6 @@ import {
   INV_ITEMS,
   ITEM_NAME,
   SIZES,
-  boxWhat,
   folderRange,
   type InvItem,
   type KitBuild,
@@ -15,7 +14,8 @@ import {
   type RetailBoard,
   type StockItem,
 } from "@/lib/inventory-shared";
-import { folderFace, locationFace, stockBoxFace, zoneFace } from "@/lib/label-face";
+import { bibBoxFace, folderFace, locationFace, stockBoxFace, zoneFace } from "@/lib/label-face";
+import { codeKind, codeSort, fileRace, fileRangeText } from "@/lib/codes";
 
 /*
  * Read side of the inventory (0046). Writes go through the 0046 functions (/api/admin/kit/inventory).
@@ -147,8 +147,8 @@ export interface InvLocation {
   name: string;
   /** Stock boxes in store there (status stock). */
   boxes: number;
-  /** BIB folders put away there. */
-  folders: number;
+  /** BIB boxes put away there (0063). */
+  bibBoxes: number;
 }
 
 type LocationRow = { id: string; code: string; name: string };
@@ -174,8 +174,14 @@ export async function loadLocations(eventId: string): Promise<InvLocation[]> {
         .order("id")
         .range(from, to)
     ),
-    allRows<{ location_id: string }>("loadLocations folders", (from, to) =>
-      supabase.from("kit_bib_folders").select("location_id").eq("event_id", eventId).order("code").range(from, to)
+    allRows<{ location_id: string }>("loadLocations bib boxes", (from, to) =>
+      supabase
+        .from("kit_bib_boxes")
+        .select("location_id")
+        .eq("event_id", eventId)
+        .not("location_id", "is", null)
+        .order("code")
+        .range(from, to)
     ),
   ]);
   const tally = (rows: { location_id: string }[]) => {
@@ -185,7 +191,7 @@ export async function loadLocations(eventId: string): Promise<InvLocation[]> {
   };
   const b = tally(boxes);
   const f = tally(folders);
-  return locs.map((l) => ({ code: l.code, name: l.name, boxes: b.get(l.id) ?? 0, folders: f.get(l.id) ?? 0 }));
+  return locs.map((l) => ({ code: l.code, name: l.name, boxes: b.get(l.id) ?? 0, bibBoxes: f.get(l.id) ?? 0 }));
 }
 
 /* ------------------------------------------------------------------ zones */
@@ -252,7 +258,7 @@ export async function loadBibFolderSize(eventId: string): Promise<number> {
   return (data as { bib_folder_size?: number } | null)?.bib_folder_size ?? 100;
 }
 
-/** How many Other folders (BF-30001-30100 on) are always listed, empty or not (0062); 3 with no row or before 0062. */
+/** How many Other files (FE-1 on) are always listed, empty or not (0062); 3 with no row or before 0062. */
 export async function loadOtherSpareFolders(eventId: string): Promise<number> {
   const { data, error } = await createServiceClient()
     .from("kit_stock_settings")
@@ -267,14 +273,23 @@ export interface BibFolder {
   code: string;
   /** "BIB 21001–21100", "BIB misc". */
   range: string;
-  /** The categories' shared words ("21 KM Half Marathon"); null for BF-MISC. */
+  /** The categories' shared words ("21 KM Half Marathon"); null for FM-1. */
   category: string | null;
   bibs: number;
   expo: number;
   corporate: number;
-  /** null = not put away yet. */
+  /** The BIB box it is in (0063), null = not put in one yet. */
+  box: string | null;
+  /** Where its box is (or, before 0063, where it was put away). null = not put away yet. */
   location: string | null;
   locationCode: string | null;
+}
+
+export interface BibBox {
+  code: string;
+  location: string | null;
+  /** The files in it, in file order. */
+  files: string[];
 }
 
 /**
@@ -298,36 +313,72 @@ async function folderList(eventId: string): Promise<FolderListRow[]> {
   return (data ?? []) as FolderListRow[];
 }
 
+const MISC_FILE = "FM-1";
 const folderOrder = (a: { code: string }, b: { code: string }) =>
-  a.code === "BF-MISC" ? 1 : b.code === "BF-MISC" ? -1 : a.code.localeCompare(b.code, "en", { numeric: true });
+  a.code === MISC_FILE ? 1 : b.code === MISC_FILE ? -1 : codeSort(a.code, b.code);
 
-/** Every folder holding a paid runner's BIB, plus the spare Other folders (kit_bib_folder_list), with where it is put away. BF-MISC last. */
-export async function loadBibFolders(eventId: string): Promise<BibFolder[]> {
+type BibBoxRow = { code: string; location_id: string | null };
+
+/** The BIB boxes that have held a file or been put away (0063). */
+async function bibBoxRows(eventId: string): Promise<BibBoxRow[]> {
   const supabase = createServiceClient();
-  const [list, placed, locs] = await Promise.all([
+  return allRows<BibBoxRow>("bibBoxRows", (from, to) =>
+    supabase.from("kit_bib_boxes").select("code, location_id").eq("event_id", eventId).order("code").range(from, to)
+  );
+}
+
+type PlacedFile = { code: string; location_id: string | null; bib_box: string | null };
+
+async function placedFiles(eventId: string): Promise<PlacedFile[]> {
+  const supabase = createServiceClient();
+  return allRows<PlacedFile>("placedFiles", (from, to) =>
+    supabase.from("kit_bib_folders").select("code, location_id, bib_box").eq("event_id", eventId).order("code").range(from, to)
+  );
+}
+
+/** Every file holding a paid runner's BIB, plus the spare Other files (kit_bib_folder_list), with its BIB box and where that is. FM-1 last. */
+export async function loadBibFolders(eventId: string): Promise<BibFolder[]> {
+  const [list, placed, boxes, locs, size] = await Promise.all([
     folderList(eventId),
-    allRows<{ code: string; location_id: string }>("loadBibFolders", (from, to) =>
-      supabase.from("kit_bib_folders").select("code, location_id").eq("event_id", eventId).order("code").range(from, to)
-    ),
+    placedFiles(eventId),
+    bibBoxRows(eventId),
     locationRows(eventId),
+    loadBibFolderSize(eventId),
   ]);
-  const at = new Map(placed.map((p) => [p.code, p.location_id]));
+  const at = new Map(placed.map((p) => [p.code, p]));
+  const boxAt = new Map(boxes.map((b) => [b.code, b.location_id]));
   const loc = new Map(locs.map((l) => [l.id, l]));
   return list
     .map((f): BibFolder => {
-      const l = loc.get(at.get(f.code) ?? "");
+      const p = at.get(f.code);
+      const box = p?.bib_box ?? null;
+      const l = loc.get((box ? boxAt.get(box) : p?.location_id) ?? "");
       return {
         code: f.code,
-        range: folderRange(f.code),
-        category: f.code === "BF-MISC" ? null : categoryLabel(f.categories ?? []),
+        range: folderRange(f.code, size),
+        category: f.code === MISC_FILE ? null : categoryLabel(f.categories ?? []),
         bibs: f.bibs,
         expo: f.expo,
         corporate: f.corporate,
-        location: l?.name ?? null,
+        box,
+        location: l?.code ?? null,
         locationCode: l?.code ?? null,
       };
     })
     .sort(folderOrder);
+}
+
+/** The BIB boxes (0063): where each is and the files in it. */
+export async function loadBibBoxes(eventId: string): Promise<BibBox[]> {
+  const [boxes, placed, locs] = await Promise.all([bibBoxRows(eventId), placedFiles(eventId), locationRows(eventId)]);
+  const loc = new Map(locs.map((l) => [l.id, l.code]));
+  return boxes
+    .map((b) => ({
+      code: b.code,
+      location: b.location_id ? (loc.get(b.location_id) ?? null) : null,
+      files: placed.filter((p) => p.bib_box === b.code).map((p) => p.code).sort(codeSort),
+    }))
+    .sort((a, b) => codeSort(a.code, b.code));
 }
 
 /* ------------------------------------------------------------ stock boxes */
@@ -611,7 +662,7 @@ type Qr = (text: string) => Promise<string>;
 /* The label builders: the print station (labelFor) and the Labels page use the same words. */
 
 export async function locationLabel(l: { code: string; name: string }, qr: Qr = labelQr): Promise<LabelData> {
-  return { code: l.code, kind: "location", title: l.name, lines: ["Location"], face: locationFace(l.name), qr: await qr(l.code) };
+  return { code: l.code, kind: "location", title: l.code, lines: ["Location"], face: locationFace(l.code), qr: await qr(l.code) };
 }
 
 export async function zoneLabel(z: { code: string; sizeTag: string }, qr: Qr = labelQr): Promise<LabelData> {
@@ -619,15 +670,22 @@ export async function zoneLabel(z: { code: string; sizeTag: string }, qr: Qr = l
   return { code: z.code, kind: "zone", title: "Zone", lines: [tag], face: zoneFace(z.code, z.sizeTag), qr: await qr(z.code) };
 }
 
-export async function folderLabel(f: { code: string; category: string | null }, qr: Qr = labelQr): Promise<LabelData> {
+export async function folderLabel(f: { code: string; category: string | null; size: number }, qr: Qr = labelQr): Promise<LabelData> {
+  const range = fileRangeText(f.code, f.size);
+  const what = f.category ?? (fileRace(f.code) || null);
   return {
     code: f.code,
     kind: "bib_folder",
-    title: folderRange(f.code),
-    lines: [f.code === "BF-MISC" ? "BIBs outside the numbered folders" : (f.category ?? "BIB folder"), "BIB folder"],
-    face: folderFace(f.code, f.code === "BF-MISC" ? null : f.category),
+    title: f.code,
+    lines: [range ? `BIB ${range}` : "BIBs in no series", what ?? "BIB file"],
+    face: folderFace(f.code, range, what),
     qr: await qr(f.code),
   };
+}
+
+/** A BIB box (0063): BIB-1 to BIB-999 print without a row. */
+export async function bibBoxLabel(code: string, qr: Qr = labelQr): Promise<LabelData> {
+  return { code, kind: "bib_box", title: code, lines: ["BIB box"], face: bibBoxFace(code), qr: await qr(code) };
 }
 
 /**
@@ -642,10 +700,11 @@ export async function stockBoxLabel(b: StockBoxLabelInfo, qr: Qr = labelQr): Pro
   return {
     code: b.code,
     kind: "stock_box",
-    title: boxWhat(b.item, b.size, b.qtyLeft),
+    title: b.code,
     subtitle: b.retail || b.item === "kit" ? "RETAIL" : "CORPORATE",
     lines,
     face: stockBoxFace({
+      code: b.code,
       item: b.item,
       itemName: ITEM_NAME[b.item as InvItem] ?? b.item,
       size: b.size,
@@ -677,9 +736,12 @@ export async function labelFor(eventId: string, kind: PrintKind, ref: string): P
       return z ? zoneLabel({ code: z.code, sizeTag: z.size_tag }) : null;
     }
     case "bib_folder": {
-      const f = (await folderList(eventId)).find((x) => x.code === code);
-      return f ? folderLabel({ code: f.code, category: f.code === "BF-MISC" ? null : categoryLabel(f.categories ?? []) }) : null;
+      const [list, size] = await Promise.all([folderList(eventId), loadBibFolderSize(eventId)]);
+      const f = list.find((x) => x.code === code);
+      return f ? folderLabel({ code: f.code, category: f.code === MISC_FILE ? null : categoryLabel(f.categories ?? []), size }) : null;
     }
+    case "bib_box":
+      return codeKind(code) === "bib_box" ? bibBoxLabel(code) : null;
     case "order_box":
     case "manifest": {
       // Corporate packing (0047). Loaded on demand: lib/corporate imports this file.
