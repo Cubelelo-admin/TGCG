@@ -4,8 +4,13 @@ import { createServiceClient } from "@/lib/supabase/server";
 import {
   INV_ITEMS,
   ITEM_NAME,
+  KIT_PARTS,
   SIZES,
   fileHolds,
+  kitPicks,
+  type KitCanMake,
+  type KitPickBox,
+  type KitPart,
   type InvItem,
   type KitBuild,
   type LabelData,
@@ -618,11 +623,99 @@ export async function loadRetailBoard(eventId: string): Promise<RetailBoard | nu
   return error ? null : ((data as RetailBoard | null) ?? null);
 }
 
-/** The volunteer's open kit build (kit_kit_build_state), or null: none open, or before 0050. */
+/**
+ * The volunteer's open kit build (kit_kit_build_state), or null: none open, or before 0050. With `picks`: for every
+ * part still short, the Retail boxes to take it from, last in first out (kitPicks). A failed read leaves picks out.
+ */
 export async function loadKitBuild(eventId: string, email: string): Promise<KitBuild | null> {
-  const { data, error } = await createServiceClient().rpc("kit_kit_build_state", { p_event_id: eventId, p_actor: email });
+  const supabase = createServiceClient();
+  const { data, error } = await supabase.rpc("kit_kit_build_state", { p_event_id: eventId, p_actor: email });
   quiet(error, "kit_kit_build_state");
-  return error ? null : ((data as KitBuild | null) ?? null);
+  const build = error ? null : ((data as KitBuild | null) ?? null);
+  if (!build) return null;
+  const short = KIT_PARTS.filter((p) => (build.counts[p] ?? 0) < build.qty);
+  if (short.length === 0) return build;
+  const boxes = await supabase
+    .from("kit_stock_boxes")
+    .select("code, item, qty_in, qty_left, location_id, put_away_at")
+    .eq("event_id", eventId)
+    .in("item", short)
+    .eq("for_expo", true)
+    .eq("status", "stock")
+    .gt("qty_left", 0)
+    .not("location_id", "is", null);
+  quiet(boxes.error, "loadKitBuild boxes");
+  if (boxes.error) return build;
+  const rows = (boxes.data ?? []) as {
+    code: string;
+    item: string;
+    qty_in: number;
+    qty_left: number;
+    location_id: string;
+    put_away_at: string | null;
+  }[];
+  const ids = [...new Set(rows.map((r) => r.location_id))];
+  const places = ids.length
+    ? await supabase.from("kit_locations").select("id, name").in("id", ids)
+    : { data: [] as { id: string; name: string }[], error: null };
+  quiet(places.error, "loadKitBuild locations");
+  const where = new Map(((places.data ?? []) as { id: string; name: string }[]).map((l) => [l.id, l.name]));
+  const picks: Partial<Record<KitPart, ReturnType<typeof kitPicks>>> = {};
+  for (const p of short) {
+    const mine: KitPickBox[] = rows
+      .filter((r) => r.item === p)
+      .map((r) => ({
+        code: r.code,
+        location: where.get(r.location_id) ?? "",
+        qtyIn: r.qty_in,
+        qtyLeft: r.qty_left,
+        putAwayAt: r.put_away_at,
+      }));
+    picks[p] = kitPicks(build.qty - (build.counts[p] ?? 0), mine, codeSort);
+  }
+  return { ...build, picks };
+}
+
+/**
+ * How many kits can be started now (Make kits: never more than the scarcest part). Per part: the Retail boxes put away
+ * (what pickers of kit parts take from) less what the open builds still need, since what they took is already off the
+ * boxes. null = a read failed (the start is then refused).
+ */
+export async function loadKitCanMake(eventId: string): Promise<KitCanMake | null> {
+  const supabase = createServiceClient();
+  const [boxes, builds] = await Promise.all([
+    supabase
+      .from("kit_stock_boxes")
+      .select("item, qty_left")
+      .eq("event_id", eventId)
+      .in("item", [...KIT_PARTS])
+      .eq("for_expo", true)
+      .eq("status", "stock")
+      .gt("qty_left", 0)
+      .not("location_id", "is", null),
+    supabase.from("kit_kit_builds").select("id, qty").eq("event_id", eventId).eq("status", "open"),
+  ]);
+  quiet(boxes.error, "loadKitCanMake boxes");
+  quiet(builds.error, "loadKitCanMake builds");
+  if (boxes.error || builds.error) return null;
+  const open = (builds.data ?? []) as { id: string; qty: number }[];
+  const lines = open.length
+    ? await supabase.from("kit_kit_build_lines").select("build_id, item, qty").in("build_id", open.map((b) => b.id))
+    : { data: [] as { build_id: string; item: string; qty: number }[], error: null };
+  quiet(lines.error, "loadKitCanMake lines");
+  if (lines.error) return null;
+  const free = Object.fromEntries(KIT_PARTS.map((p) => [p, 0])) as Record<KitPart, number>;
+  for (const b of (boxes.data ?? []) as { item: KitPart; qty_left: number }[]) free[b.item] += b.qty_left;
+  const taken = (lines.data ?? []) as { build_id: string; item: string; qty: number }[];
+  for (const b of open) {
+    for (const p of KIT_PARTS) {
+      const got = taken.filter((l) => l.build_id === b.id && l.item === p).reduce((s, l) => s + l.qty, 0);
+      free[p] -= Math.max(0, b.qty - got);
+    }
+  }
+  for (const p of KIT_PARTS) free[p] = Math.max(0, free[p]);
+  const short = KIT_PARTS.reduce((a, p) => (free[p] < free[a] ? p : a), KIT_PARTS[0] as KitPart);
+  return { max: free[short], free, short };
 }
 
 /* ---------------------------------------------------------- print station */

@@ -13,6 +13,7 @@ import {
   loadFilesPerSeries,
   loadInvItems,
   loadKitBuild,
+  loadKitCanMake,
   loadLocations,
   loadPrintJobs,
   loadPrintStations,
@@ -23,7 +24,7 @@ import {
   loadTshirtCodes,
   loadZones,
 } from "@/lib/inventory";
-import { type LabelData, type PrintKind } from "@/lib/inventory-shared";
+import { KIT_PART_MANY, type LabelData, type PrintKind } from "@/lib/inventory-shared";
 import { bibFileOk, codeKind, isKitBox, isOldCode, KIT_BOXES_ONLY, OLD_LABEL } from "@/lib/codes";
 
 export const runtime = "nodejs";
@@ -325,7 +326,13 @@ export async function POST(request: Request) {
   async function buildStep(event: string, fn: string, args: Record<string, unknown>) {
     const result = await call(fn, args);
     if (!result) return SERVER_ERROR();
-    return NextResponse.json({ ...result, build: await loadKitBuild(event, email) });
+    return NextResponse.json({ ...result, ...(await buildNow(event)) });
+  }
+
+  /** The caller's build; with none open, how many kits can be started (the Start screen's limit). */
+  async function buildNow(event: string) {
+    const build = await loadKitBuild(event, email);
+    return build ? { build } : { build: null, canMake: await loadKitCanMake(event) };
   }
 
   /** The build must be the event's (an admin's cancel reaches any build; the functions check the rest). */
@@ -498,10 +505,26 @@ export async function POST(request: Request) {
         return rpc("kit_stock_box_set_expo", { p_event_id: body.eventId, p_box: body.box, p_for_expo: body.forExpo, p_actor: email });
 
       case "kit-build":
-        return NextResponse.json({ ok: true, build: await loadKitBuild(body.eventId, email) });
+        return NextResponse.json({ ok: true, ...(await buildNow(body.eventId)) });
 
-      case "kit-build-start":
+      // Never more kits than the scarcest part allows (15 Dec): checked here, the build itself is kit_kit_build_start's.
+      case "kit-build-start": {
+        const can = await loadKitCanMake(body.eventId);
+        if (!can) return NextResponse.json({ ok: false, message: "Can't check the stock: try again", canMake: null });
+        if (body.qty > can.max) {
+          const noun = KIT_PART_MANY[can.short];
+          return NextResponse.json({
+            ok: false,
+            message:
+              can.max === 0
+                ? `No kits can be made: no ${noun} free in Retail boxes put away`
+                : `At most ${can.max.toLocaleString("en-IN")} ${can.max === 1 ? "kit" : "kits"} now: that's all the ${noun} free in Retail boxes put away`,
+            build: null,
+            canMake: can,
+          });
+        }
         return buildStep(body.eventId, "kit_kit_build_start", { p_event_id: body.eventId, p_qty: body.qty, p_actor: email });
+      }
 
       case "kit-build-source":
       case "kit-build-add":
@@ -536,9 +559,9 @@ export async function POST(request: Request) {
         const done = await call("kit_kit_build_finish", { p_build: body.buildId, p_lot: body.lot, p_actor: email });
         if (!done) return SERVER_ERROR();
         const codes = (done.codes as string[] | undefined) ?? [];
-        const build = await loadKitBuild(body.eventId, email);
-        if (!done.ok || !body.station || codes.length === 0) return NextResponse.json({ ...done, build });
-        return NextResponse.json({ ...done, build, print: await printBoxes(body.eventId, body.station, codes) });
+        const now = await buildNow(body.eventId);
+        if (!done.ok || !body.station || codes.length === 0) return NextResponse.json({ ...done, ...now });
+        return NextResponse.json({ ...done, ...now, print: await printBoxes(body.eventId, body.station, codes) });
       }
 
       case "print-stations":

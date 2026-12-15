@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button, Card, Icon } from "@/components/ds";
 import type { InvItemSetup } from "@/lib/inventory";
-import { fmt, retailRow, type KitBuild, type RetailBoard } from "@/lib/inventory-shared";
+import { ITEM_NAME, KIT_PART_MANY, fmt, retailRow, type KitBuild, type KitCanMake, type RetailBoard } from "@/lib/inventory-shared";
 import { ResultBanner, alertFrom, type Alert } from "../ScanInput";
 import NowCard, { NowField } from "../NowCard";
 import { postInventory } from "../inventory-client";
@@ -55,18 +55,26 @@ export default function MakeKits({
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<Alert | null>(null);
   const [made, setMade] = useState<string[]>([]);
+  // With no build open: how many kits can be started (null = unknown; the server checks the start anyway).
+  const [canMake, setCanMake] = useState<KitCanMake | null>(null);
+  const idle = build === null;
 
+  // Loaded first, and again whenever the board reloads while no build is open (stock put away, other builds).
   useEffect(() => {
+    if (build !== undefined && !idle) return;
     let live = true;
-    void postInventory<{ build?: KitBuild | null }>({ action: "kit-build", eventId }).then((res) => {
+    void postInventory<{ build?: KitBuild | null; canMake?: KitCanMake | null }>({ action: "kit-build", eventId }).then((res) => {
       if (!live) return;
-      if (res.ok) setBuild(res.build ?? null);
-      else setBanner(alertFrom(false, res.message ?? "Can't reach the server"));
+      if (res.ok) {
+        setBuild(res.build ?? null);
+        setCanMake(res.canMake ?? null);
+      } else setBanner(alertFrom(false, res.message ?? "Can't reach the server"));
     });
     return () => {
       live = false;
     };
-  }, [eventId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `build` itself would refetch on every step
+  }, [eventId, retail, idle]);
 
   /**
    * One step: the answer's banner, and the build as it is now. When the build ends (finished or cancelled) the board
@@ -82,6 +90,7 @@ export default function MakeKits({
     buzzFor(res.ok);
     setBanner(alertFrom(res.ok, res.message ?? (res.ok ? "Done" : "Try again")));
     if ("build" in res) setBuild(res.build ?? null);
+    if ("canMake" in res) setCanMake((res as { canMake?: KitCanMake | null }).canMake ?? null);
     if (res.ok && changed && !ended) void onChanged();
     return res;
   }
@@ -128,7 +137,7 @@ export default function MakeKits({
           }}
         />
       ) : (
-        <StartBuild retail={retail} busy={busy} act={act} onStart={() => setMade([])} />
+        <StartBuild retail={retail} canMake={canMake} busy={busy} act={act} onStart={() => setMade([])} />
       )}
       {/* On the phone the open builds show only while starting one, as before. */}
       {!wide && !build && builds}
@@ -158,12 +167,29 @@ export default function MakeKits({
   );
 }
 
-/** No open build: the kits made against the need, and how many to make. */
-function StartBuild({ retail, busy, act, onStart }: { retail: RetailBoard; busy: boolean; act: Act; onStart: () => void }) {
+/**
+ * No open build: the kits made against the need, and how many to make: never more than the scarcest part allows
+ * (canMake; the server refuses more too).
+ */
+function StartBuild({
+  retail,
+  canMake,
+  busy,
+  act,
+  onStart,
+}: {
+  retail: RetailBoard;
+  canMake: KitCanMake | null;
+  busy: boolean;
+  act: Act;
+  onStart: () => void;
+}) {
   const [qty, setQty] = useState("");
   const kit = retailRow(retail, "kit", null);
   const n = int(qty);
-  const valid = n !== null && n >= 1 && n <= 5000;
+  const max = canMake?.max ?? null;
+  const over = n !== null && max !== null && n > max;
+  const valid = n !== null && n >= 1 && n <= 5000 && !over;
 
   return (
     <NowCard label="Make kits" title={`${fmt(kit?.have ?? 0)} made of ${fmt(kit?.need ?? 0)} needed`}>
@@ -182,7 +208,27 @@ function StartBuild({ retail, busy, act, onStart }: { retail: RetailBoard; busy:
           <Icon name="kit" size={18} />
           Start
         </Button>
+        {max !== null && max > 0 && n !== Math.min(max, 5000) && (
+          <Button type="button" className="h-11! text-16!" disabled={busy} onClick={() => setQty(String(Math.min(max, 5000)))}>
+            Max {fmt(Math.min(max, 5000))}
+          </Button>
+        )}
       </form>
+      {canMake &&
+        (canMake.max === 0 ? (
+          <p className="text-14 font-medium text-on-tint-orange">
+            No kits can be made now: no {KIT_PART_MANY[canMake.short]} free in Retail boxes put away.
+          </p>
+        ) : over ? (
+          <p className="text-14 font-medium text-on-tint-orange">
+            At most {fmt(canMake.max)} now: then the {KIT_PART_MANY[canMake.short]} run out.
+          </p>
+        ) : (
+          <p className="text-14 text-ink-secondary">
+            You can make up to <span className="font-semibold text-ink">{fmt(canMake.max)}</span> now ·{" "}
+            {ITEM_NAME[canMake.short]} runs out first.
+          </p>
+        ))}
       <p className="text-14 text-ink-muted">
         Each kit takes a bag, a bottle, a napkin and a bib clip set, from Retail boxes that are put away.
       </p>

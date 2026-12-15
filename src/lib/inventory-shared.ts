@@ -121,6 +121,8 @@ export function retailRow(board: RetailBoard | null, item: string, size: string 
 /** What a kit is made of (choice J), in the order the Make kits tab lists them. */
 export const KIT_PARTS = ["bag", "bottle", "napkin", "clip"] as const;
 export type KitPart = (typeof KIT_PARTS)[number];
+/** A kit part, plural and lower case: "no napkins free". */
+export const KIT_PART_MANY: Record<KitPart, string> = { bag: "bags", bottle: "bottles", napkin: "napkins", clip: "bib clip sets" };
 
 /** The volunteer's open kit build (kit_kit_build_state). */
 export interface KitBuild {
@@ -132,6 +134,75 @@ export interface KitBuild {
   source: { code: string; item: KitPart; qtyLeft: number } | null;
   /** The last 10 lots, newest first. */
   lines: { stock: string; item: KitPart; qty: number }[];
+  /**
+   * Which Retail boxes to take each part still short from (loadKitBuild; none in practice runs): last in, first out,
+   * as kit_corp_sources does for corporate packing.
+   */
+  picks?: Partial<Record<KitPart, KitPick[]>>;
+}
+
+/**
+ * How many kits can be started now (loadKitCanMake): per part, what Retail boxes put away still hold less what open
+ * builds still need; the part with the least sets `max`.
+ */
+export interface KitCanMake {
+  max: number;
+  free: Record<KitPart, number>;
+  /** The part that runs out first. */
+  short: KitPart;
+}
+
+/** One suggested Retail box for a kit part: take `take` of its `qtyLeft`. */
+export interface KitPick {
+  code: string;
+  location: string;
+  qtyLeft: number;
+  take: number;
+  /** Something was already taken from it. */
+  open: boolean;
+}
+
+/** A Retail box put away and not empty, for kitPicks. */
+export interface KitPickBox {
+  code: string;
+  location: string;
+  qtyIn: number;
+  qtyLeft: number;
+  /** ISO time it was put away (null sorts last). */
+  putAwayAt: string | null;
+}
+
+/**
+ * The boxes to take `need` of one part from (8 Dec flow: last in, first out, the rule of kit_corp_sources):
+ * whole unopened boxes, newest put away first, while they fit what is still needed; the rest from an open box first,
+ * then a box that holds enough, newest first. `order` breaks ties between boxes put away at the same time.
+ */
+export function kitPicks(need: number, boxes: KitPickBox[], order: (a: string, b: string) => number): KitPick[] {
+  const newest = (a: KitPickBox, b: KitPickBox) =>
+    (b.putAwayAt ?? "").localeCompare(a.putAwayAt ?? "") || order(b.code, a.code);
+  const isOpen = (b: KitPickBox) => b.qtyLeft < b.qtyIn;
+  const picks: KitPick[] = [];
+  const taken = new Set<string>();
+  let left = need;
+  for (const b of [...boxes].filter((x) => !isOpen(x)).sort(newest)) {
+    if (left <= 0) break;
+    if (b.qtyLeft > left) continue;
+    picks.push({ code: b.code, location: b.location, qtyLeft: b.qtyLeft, take: b.qtyLeft, open: false });
+    taken.add(b.code);
+    left -= b.qtyLeft;
+  }
+  while (left > 0) {
+    const rest = boxes.filter((x) => !taken.has(x.code));
+    if (rest.length === 0) break;
+    const b = rest.sort(
+      (x, y) => Number(isOpen(y)) - Number(isOpen(x)) || Number(y.qtyLeft >= left) - Number(x.qtyLeft >= left) || newest(x, y)
+    )[0];
+    const take = Math.min(b.qtyLeft, left);
+    picks.push({ code: b.code, location: b.location, qtyLeft: b.qtyLeft, take, open: isOpen(b) });
+    taken.add(b.code);
+    left -= take;
+  }
+  return picks;
 }
 
 /** One row sent to kit_inbound_list: typed (one row) or from a packing list. Strings as read from the file. */

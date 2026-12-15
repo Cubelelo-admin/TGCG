@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button, Icon } from "@/components/ds";
 import type { InvItemSetup } from "@/lib/inventory";
-import { ITEM_NAME, KIT_PARTS, fmt, type KitBuild, type KitPart } from "@/lib/inventory-shared";
+import { ITEM_NAME, KIT_PARTS, fmt, type KitBuild, type KitPart, type KitPick } from "@/lib/inventory-shared";
 import type { Pretend } from "../../../../v/practice/practice-codes";
 import ScanInput from "../ScanInput";
 import NowCard, { NOW_BUTTON, NowField } from "../NowCard";
@@ -58,6 +58,12 @@ export function OpenBuild({
   const presets = items.find((i) => i.item === "kit")?.lotSizes ?? [];
   const l = int(lot);
   const boxes = l && l >= 1 ? Math.ceil(build.qty / l) : null;
+  // Last in, first out (loadKitBuild): the first box to scan, and whether the scanned box is one of the suggested.
+  const next = KIT_PARTS.filter((p) => build.counts[p] < build.qty)
+    .map((p) => build.picks?.[p]?.[0])
+    .find((x): x is KitPick => x !== undefined);
+  const srcPicks = src ? build.picks?.[src.item] : undefined;
+  const offPick = src && srcPicks && srcPicks.length > 0 && !srcPicks.some((x) => x.code === src.code) ? srcPicks[0] : null;
 
   async function add(n: number | null) {
     if (n === null) return;
@@ -85,6 +91,10 @@ export function OpenBuild({
           <>
             Take from <span className="whitespace-nowrap font-mono">{src.code}</span>: how many?
           </>
+        ) : next ? (
+          <>
+            Scan <span className="whitespace-nowrap font-mono">{next.code}</span>
+          </>
         ) : (
           "Scan a Retail box (T-M-1, WB-1…)"
         )
@@ -93,13 +103,27 @@ export function OpenBuild({
       <ul className="divide-y divide-line-secondary">
         {KIT_PARTS.map((p: KitPart) => {
           const done = build.counts[p] >= build.qty;
+          const picks = done ? undefined : build.picks?.[p];
           return (
-            <li key={p} className="flex items-center gap-3 py-2">
-              <span className="w-32 shrink-0 text-16 text-ink">{ITEM_NAME[p]}</span>
-              <span className={`flex-1 text-16 tabular-nums ${done ? "font-semibold text-ink" : "text-ink-secondary"}`}>
-                {fmt(build.counts[p])} of {fmt(build.qty)}
-              </span>
-              {done && <Icon name="check" size={18} />}
+            <li key={p} className="py-2">
+              <div className="flex items-center gap-3">
+                <span className="w-32 shrink-0 text-16 text-ink">{ITEM_NAME[p]}</span>
+                <span className={`flex-1 text-16 tabular-nums ${done ? "font-semibold text-ink" : "text-ink-secondary"}`}>
+                  {fmt(build.counts[p])} of {fmt(build.qty)}
+                </span>
+                {done && <Icon name="check" size={18} />}
+              </div>
+              {picks && picks.length === 0 && (
+                <p className="mt-0.5 text-14 text-on-tint-orange">No Retail {ITEM_NAME[p].toLowerCase()} box put away</p>
+              )}
+              {picks?.map((x) => (
+                <p key={x.code} className="mt-0.5 text-14 text-ink-secondary">
+                  {x.take === x.qtyLeft ? `Take all ${fmt(x.take)}` : `Take ${fmt(x.take)} of ${fmt(x.qtyLeft)}`} from{" "}
+                  <span className="font-mono font-semibold text-ink">{x.code}</span>
+                  {x.open ? " (open)" : ""}
+                  {x.location ? ` · ${x.location}` : ""}
+                </p>
+              ))}
             </li>
           );
         })}
@@ -125,6 +149,12 @@ export function OpenBuild({
               <p className="text-16 text-ink">
                 Taking from <span className="font-mono font-semibold">{src.code}</span> · {ITEM_NAME[src.item]} · {fmt(src.qtyLeft)} left
               </p>
+              {offPick && (
+                <p className="mt-1 text-14 text-on-tint-orange">
+                  Not the box to use: take from <span className="font-mono font-semibold">{offPick.code}</span> first (newest
+                  in), then scan it.
+                </p>
+              )}
               <form
                 className="mt-3 flex flex-wrap items-end gap-2"
                 onSubmit={(e) => {
