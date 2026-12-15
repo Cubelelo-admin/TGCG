@@ -10,8 +10,9 @@ import { NO_FILE, codeSort, deskStack } from "@/lib/codes";
  * through the 0030 RPCs. What each role may see is decided HERE, not in the UI:
  *  - desk:   runner name, BIB, category, T-shirt size, booking group. No phone/email/ID.
  *  - picker: item kinds, sizes, BIB numbers, bin and crate labels. No names at all, and a
- *            line's size/BIB only once its source bin has been scanned (opened_at set). A T-shirt
- *            bin's size shows from the start: its code (T-M) says it anyway.
+ *            line's size only once its source bin has been scanned (opened_at set). A T-shirt
+ *            bin's size shows from the start: its code (T-M) says it anyway. A BIB number shows once the
+ *            task is accepted (0067: the picker scans the BIB itself, no file scan first).
  */
 
 /**
@@ -961,8 +962,9 @@ export async function loadPickerState(eventId: string, email: string): Promise<P
     bin.lines.push({
       lineId: l.id,
       size: opened ? l.size : null,
-      // 0065: a BIB in no file yet (NO-FILE) has no file to open: its number shows from the start.
-      bib: (opened || l.bin_code === NO_FILE) && task.kind === "bib" ? (l.registrations?.bib_number ?? null) : null,
+      // 0067: the picker scans the BIB straight away (no file scan first), so its number shows from the start.
+      // Lines only reach the phone once the task is accepted.
+      bib: task.kind === "bib" ? (l.registrations?.bib_number ?? null) : null,
       picked: l.picked_at !== null,
     });
     bins.set(l.bin_code, bin);

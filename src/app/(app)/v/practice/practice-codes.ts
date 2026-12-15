@@ -126,7 +126,7 @@ export const PRACTICE_CODES: readonly PracticeCode[] = [
     stands: PRETEND.bibBin,
     kind: "BIB file",
     name: "FC-3",
-    use: "Picker: opens the BIB file. Restock: closes its alert.",
+    use: "Restock: closes its alert. Pickers scan the BIB itself, not the file.",
     pretendLabel: "BIB file FC-3",
     wrong: "PRACTICE-BIB-10234",
     sheet: ["desk", "restock"],

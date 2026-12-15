@@ -303,30 +303,17 @@ function StepCard({
             </p>
           </>
         )}
-        {step.type === "open" && (
-          <>
-            <p className="text-14 font-semibold uppercase tracking-wide text-ink-tertiary">
-              {task.kind === "superhero" ? "Go to the SUPERHERO file" : bin.path ? "Go to BIB file" : "Go to bin"}
-            </p>
-            {bin.path && <BibPath path={bin.path} file={bin.code} />}
-            <p className="break-all font-mono text-36 font-bold text-ink">{bin.code}</p>
-            <p className="mt-2 text-14 text-ink-secondary">
-              {task.kind === "superhero" ? "Scan its label to open it. Any SUPERHERO file will do." : "Scan its label to open it."}
-            </p>
-          </>
-        )}
         {step.type === "bib" && (
           <>
-            <p className="text-14 font-semibold uppercase tracking-wide text-ink-tertiary">Take BIB</p>
-            <p className="font-mono text-36 font-bold text-ink">{step.line.bib ?? "?"}</p>
+            <p className="text-14 font-semibold uppercase tracking-wide text-ink-tertiary">Get it from</p>
             {bin.code === NO_FILE ? (
               <p className="mt-0.5 text-16 font-semibold text-[#B54708]">Not in a file yet: find it, then scan it</p>
             ) : (
-              <p className="mt-0.5 text-16 text-ink-secondary">
-                from bin <span className="break-all font-mono text-24 font-bold text-ink">{bin.code}</span>
-              </p>
+              <BibPath path={bin.path} file={bin.code} />
             )}
-            <p className="mt-2 text-14 text-ink-secondary">Then scan the BIB itself.</p>
+            <p className="mt-3 text-14 font-semibold uppercase tracking-wide text-ink-tertiary">Scan BIB</p>
+            <p className="text-36 font-bold text-ink">{step.line.bib ?? "?"}</p>
+            <p className="mt-1 text-14 text-ink-secondary">Scan the number on the BIB. No need to scan the file.</p>
           </>
         )}
         {step.type === "hero" && (
@@ -334,15 +321,13 @@ function StepCard({
             <p className="text-14 font-semibold uppercase tracking-wide text-ink-tertiary">
               Take a SUPERHERO BIB · {step.n} of {step.of}
             </p>
-            <p className="text-36 font-bold text-ink">SUPERHERO</p>
             {bin.code === NO_FILE ? (
               <p className="mt-0.5 text-16 font-semibold text-[#B54708]">No SUPERHERO file filled yet: take one and scan it</p>
             ) : (
-              <p className="mt-0.5 text-16 text-ink-secondary">
-                from file <span className="break-all font-mono text-24 font-bold text-ink">{bin.code}</span>
-              </p>
+              <BibPath path={bin.path} file={bin.code} />
             )}
-            <p className="mt-2 text-14 text-ink-secondary">Then scan its QR: once for each child.</p>
+            <p className="mt-2 text-36 font-bold text-ink">SUPERHERO</p>
+            <p className="mt-1 text-14 text-ink-secondary">Scan its QR, once for each child. No need to scan the file.</p>
           </>
         )}
         <div className="mt-3">{scanner}</div>
@@ -387,14 +372,23 @@ function StepCard({
   );
 }
 
-/** Where a BIB file is (0063): "BIB → BIB-2 → FA-12", or a warning when it isn't in a BIB box yet. */
-function BibPath({ path, file }: { path: { location: string | null; box: string | null }; file: string }) {
-  if (!path.box && !path.location) {
-    return <p className="mt-0.5 text-16 font-semibold text-[#B54708]">Not put away yet: ask the BIB lead</p>;
-  }
+/**
+ * Where to get a BIB (0067): BIB box › file, big. No location: the BIB boxes stand together. A file not in a BIB box
+ * yet still shows its code, with a warning.
+ */
+function BibPath({ path, file }: { path: { location: string | null; box: string | null } | null; file: string }) {
   return (
-    <p className="mt-0.5 text-18 font-semibold text-ink">
-      {path.location ?? "?"} → {path.box ?? "no BIB box"} → {file}
-    </p>
+    <>
+      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-24 font-bold text-ink">
+        {path?.box && (
+          <>
+            <span className="break-all">{path.box}</span>
+            <Icon name="chevronRight" size={20} className="text-ink-tertiary" />
+          </>
+        )}
+        <span className="break-all">{file}</span>
+      </p>
+      {!path?.box && <p className="mt-0.5 text-14 font-semibold text-[#B54708]">Not in a BIB box yet: ask the BIB lead</p>}
+    </>
   );
 }

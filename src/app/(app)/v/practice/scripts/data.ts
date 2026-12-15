@@ -106,7 +106,7 @@ export function teeTask(status: PickerTask["status"], picked: number): PickerTas
 }
 
 /** Picker step 5: BIB 10234 from file FC-3 for B-4. Its number shows once the bin is open, as on the day. */
-export function bibTask(opened: boolean, picked: boolean): PickerTask {
+export function bibTask(picked: boolean): PickerTask {
   return {
     id: "practice-bib",
     kind: "bib",
@@ -122,10 +122,10 @@ export function bibTask(opened: boolean, picked: boolean): PickerTask {
         size: null,
         count: 1,
         picked: picked ? 1 : 0,
-        opened,
+        opened: picked,
         empty: false,
         path: { location: "BIB", box: "BIB-2" },
-        lines: [{ lineId: "practice-bib-1", size: null, bib: opened ? PRETEND.bib : null, picked }],
+        lines: [{ lineId: "practice-bib-1", size: null, bib: PRETEND.bib, picked }],
       },
     ],
     allPicked: picked,

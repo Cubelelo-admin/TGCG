@@ -14,12 +14,12 @@ import { SHIRTS, bibTask, teeTask } from "./data";
 /*
  * The picker practice (docs/v-practice-run-design.md section 2.4): eight steps. Start, lock the phone until a real push
  * rings it (Part 2, docs/v-practice-run-part2-design.md 2.2), accept the T-shirt task, scan 2 shirts and pigeonhole
- * B-4, then a BIB task (bin label, BIB 10234, B-4: choice A), Pause, and the two buttons for when it goes wrong. The
+ * B-4, then a BIB task (BIB 10234 straight away, 0067: the screen shows BIB-2 › FC-3; then B-4), Pause, and the two buttons for when it goes wrong. The
  * real offer card and task screen, with pretend data. The paused / active card is drawn here with the station's look
  * (choice G).
  */
 
-type PickerRun = { shirts: number; binOpen: boolean; bibPicked: boolean; alert: Alert | null };
+type PickerRun = { shirts: number; bibPicked: boolean; alert: Alert | null };
 
 const BIN_TIP: Coach = { head: "Bin empty:", text: "for real it moves you to the next bin or back to the queue. Here, keep scanning." };
 const GIVE_TIP: Coach = { head: "Give back:", text: "for real the task goes to someone else. Here, keep going." };
@@ -57,9 +57,8 @@ function teePretend(step: Step): Pretend | null {
   return null;
 }
 
-/** The BIB task's Pretend scans: the bin label, the BIB, then the pigeonhole. */
+/** The BIB task's Pretend scans: the BIB, then the pigeonhole. */
 function bibPretend(step: Step): Pretend | null {
-  if (step.type === "open") return { label: "BIB file FC-3", code: "PRACTICE-BIN-BIB", wrongCode: "PRACTICE-BIB-10234" };
   if (step.type === "bib") return { label: "BIB 10234", code: "PRACTICE-BIB-10234", wrongCode: "PRACTICE-TEE-M" };
   if (step.type === "drop") return { label: "pigeonhole B-4", code: "PRACTICE-HOLE-B4", wrongCode: "PRACTICE-BIB-10234" };
   return null;
@@ -97,35 +96,26 @@ function teeScan(ctx: RunContext<PickerRun>, code: string): boolean {
   return false;
 }
 
-/** One scan in the BIB task (step 5): the bin label, BIB 10234, then B-4. */
+/** One scan in the BIB task (step 6): BIB 10234, then B-4. The file needs no scan (0067). */
 function bibScan(ctx: RunContext<PickerRun>, code: string): boolean {
-  const { binOpen, bibPicked } = ctx.state;
-  if (!binOpen) {
+  const { bibPicked } = ctx.state;
+  if (!bibPicked) {
     if (code === PRETEND.bibBin) {
-      ctx.set({ binOpen: true, alert: { tone: "done", title: `Bin ${PRETEND.bibBin} open`, text: "Take BIB 10234, then scan it." } });
-      ctx.coach(null);
+      ctx.set({ alert: { tone: "done", title: `File ${PRETEND.bibBin} found`, text: "Now scan BIB 10234." } });
+      ctx.coach("No need to scan the file. Take BIB 10234 out of it and scan the BIB.");
       return true;
     }
-    ctx.set({ alert: { tone: "warn", title: "Scan the bin first", text: `Bin ${PRETEND.bibBin}, then BIB 10234.` } });
-    ctx.coach(
-      code === PRETEND.bib
-        ? "That's the BIB. Scan the bin's label first: it opens the bin."
-        : "Scan the BIB file's label: PRACTICE-BIN-BIB on the sheet."
-    );
-    return false;
-  }
-  if (!bibPicked) {
     if (code === PRETEND.bib) {
       ctx.set({ bibPicked: true, alert: { tone: "done", title: "BIB 10234 ✓", text: "Now put it in pigeonhole B-4 and scan its label." } });
       ctx.coach(null);
       return true;
     }
-    ctx.set({ alert: { tone: "error", title: `Not BIB 10234: ${code}`, text: "Take BIB 10234 from the bin and scan it." } });
+    ctx.set({ alert: { tone: "error", title: `Not BIB 10234: ${code}`, text: `Take BIB 10234 from file ${PRETEND.bibBin} and scan it.` } });
     ctx.coach(
       code === PRETEND.hole
         ? "That's pigeonhole B-4. Scan BIB 10234 first, the pigeonhole last."
         : code === PRETEND.shirt
-          ? "That's a T-shirt QR. Take BIB 10234 from the bin and scan it."
+          ? `That's a T-shirt QR. Take BIB 10234 from file ${PRETEND.bibBin} and scan it.`
           : "Scan BIB 10234: PRACTICE-BIB-10234 on the sheet."
     );
     return false;
@@ -170,7 +160,7 @@ export const PICKER_SCRIPT: Script<PickerRun> = {
     "Pause when you take a break",
   ],
   sheetLine: "Point the camera at the practice sheet, as on the day. No sheet? Tap Pretend scan.",
-  initial: { shirts: 0, binOpen: false, bibPicked: false, alert: null },
+  initial: { shirts: 0, bibPicked: false, alert: null },
   steps: [
     // 1
     {
@@ -236,24 +226,17 @@ export const PICKER_SCRIPT: Script<PickerRun> = {
       why: () => "The scan tells the desk the shirts are in.",
       render: teeScreen,
     },
-    // 6: a BIB task, no offer step (choice A: the bin label first)
+    // 6: a BIB task, no offer step (0067: the BIB straight away, no file scan)
     {
-      say: (s) =>
-        !s.binOpen
-          ? "Next task, BIB 10234: scan the BIB file's label"
-          : !s.bibPicked
-            ? "Take BIB 10234 and scan it"
-            : "Now scan pigeonhole B-4",
+      say: (s) => (!s.bibPicked ? "Next task: get BIB 10234 from BIB-2 › FC-3 and scan it" : "Now scan pigeonhole B-4"),
       why: (s) =>
-        !s.binOpen
-          ? "BIBs are filed in bins of 100. The label opens the bin."
-          : !s.bibPicked
-            ? "Scan the BIB itself, not the bin."
-            : "Same as before: the pigeonhole is always the last scan.",
+        !s.bibPicked
+          ? "The screen shows the BIB box, then the file. Scan the number on the BIB, not the file."
+          : "Same as before: the pigeonhole is always the last scan.",
       render: (ctx) => (
         <TaskScreen
           key="practice-bib"
-          task={bibTask(ctx.state.binOpen, ctx.state.bibPicked)}
+          task={bibTask(ctx.state.bibPicked)}
           alert={ctx.state.alert}
           note={null}
           onDismissNote={() => undefined}

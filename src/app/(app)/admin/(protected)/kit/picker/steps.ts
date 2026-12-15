@@ -5,18 +5,18 @@ import { NO_FILE } from "@/lib/codes";
  * A picker's task as single steps (docs/volunteer-assignments-design.md §4.1). The task screen
  * shows only the first step not done yet. A scan that finishes a later step still counts, and that
  * step is skipped when its turn comes. T-shirts and packs: one step per bin (take, then scan the
- * bin label, which picks them). BIBs: open the bin, then one step per BIB. Last: the pigeonhole.
+ * bin label, which picks them). BIBs: one step per BIB (0067: no file scan first, the screen shows where the BIB
+ * is: BIB box › file). Last: the pigeonhole.
  * T-shirts since 0051 (choice C): one step per size, "shirts": scan each shirt's QR (kit_expo_scan); no bin label.
  * The size's floor box stays T-M (0063), so "Bin is empty" still flags it.
  * 0065 (docs/superhero-files-plan.md choices F, J): a BIB in no file yet (bin NO-FILE) has no open step, the picker
- * finds the BIB and scans it. SUPERHERO BIBs: open the SUPERHERO file (any one will do), then one step per child
- * ("hero": scan the common SUPERHERO QR), then the pigeonhole.
+ * finds the BIB and scans it. SUPERHERO BIBs: one step per child ("hero": scan the common SUPERHERO QR, from the file
+ * shown; 0067: no file scan first), then the pigeonhole.
  */
 
 export type Step =
   | { type: "shirts"; bin: PickerBin; done: boolean }
   | { type: "take"; bin: PickerBin; done: boolean }
-  | { type: "open"; bin: PickerBin; done: boolean }
   | { type: "bib"; bin: PickerBin; line: PickerLine; done: boolean }
   | { type: "hero"; bin: PickerBin; line: PickerLine; n: number; of: number; done: boolean }
   | { type: "drop"; done: false };
@@ -27,10 +27,8 @@ export function taskSteps(task: PickerTask): Step[] {
   let hero = 0;
   for (const bin of task.bins) {
     if (task.kind === "bib") {
-      if (bin.code !== NO_FILE) steps.push({ type: "open", bin, done: bin.opened });
       for (const line of bin.lines) steps.push({ type: "bib", bin, line, done: line.picked });
     } else if (task.kind === "superhero") {
-      if (bin.code !== NO_FILE) steps.push({ type: "open", bin, done: bin.opened });
       for (const line of bin.lines) steps.push({ type: "hero", bin, line, n: ++hero, of: heroes, done: line.picked });
     } else if (task.kind === "tshirt") {
       steps.push({ type: "shirts", bin, done: bin.picked === bin.count });
@@ -76,14 +74,10 @@ export function cameraLine(task: PickerTask, step: Step): string {
       return `Scan the QR on each size ${step.bin.size ?? "?"} shirt (${Math.min(step.bin.picked + 1, step.bin.count)} of ${step.bin.count})`;
     case "take":
       return `Take ${takeWhat(task.kind, step.bin)}, then scan the label on bin ${step.bin.code}`;
-    case "open":
-      return task.kind === "bib" || task.kind === "superhero"
-        ? `Scan the label on file ${step.bin.code}`
-        : `Scan the label on bin ${step.bin.code}`;
     case "bib":
       return step.bin.code === NO_FILE
         ? `Find BIB ${step.line.bib ?? "?"} (not in a file yet), then scan it`
-        : `Take BIB ${step.line.bib ?? "?"}, then scan it`;
+        : `Take BIB ${step.line.bib ?? "?"} from file ${step.bin.code}, then scan it`;
     case "hero":
       return `Take a SUPERHERO BIB, then scan it (${step.n} of ${step.of})`;
     case "drop":
