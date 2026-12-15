@@ -559,20 +559,20 @@ export const deskColour = (station: string | null | undefined) => COLOURS[(stati
 
 - [x] **Step 1:** the user runs the Task 1 dry run, sends the result; then the clear.
 - [x] **Step 2:** the user applies `0063_short_codes.sql` in the SQL editor, then runs `supabase/tests/0063_short_codes_test.sql`. Expected: `TEST REPORT: 0 failed`.
-- [ ] **Step 3:** commit (ask, `git fetch` first) and push (ask again) right after Step 2.
+- [x] **Step 3:** commit (ask, `git fetch` first) and push (ask again) right after Step 2.
 
 ## Task 17: Browser checks, read only (localhost:3000, after 0063 is on production)
 
-- [ ] **Step 1:** Inventory → Storage: the 7 locations, zone row picker, BIB files with FA-/FE- codes and Box column, BIB boxes empty state. No Save, no Add.
-- [ ] **Step 2:** Labels: each kind previews with the code big (T-XS-1 sample, FA-1, BIB-1, TSHIRT, ZA-1, A-1, A-0, T-XS). No Print.
-- [ ] **Step 3:** `/v?as=inbound` Put away: scan field wording; typing `SB-000178` says old label; typing `FA-1` then `TSHIRT` is refused with the BIB box message (refusals change nothing).
-- [ ] **Step 4:** `/v?as=desk` header colour; `/v?as=picker` idle; floor board desk dots.
-- [ ] **Step 5:** each practice run (`/v` practice, admin preview) through its first screens: new codes shown.
+- [x] **Step 1:** Inventory → Storage: the 7 locations, zone row picker, BIB files with FA-/FE- codes and Box column, BIB boxes empty state. No Save, no Add.
+- [x] **Step 2:** Labels: each kind previews with the code big (T-XS-1 sample, FA-1, BIB-1, TSHIRT, ZA-1, A-1, A-0, T-XS). No Print.
+- [x] **Step 3:** `/v?as=inbound` Put away: scan field wording; typing `SB-000178` says old label; typing `FA-1` then `TSHIRT` is refused with the BIB box message (refusals change nothing).
+- [x] **Step 4:** `/v?as=desk` header colour; `/v?as=picker` idle; floor board desk dots.
+- [x] **Step 5:** each practice run (`/v` practice, admin preview) through its first screens: new codes shown.
 
 ## Task 18: Commit and push
 
-- [ ] **Step 1:** `git fetch`; show `git status`; ask the user to commit: code, 0063 + test, this plan, the design doc. Never `.env.local`, `.mcp.json`, `.taste-skill/`, `shots/`, `.playwright-mcp/`, `AGENTS.md`, `CLAUDE.md`.
-- [ ] **Step 2:** ask again, then push; check the Vercel deploy is READY; tick Task 16 Step 3 and this task.
+- [x] **Step 1:** `git fetch`; show `git status`; ask the user to commit: code, 0063 + test, this plan, the design doc. Never `.env.local`, `.mcp.json`, `.taste-skill/`, `shots/`, `.playwright-mcp/`, `AGENTS.md`, `CLAUDE.md`.
+- [x] **Step 2:** ask again, then push; check the Vercel deploy is READY; tick Task 16 Step 3 and this task.
 
 ---
 
@@ -585,3 +585,5 @@ export const deskColour = (station: string | null | undefined) => COLOURS[(stati
 | 2026-12-14 | 4 (Step 6) | Older tests with and without 0063 on PGlite. Same result: 0031–0033, 0035–0036, 0039–0043, 0045, 0052–0053, 0056, 0058–0061. More failures with 0063, all by design (they assert the old codes or old location names): 0030 (18 → 20), 0037 (2 → 29), 0038 (3 → 10), 0044 (0 → 1, TS-XXXL), 0046 (2 → 39), 0047 (0 → 51, KB-/MF-/Z-/BF-), 0048 and 0049 (stop at a put-away to a "Rack" location name), 0050 (0 → 28, SB-), 0051 (14 → 49), 0054 (0 → 3, BF-3/BF-7 → FE-1/F7-), 0055 (0 → 9, TP1 → TP-1 and the new desk-name message), 0057 (0 → 15, floor stock TS-L → T-L), 0062 (0 → 9, BF-3… → FE-…). Checked by hand: the spare-file drop guard still refuses while a file row exists (a file in a BIB box counts). |
 | 2026-12-14 | 7–15 | `src/lib/codes.ts`; Inventory data + API; labels; scans on Inbound, Restock, Corporate, Handover; desk (`isHandoverCode`, `isStockCode`, A-0 wording, `DeskTag` "Desk A · Red" shared with the picker's drop step), picker BIB path (`PickerBin.path`, "BIB → BIB-2 → FC-3"), floor board and Desks tab colour dots; Storage tab (location codes + Rename modal, zone Row select, BIB files with Race/Box/Location, BIB boxes card); practice runs (codes and coach lines; the printed PRACTICE- codes unchanged); sweep (KIT_BIN_CODES deleted). `npx tsc --noEmit` clean, eslint clean on every touched file, `npx next build --webpack` compiled successfully, all touched files LF. |
 | 2026-12-15 | 16 (Steps 1–2) | The user ran the dry run, the clear, 0063 and its test on production: all passed. Read-only check from here: 7 locations, pigeonholes A-1…, floor stock T-M / A-0 / PACK, no stock boxes, kit_bib_boxes empty. |
+| 2026-12-15 | 16 (Step 3), 18 | Committed and pushed as cf763eb at the user's "commit and push"; Vercel production deploy READY. |
+| 2026-12-15 | 17 | Read-only checks on localhost against production: Storage (7 locations with Rename, zone help ZA-1/ZB-1, 60 BIB files FA-/FB-… with Box and Location columns, BIB boxes empty state); Labels test print (T-M-1, WB-3, BC-1, KIT-4, TSHIRT, ZA-1, FE-1, FM-1, BIB-12, T-XXXL, CB-12, MF-12, A-0, A-12); /v Inbound put away: SB-000178 = old label, FA-1 then TSHIRT = "FA-1 goes into a BIB box"; /v desk: Desk A · Red chip, A-0 stack; floor board desk dots + colour names, A-0/B-0/C-0; practice runs: desk (B-4 → B-0 → pass), restock (fetch T-M-4 from TSHIRT), inbound (T-M-1..3); picker practice stopped before its ring (it sends a real push). Nothing saved. |
