@@ -18,15 +18,17 @@ export { DEFAULT_EVENT_SLUG } from "@/lib/event-profiles";
 export const getEvent = unstable_cache(
   async (slug: string = DEFAULT_EVENT_SLUG): Promise<EventRecord | null> => {
     const supabase = createServiceClient();
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("events")
       .select("*")
       .eq("slug", slug)
       .eq("is_active", true)
       .maybeSingle();
+    // Thrown, not returned: a failed read must not be cached as "no event" for 5 minutes (15 Dec outage).
+    if (error) throw new Error(`event lookup failed: ${error.message}`);
     return data;
   },
-  ["get-event"],
+  ["get-event-v2"],
   { revalidate: 300, tags: ["event"] }
 );
 
@@ -37,13 +39,16 @@ export const getEvent = unstable_cache(
 export const listAllEvents = unstable_cache(
   async (): Promise<EventRecord[]> => {
     const supabase = createServiceClient();
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("events")
       .select("*")
       .order("event_date", { ascending: true });
+    // Thrown, not returned: during the 15 Dec database outage an empty list was cached and every admin page
+    // said "No active event found" for 5 minutes. The key moved to -v2 so that cached entry is dropped.
+    if (error) throw new Error(`events list failed: ${error.message}`);
     return data ?? [];
   },
-  ["list-all-events"],
+  ["list-all-events-v2"],
   { revalidate: 300, tags: ["event"] }
 );
 
