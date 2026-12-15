@@ -12,7 +12,7 @@ import { deskColour, deskNameBad } from "@/lib/codes";
 
 const GROUPS: { kind: StockKind; title: string; note: string }[] = [
   { kind: "tshirt", title: "T-shirt size boxes", note: "On the floor, one per size, shared by every desk." },
-  { kind: "bag", title: "Kit bags at desks", note: "One bag box per desk, and PACK for corporate packing." },
+  { kind: "bag", title: "Kit bags at desks", note: "One bag box per desk." },
 ];
 
 /**
