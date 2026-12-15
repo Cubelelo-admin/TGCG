@@ -391,24 +391,31 @@ function CorrectTab({
 
 /* ------------------------------------------------------------------ Stock */
 
-/** Per item and size: items and boxes in store, and boxes not put away yet (orange). The Stock step on /v. */
+/**
+ * Per item and size: items and boxes in store, and boxes not put away yet (orange). The Stock step on /v. Stacked for
+ * a phone: the item and its count in store on one line, the boxes under it, the orange pill last.
+ */
 function StockSummaryList({ stock }: { stock: StockLine[] }) {
   if (stock.length === 0) return <EmptyState title="No stock boxes yet." />;
   return (
     <ul className="divide-y divide-line-secondary">
       {stock.map((s) => (
-        <li key={`${s.item}|${s.size ?? ""}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-          <span className="w-32 shrink-0 text-16 font-semibold text-ink">
-            {s.name}
-            {s.size ? ` ${s.size}` : ""}
-          </span>
-          <span className="min-w-0 flex-1 text-14 text-ink-secondary">
-            <span className="font-semibold tabular-nums text-ink">{s.storeQty.toLocaleString("en-IN")}</span> in store ·{" "}
+        <li key={`${s.item}|${s.size ?? ""}`} className="flex flex-col gap-1 py-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="min-w-0 text-16 font-semibold text-ink">
+              {s.name}
+              {s.size ? ` ${s.size}` : ""}
+            </span>
+            <span className="shrink-0 text-14 text-ink-secondary">
+              <span className="text-18 font-semibold tabular-nums text-ink">{s.storeQty.toLocaleString("en-IN")}</span> in store
+            </span>
+          </div>
+          <p className="text-14 text-ink-secondary">
             {plural(s.storeBoxes, "box", "boxes")}
             {s.retailQty > 0 && (
               <span className="text-ink">
                 {" "}
-                · of which <span className="font-semibold tabular-nums">{s.retailQty.toLocaleString("en-IN")}</span> Retail
+                · <span className="font-semibold tabular-nums">{s.retailQty.toLocaleString("en-IN")}</span> of them Retail
               </span>
             )}
             {s.emptyBoxes + s.wholeBoxes > 0 && (
@@ -417,11 +424,13 @@ function StockSummaryList({ stock }: { stock: StockLine[] }) {
                 {s.wholeBoxes > 0 ? ` · ${s.wholeBoxes} out whole` : ""}
               </span>
             )}
-          </span>
+          </p>
           {s.waitingBoxes > 0 && (
-            <StatusPill tone="warning">
-              {plural(s.waitingBoxes, "box", "boxes")} not put away
-            </StatusPill>
+            <div>
+              <StatusPill tone="warning">
+                {plural(s.waitingBoxes, "box", "boxes")} not put away
+              </StatusPill>
+            </div>
           )}
         </li>
       ))}

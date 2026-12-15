@@ -21,6 +21,8 @@ interface PopoverProps {
 type PanelPos = { left?: number; right?: number; top?: number; bottom?: number };
 
 const GAP = 4;
+/** The panel keeps this far from the window's sides (a right-aligned panel near a phone's edge no longer spills off). */
+const EDGE = 8;
 
 /**
  * Dock floating panel: white, 1px #E5E7EB border, 8px radius, xl shadow. Closes on outside click and Esc.
@@ -44,9 +46,14 @@ export function Popover({ trigger, children, align = 'left', width, className = 
       if (!anchor || !panel) return;
       const vw = document.documentElement.clientWidth;
       const vh = window.innerHeight;
+      // Never wider than the window, then slid back inside it: right-aligned ends at the trigger's right edge,
+      // left-aligned starts at its left edge, unless that would cross a side.
+      panel.style.maxWidth = `${vw - 2 * EDGE}px`;
+      const w = panel.offsetWidth;
       const fitsBelow = anchor.bottom + GAP + panel.offsetHeight <= vh;
       const fitsAbove = anchor.top - GAP - panel.offsetHeight >= 0;
-      const pos: PanelPos = align === 'right' ? { right: vw - anchor.right } : { left: anchor.left };
+      const start = align === 'right' ? anchor.right - w : anchor.left;
+      const pos: PanelPos = { left: Math.max(EDGE, Math.min(start, vw - EDGE - w)) };
       if (fitsBelow || !fitsAbove) pos.top = anchor.bottom + GAP;
       else pos.bottom = vh - anchor.top + GAP;
       for (const side of ['left', 'right', 'top', 'bottom'] as const) {
