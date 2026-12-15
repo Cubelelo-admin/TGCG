@@ -21,8 +21,10 @@ export interface LabelFace {
   hero: string[];
   /** The biggest size for a hero line, in px. */
   heroMax: number;
-  /** Lines one hero entry may wrap to (a location's name: 3). Default 1. */
+  /** Lines one hero entry may wrap to. Default 1. */
   heroLines?: number;
+  /** Every hero line at one size, the smallest any of them needs: a name split over 2 lines (a location's). */
+  heroSame?: boolean;
   /** A small word between two hero lines ("to"). */
   heroJoin?: string;
   /** Under the hero, bold: 10 pcs, Medium, Desk A, T-shirt. */
@@ -71,9 +73,32 @@ export function stockBoxFace(b: {
   return { band, hero: [b.code], heroMax: 130, sub: `${b.itemName}${b.size ? ` ${b.size}` : ""} · ${n} pcs`, foot };
 }
 
-/** A location (0063): its code is its name (TSHIRT, TABLE-2). */
+/**
+ * A name in one or two lines rather than shrunk to fit one (15 Dec): one line while it fits at 2/3 of `max` or more
+ * (CLIP), else two halves. The break goes at a hyphen or space when neither half is much longer than the other (kept
+ * at the end of the first line: TABLE- / 12, EXPO / FLOOR), else in the middle of the word (BOT / TLE, TSH / IRT).
+ */
+export function splitHero(text: string, max: number, width = FACE_WIDTH): string[] {
+  const t = text.trim();
+  if (fitPx(t, max, width) >= (max * 2) / 3 || t.length < 2) return [t];
+  const mid = Math.ceil(t.length / 2);
+  let at = mid;
+  let best = Infinity;
+  for (let i = 1; i < t.length; i++) {
+    if (t[i - 1] !== "-" && t[i - 1] !== " ") continue;
+    const longest = Math.max(t.slice(0, i).trim().length, t.slice(i).trim().length);
+    if (longest < best) {
+      best = longest;
+      at = i;
+    }
+  }
+  if (best > Math.ceil(t.length * 0.75)) at = mid;
+  return [t.slice(0, at).trim(), t.slice(at).trim()];
+}
+
+/** A location (0063): its code is its name (TSHIRT, TABLE-2). Two big lines rather than one small one (15 Dec). */
 export function locationFace(code: string): LabelFace {
-  return { kicker: "LOCATION", hero: [code], heroMax: 150, heroLines: 2, foot: [] };
+  return { kicker: "LOCATION", hero: splitHero(code, 150), heroMax: 150, heroSame: true, foot: [] };
 }
 
 /** ZA-1: the code, then its row and size. */

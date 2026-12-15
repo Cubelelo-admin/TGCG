@@ -40,7 +40,7 @@ Every A6 label, one layout:
 
 **Long text shrinks to fit and is never cut:**
 - names and bands: up to 2 lines;
-- a location's name: up to 3 lines;
+- a location's name: never shrunk to fit one line; a name too long for one line at full size goes on 2 lines (at a hyphen or space near the middle, else mid-word: BOT / TLE), both at the size the longer half needs (15 Dec);
 - the item word, the code and every one-line name: 1 line.
 
 ## 3. How it fits

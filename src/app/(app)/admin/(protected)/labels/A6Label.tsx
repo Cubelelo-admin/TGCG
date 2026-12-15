@@ -113,6 +113,10 @@ function Qr({ label, size, onQrLoad }: { label: DrawnLabel; size: number; onQrLo
 /** The big-name label (docs/readable-labels-design.md 2): band or heading, the name very large, the QR bottom left. */
 function BigLabel({ label, face: f, onQrLoad }: { label: DrawnLabel; face: LabelFace; onQrLoad?: () => void }) {
   const lines = f.heroLines ?? 1;
+  // A split name (a location's): both lines at the size the longer one needs.
+  const heroPx = f.heroSame ? Math.min(...f.hero.map((h) => fitPx(h, f.heroMax, FACE_WIDTH, lines))) : null;
+  // The code under the QR is left out when the big text already is the code (split over lines, too).
+  const codeShown = label.code !== f.hero[0] && label.code.replace(/\s+/g, "") !== f.hero.join("").replace(/\s+/g, "");
   return (
     <div style={{ ...bigPage, gap: "10px" }} data-label={label.code}>
       {f.band && (
@@ -134,7 +138,7 @@ function BigLabel({ label, face: f, onQrLoad }: { label: DrawnLabel; face: Label
       {f.hero.map((h, i) => (
         <Fragment key={i}>
           {i > 0 && f.heroJoin && <p style={text(40, { lineHeight: 1 })}>{f.heroJoin}</p>}
-          <p style={text(fitPx(h, f.heroMax, FACE_WIDTH, lines), { lineHeight: lines > 1 ? 1.02 : 0.9 })}>{h}</p>
+          <p style={text(heroPx ?? fitPx(h, f.heroMax, FACE_WIDTH, lines), { lineHeight: lines > 1 ? 1.02 : 0.9 })}>{h}</p>
         </Fragment>
       ))}
       {f.sub && <p style={text(fitPx(f.sub, 32, FACE_WIDTH))}>{f.sub}</p>}
@@ -142,7 +146,7 @@ function BigLabel({ label, face: f, onQrLoad }: { label: DrawnLabel; face: Label
       <div style={{ display: "flex", gap: "16px", alignItems: "flex-end", marginTop: "auto" }}>
         <Qr label={label} size={QR_PX} onQrLoad={onQrLoad} />
         <div style={{ display: "flex", flexDirection: "column", gap: "6px", minWidth: 0 }}>
-          {label.code !== f.hero[0] && <p style={text(fitPx(label.code, 26, FOOT_WIDTH))}>{label.code}</p>}
+          {codeShown && <p style={text(fitPx(label.code, 26, FOOT_WIDTH))}>{label.code}</p>}
           {f.foot.map((l, i) => (
             <p key={i} style={text(fitPx(l, 18, FOOT_WIDTH, 3), { fontWeight: 400, lineHeight: 1.2 })}>
               {l}
