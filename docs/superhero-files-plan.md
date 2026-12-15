@@ -172,15 +172,15 @@ A–E were answered by the user on 15 Dec; F–T follow from them.
 
 ## Task 12: Commit and push
 
-- [ ] **Step 1:** `git fetch`; ask to commit: code, 0065 + test, this plan, the 0064 plan tick. Ask again, then push right after Task 11; check the Vercel deploy is READY.
+- [x] **Step 1:** `git fetch`; ask to commit: code, 0065 + test, this plan, the 0064 plan tick. Ask again, then push right after Task 11; check the Vercel deploy is READY.
 
 ## Task 13: Browser checks, read only (localhost:3000)
 
-- [ ] **Step 1:** `/v?as=inbound`: steps Create, Fill a file, Put away, Stock; Fill a file: typing `FA-1` shows "empty" and asks for the first BIB (nothing saved); Put away of an unfilled `FA-1` refused.
-- [ ] **Step 2:** Inventory → Storage: not-in-a-file line, empty BIB files card, files per series; Desks tab without SUPERHERO stacks.
-- [ ] **Step 3:** Labels: BIB files by series preview (FA-1…); no Desk SUPERHERO stacks kind. No Print.
-- [ ] **Step 4:** `/v?as=desk` no KID- pill; `/v?as=picker` idle; floor board without SUPERHERO tiles; `/v?as=restock` words.
-- [ ] **Step 5:** Inbound practice (admin preview) through Fill a file to Done, left before Finish; practice sheet `?role=inbound`.
+- [x] **Step 1:** `/v?as=inbound`: steps Create, Fill a file, Put away, Stock; Fill a file: typing `FA-1` shows "empty" and asks for the first BIB (nothing saved); Put away of an unfilled `FA-1` refused.
+- [x] **Step 2:** Inventory → Storage: not-in-a-file line, empty BIB files card, files per series; Desks tab without SUPERHERO stacks.
+- [x] **Step 3:** Labels: BIB files by series preview (FA-1…); no Desk SUPERHERO stacks kind. No Print.
+- [x] **Step 4:** `/v?as=desk` no KID- pill; `/v?as=picker` idle; floor board without SUPERHERO tiles; `/v?as=restock` words.
+- [x] **Step 5:** Inbound practice (admin preview) through Fill a file to Done, left before Finish; practice sheet `?role=inbound`.
 
 ## Task 14: Your checks (the user)
 
@@ -204,3 +204,5 @@ A–E were answered by the user on 15 Dec; F–T follow from them.
 | 2026-12-15 | 7 | Desk handover hole → A-0 → QR (heroes 0 sent); KID- pill, hero-stack action, SUPERHERO stack size, restock and floor tiles gone; overview learns SUPERHERO when files or unfiled BIBs say there are children; expo page counts SUPERHERO from lines. Also fixed: the floor board's kit-stack tiles looked up BAG-A (0063 renamed them A-0) and always showed "No kit stack". |
 | 2026-12-15 | 8–10 | Inbound practice: 11 steps with Fill a file (FA-1, 42001, 42100, BIB-1; 4 new PRACTICE- codes on the Inbound sheet page); restock words. Sweep clean (only comments naming 0065). tsc, eslint on every touched file, `next build --webpack` passed; all touched files LF. |
 | 2026-12-15 | 11 | On the user's word, Claude applied 0065 on production through the Supabase connector (pre-check: guard conditions all 0, 0064 present). All 36 function bodies match the file (md5). After: kit_bib_file_fills empty, files per series 10, SUPERHERO code TGCG-SUPERHERO-BIB, no KID- stacks, guard null; not in a file 42K 135, 21K 536, 10K 842, 6K 3,938, SUPERHERO 83. Test on production: `TEST REPORT: 0 failed` (90 checks), rolled back, no test rows left. |
+| 2026-12-15 | 12 | Committed and PUSHED 863717a (rebased onto a teammate's rules commit b397cb4, no overlap); Vercel deploy READY on www.tgcg.run. |
+| 2026-12-15 | 13 | Read-only browser checks on localhost passed: Inbound steps Create, Fill a file, Put away, Stock; FA-1 "empty" asks for the first BIB; Put away of unfilled FA-1 refused ("Fill FA-1 first", Fill FA-1 now). Storage: not in a file 42K 135 · 21K 536 · 10K 842 · 6K 3,938 · SUPERHERO 83, no file filled, files per series 10; Desks without SUPERHERO stacks or stack size. Labels: no Desk SUPERHERO stacks kind; BIB files A6 preview 60 labels FA-1 to FF-10 (not printed). Desk no KID- pill; picker idle; restock T-shirt and kit only, no KID-A; floor board without SUPERHERO tiles, kit stacks read A-0 (BAG-A fix works). Inbound practice through Fill a file to Done, left before Finish; practice sheet ?role=inbound has the 4 new codes. Fix: practice step 8 showed "FA-1 is in BIB-1" twice (step banner + FillView's own); the step banner goes. On the user's word, Fill a file's counter reads 1 to 4 of 4 (file, first BIB, last BIB or SUPERHERO count, BIB box) instead of 1, 2, 2 of 3 then done. tsc, eslint, `next build --webpack` passed; both checked again in the browser. |

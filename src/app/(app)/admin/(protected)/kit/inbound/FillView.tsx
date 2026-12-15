@@ -197,8 +197,18 @@ export default function FillView({
     answer(res, held.code);
   }
 
+  // Four steps either way: the file, the first BIB, the last BIB (or the SUPERHERO count), the BIB box. The fill is
+  // saved before the box step, which keeps the green card.
   const label =
-    step === "file" ? "Fill a file · 1 of 3" : step === "box" ? "Fill a file · done" : step === "count" ? "Fill a file · SUPERHERO" : "Fill a file · 2 of 3";
+    step === "file"
+      ? "Fill a file · 1 of 4"
+      : step === "first"
+        ? "Fill a file · 2 of 4"
+        : step === "last"
+          ? "Fill a file · 3 of 4"
+          : step === "count"
+            ? "Fill a file · 3 of 4 · SUPERHERO"
+            : "Fill a file · 4 of 4";
   const title =
     step === "file" ? (
       "Scan the BIB file"

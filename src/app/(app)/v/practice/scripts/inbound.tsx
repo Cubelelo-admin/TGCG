@@ -146,7 +146,8 @@ function fileFill(ctx: RunContext<InboundRun>, first: string | null, last: strin
 /** Fill a file's BIB box (step 7). */
 function fileBox(ctx: RunContext<InboundRun>, step: number, file: string, box: string) {
   if (box === PRETEND.bibBox) {
-    if (step === 7) ctx.next({ banner: { tone: "done", title: `${file} is in ${box}` } });
+    // FillView shows its own "is in" banner and stays on screen at step 8, so the step adds none.
+    if (step === 7) ctx.next();
     return { ok: true, message: `${file} is in ${box}`, result: "placed" };
   }
   ctx.coach(`Scan BIB box ${PRETEND.bibBox}: PRACTICE-BIBBOX-1 on the sheet.`);
@@ -170,7 +171,6 @@ function fillScreen(step: 4 | 5 | 6 | 7 | 8) {
           onWanted={() => ctx.next()}
           onOther={(text) => ctx.coach(text)}
         />
-        {step === 8 && <ResultBanner banner={ctx.state.banner} />}
         <FillView
           wide={false}
           lookup={async (code) => fileLookup(ctx, step, code)}
