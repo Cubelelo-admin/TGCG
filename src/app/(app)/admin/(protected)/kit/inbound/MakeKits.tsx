@@ -33,7 +33,10 @@ export default function MakeKits({
   onPrinted,
   wide = false,
   ensureStation,
+  onReprint,
 }: {
+  /** The Kits screen (0064, choice D): Reprint on each kit box just made. */
+  onReprint?: (code: string) => Promise<Alert>;
   eventId: string;
   isAdmin: boolean;
   items: InvItemSetup[];
@@ -114,7 +117,11 @@ export default function MakeKits({
             onPrinted(res.print?.ok ? res.print.jobs : []);
             setMade(res.codes ?? []);
             if (res.print && !res.print.ok) {
-              setBanner({ tone: "warn", title: res.message ?? "Kits made", text: `Labels not sent: ${res.print.message ?? "try again"}. ${REPRINT_WHERE}` });
+              setBanner({
+                tone: "warn",
+                title: res.message ?? "Kits made",
+                text: `Labels not sent: ${res.print.message ?? "try again"}. ${onReprint ? "Reprint them below." : REPRINT_WHERE}`,
+              });
             } else {
               setBanner({ tone: "done", title: res.message ?? "Kits made", text: `Printing on ${at}` });
             }
@@ -126,7 +133,20 @@ export default function MakeKits({
       {/* On the phone the open builds show only while starting one, as before. */}
       {!wide && !build && builds}
       <ResultBanner banner={banner} />
-      <MadeList codes={made.map((code) => ({ code, retail: true }))} />
+      <MadeList
+        codes={made.map((code) => ({ code, retail: true }))}
+        busy={busy}
+        onReprint={
+          onReprint &&
+          (async (code) => {
+            setBusy(true);
+            const sent = await onReprint(code);
+            setBusy(false);
+            buzzFor(sent.tone === "done");
+            setBanner(sent);
+          })
+        }
+      />
     </div>
   );
   if (!wide) return main;

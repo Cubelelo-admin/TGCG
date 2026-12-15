@@ -29,6 +29,19 @@ const READY_WAIT_S = 5 * 60;
 /** An empty bin waiting longer than this turns red. */
 const BIN_URGENT_S = 120;
 const ORDERS_PAGE = 8;
+/** A volunteer role in words, for the battery alert (0064, choice K). Desk and picker are named by desk / Picker. */
+const ROLE_WORD: Record<string, string> = {
+  desk: "Desk",
+  picker: "Picker",
+  handover: "Handover",
+  restock: "Restock",
+  inbound: "Inbound",
+  kits: "Kits",
+  print: "Print station",
+  tv: "TV screen",
+  admin: "Admin",
+  staff: "Staff",
+};
 
 type PageKey = "attention" | "desks" | "pickers" | "orders" | "stock" | "hour";
 
@@ -455,7 +468,7 @@ function findIssues(board: Board, extra: FloorExtra | null, alerts: KitAlert[], 
   // Battery (0056): a phone under 20% and not charging; under 10% a picker gets no new task until it charges.
   for (const b of extra?.batteries ?? []) {
     if (!b.low) continue;
-    const where = b.desk ? `Desk ${b.desk}` : b.pickerId ? "Picker" : (b.role ?? "Volunteer");
+    const where = b.desk ? `Desk ${b.desk}` : b.pickerId ? "Picker" : (ROLE_WORD[b.role ?? ""] ?? "Volunteer");
     out.push({
       key: `battery:${b.who}`,
       red: b.blocked,

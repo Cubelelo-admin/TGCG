@@ -24,6 +24,7 @@ import PickerStation from "../admin/(protected)/kit/picker/PickerStation";
 import HandoverStation from "../admin/(protected)/kit/handover/HandoverStation";
 import RestockStation from "../admin/(protected)/kit/restock/RestockStation";
 import InboundStation from "../admin/(protected)/kit/inbound/InboundStation";
+import KitsStation from "../admin/(protected)/kit/kits/KitsStation";
 import PrintStation from "../admin/(protected)/kit/print/PrintStation";
 import SpecialTasksPanel from "../admin/(protected)/kit/SpecialTasksPanel";
 import SignOutButton from "../admin/(protected)/SignOutButton";
@@ -38,6 +39,7 @@ export const ROLE_TITLE: Record<VolunteerRole, string> = {
   handover: "Corporate handover",
   restock: "Restock",
   inbound: "Inbound",
+  kits: "Kits",
   print: "Print station",
   tv: "TV screen",
 };
@@ -101,8 +103,8 @@ export default function VolunteerApp({
   const offerPractice = !isAdmin && practiceRole !== null && !practised && !notNowHidden && eventId !== null && running === null;
   const practiceInMenu = practiceRole !== null && (isAdmin || !practised);
   const script = practiceRole ? SCRIPTS[practiceRole] : null;
-  // The screens that print labels (Inbound, a picker's corporate task): the bell and the printer in the menu.
-  const prints = eventId !== null && (view === "inbound" || view === "picker");
+  // The screens that print labels (Inbound, Kits, a picker's corporate task): the bell and the printer in the menu.
+  const prints = eventId !== null && (view === "inbound" || view === "kits" || view === "picker");
 
   usePoll(async () => {
     const res = await fetch("/api/v/me", { cache: "no-store" }).catch(
@@ -285,6 +287,9 @@ export default function VolunteerApp({
               )}
               {view === "inbound" && (
                 <InboundStation key="inbound" eventId={eventId} isAdmin={isAdmin} />
+              )}
+              {view === "kits" && (
+                <KitsStation key="kits" eventId={eventId} isAdmin={isAdmin} />
               )}
               {view === "print" && (
                 <PrintStation key="print" eventId={eventId} />

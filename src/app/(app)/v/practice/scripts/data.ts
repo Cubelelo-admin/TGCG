@@ -320,3 +320,19 @@ export const BUILD: KitBuild = {
 };
 /** Step 9: 4 kit boxes of 10. */
 export const KIT_BOXES = ["KIT-1", "KIT-2", "KIT-3", "KIT-4"];
+
+/** Kits practice (0064): stock-lookup's answer for the first kit box made. */
+export const KIT_BOX: StockBoxDetail = {
+  code: PRETEND.kitBox,
+  item: "kit",
+  size: null,
+  qtyIn: 10,
+  qtyLeft: 10,
+  status: "stock",
+  retail: true,
+  supplierRef: null,
+  buildCode: BUILD.code,
+  opened: false,
+  location: null,
+  locationCode: null,
+};

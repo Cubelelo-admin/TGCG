@@ -78,6 +78,12 @@ export const isOldCode = (raw: string) => /^(SB|LOC|BF|Z|KB|TS|BAG|KID|CT)-/.tes
 /** What a volunteer reads when they scan an old label. */
 export const OLD_LABEL = "That's an old label: ask for a new one to be printed";
 
+/** A kit box (KIT-1): what the Kits role puts away and reprints (0064, docs/kits-role-plan.md choices A and D). */
+export const isKitBox = (raw: string) => /^KIT-[1-9]\d*$/.test(normCode(raw));
+
+/** What a Kits volunteer reads for any other code on Put away. */
+export const KIT_BOXES_ONLY = "Kits puts away kit boxes only (KIT-1, KIT-2…)";
+
 /** The T-shirt box on the expo floor for a size: T-M. */
 export const floorTee = (size: string) => `T-${size.trim().toUpperCase()}`;
 /** A desk's kit stack: A-0. */

@@ -1,43 +1,31 @@
 import { Button, Card, SegmentedControl } from "@/components/ds";
 import { ResultBanner, type Alert } from "../../../admin/(protected)/kit/ScanInput";
-import {
-  CreateView,
-  MadeList,
-  PlaceView,
-  STEPS,
-  type LookupAnswer,
-  type Tab,
-} from "../../../admin/(protected)/kit/inbound/InboundViews";
-import { OpenBuild, type Act } from "../../../admin/(protected)/kit/inbound/OpenBuild";
-import type { InboundRowIn, KitBuild } from "@/lib/inventory-shared";
+import { CreateView, PlaceView, STEPS, type LookupAnswer, type Tab } from "../../../admin/(protected)/kit/inbound/InboundViews";
+import type { InboundRowIn } from "@/lib/inventory-shared";
 import { PRETEND, type Pretend } from "../practice-codes";
 import type { Coach, RunContext, Script } from "../script";
-import { BUILD, INBOUND_ITEMS, INBOUND_RETAIL, KIT_BOXES, KIT_QTY, MADE_ANSWER, NEW_BOX } from "./data";
+import { INBOUND_ITEMS, INBOUND_RETAIL, MADE_ANSWER, NEW_BOX } from "./data";
 import { stockBoxFace } from "@/lib/label-face";
 import PracticeLabel from "./PracticeLabel";
 
 /*
- * The inbound practice (docs/v-practice-run-part2-design.md 2.5): ten steps. Create 3 boxes of 50 T-shirts M (their
- * label drawn on screen), put T-M-1 away at TSHIRT, then finish kit build MK-0007 with 40 bottles from Retail box
- * WB-3. The real views (InboundViews.tsx, OpenBuild.tsx) with pretend answers: nothing is sent, nothing prints.
+ * The inbound practice (docs/v-practice-run-part2-design.md 2.5): six steps. Create 3 boxes of 50 T-shirts M (their
+ * label drawn on screen), put T-M-1 away at TSHIRT. The kit build moved to the Kits practice (0064, kits.tsx). The
+ * real views (InboundViews.tsx) with pretend answers: nothing is sent, nothing prints.
  * No print-station picker: choosing one would change this phone's saved station.
  */
 
-type InboundRun = { build: KitBuild; banner: Alert | null };
+type InboundRun = { banner: Alert | null };
 
 const STATION = "P1";
-const CORPORATE_BOX = "T-M-3";
 const IGNORE = () => undefined;
 
 const NEW_PRETEND: Pretend = { label: "new box T-M-1", code: "PRACTICE-SB-NEW", wrongCode: "PRACTICE-LOC-A" };
 const RACK_PRETEND: Pretend = { label: "TSHIRT", code: "PRACTICE-LOC-A", wrongCode: "TABLEX" };
-const BOTTLE_PRETEND: Pretend = { label: "Retail box WB-3", code: "PRACTICE-SB-BOTTLE", wrongCode: CORPORATE_BOX };
 
 const CREATE_TIP: Coach = { head: "Here:", text: "T-shirt, M, 50 a box, 3 boxes." };
 const MADE_TIP: Coach = { head: "Made:", text: "the boxes are made. Stick the labels on, then go on." };
 const REPRINT_TIP: Coach = { head: "Reprint:", text: "for real it prints the label again. Here, nothing prints." };
-const UNDO_TIP: Coach = { head: "Undo last:", text: "for real it puts the last lot back. Here, carry on." };
-const CANCEL_TIP: Coach = { head: "Cancel build:", text: "for real everything taken goes back. Here, carry on." };
 
 /** The tabs, as on /v (STEPS.volunteer). shown is on; wanted (if any) is the one the step asks for, ringed. */
 function InboundTabs({
@@ -139,7 +127,7 @@ function lookup(ctx: RunContext<InboundRun>, step: number, code: string): Lookup
 /** Put away's place (step 5). An unknown location keeps the box in hand, as on the real screen. */
 function place(ctx: RunContext<InboundRun>, step: number, box: string, location: string) {
   if (location === PRETEND.rack) {
-    if (step === 5) ctx.next();
+    if (step === 5) ctx.next({ banner: { tone: "done", title: `${box} put away at TSHIRT` } });
     return { ok: true, message: `${box} put away at TSHIRT`, result: "placed" };
   }
   const text = `Unknown location ${location}. Scan the location label (TSHIRT, BIB…).`;
@@ -147,18 +135,12 @@ function place(ctx: RunContext<InboundRun>, step: number, box: string, location:
   return { ok: false, message: text };
 }
 
-/** Steps 4–6: Put away. */
-function placeScreen(step: 4 | 5 | 6) {
+/** Steps 4–5: Put away. */
+function placeScreen(step: 4 | 5) {
   return function placeStep(ctx: RunContext<InboundRun>) {
     return (
       <div className="flex flex-col gap-4">
-        <InboundTabs
-          shown="place"
-          wanted={step === 6 ? "kits" : null}
-          other={step === 6 ? "Here, open Make kits." : "Here, stay on Put away."}
-          onWanted={() => ctx.next()}
-          onOther={(text) => ctx.coach(text)}
-        />
+        <InboundTabs shown="place" wanted={null} other="Here, stay on Put away." onWanted={IGNORE} onOther={(text) => ctx.coach(text)} />
         <PlaceView
           wide={false}
           station={STATION}
@@ -166,86 +148,8 @@ function placeScreen(step: 4 | 5 | 6) {
           lookup={async (code) => lookup(ctx, step, code)}
           place={async (box, location) => place(ctx, step, box, location)}
           practice
-          pretend={step === 4 ? NEW_PRETEND : step === 5 ? RACK_PRETEND : null}
+          pretend={step === 4 ? NEW_PRETEND : RACK_PRETEND}
         />
-      </div>
-    );
-  };
-}
-
-/** Make kits' calls (choice T). Each moves the run on only on its own step. */
-function kitAct(ctx: RunContext<InboundRun>, step: number): Act {
-  return async (body) => {
-    const { build } = ctx.state;
-    switch (body.action) {
-      case "kit-build-source": {
-        const box = String(body.box ?? "").trim().toUpperCase();
-        if (box === PRETEND.bottleBox) {
-          const next: KitBuild = { ...build, source: { code: box, item: "bottle", qtyLeft: 200 } };
-          if (step === 7) ctx.next({ build: next, banner: { tone: "done", title: `Taking from ${box}` } });
-          return { ok: true, build: step === 7 ? next : build };
-        }
-        if (box === CORPORATE_BOX) {
-          const text = `${box} is Corporate stock: kits are made from Retail boxes only`;
-          ctx.set({ banner: { tone: "error", title: text } });
-          ctx.coach(`${text}. Look for RETAIL on the label.`);
-          return { ok: false, message: text };
-        }
-        ctx.coach(`Scan Retail box ${PRETEND.bottleBox}: PRACTICE-SB-BOTTLE on the sheet.`);
-        return { ok: false, message: `Unknown stock box ${box}` };
-      }
-      case "kit-build-add": {
-        const src = build.source;
-        if (step !== 8 || !src || Number(body.qty) !== KIT_QTY) {
-          ctx.coach(`Here, take ${KIT_QTY}: tap Take ${KIT_QTY}.`);
-          return null;
-        }
-        const next: KitBuild = {
-          ...build,
-          counts: { ...build.counts, bottle: KIT_QTY },
-          source: { ...src, qtyLeft: src.qtyLeft - KIT_QTY },
-          lines: [{ stock: src.code, item: "bottle", qty: KIT_QTY }, ...build.lines],
-        };
-        ctx.next({ build: next, banner: { tone: "done", title: `+${KIT_QTY} × Bottle from ${src.code}` } });
-        return { ok: true, build: next };
-      }
-      case "kit-build-finish": {
-        if (step !== 9 || Number(body.lot) !== 10) {
-          ctx.coach("Here, pick 10 kits a box.");
-          return null;
-        }
-        ctx.next({ banner: { tone: "done", title: `${build.code}: 4 kit boxes made · labels on ${STATION}` } });
-        return { ok: true, build: null, codes: KIT_BOXES, print: { ok: true, jobs: [] } };
-      }
-      case "kit-build-undo":
-        ctx.coach(UNDO_TIP);
-        return null;
-      case "kit-build-cancel":
-        ctx.coach(CANCEL_TIP);
-        return null;
-      default:
-        return null;
-    }
-  };
-}
-
-/** Steps 7–9: the open build. One structure, so OpenBuild keeps its typed numbers. */
-function kitsScreen(step: 7 | 8 | 9) {
-  return function kitsStep(ctx: RunContext<InboundRun>) {
-    return (
-      <div className="flex flex-col gap-4">
-        <InboundTabs shown="kits" wanted={null} other="Here, stay on Make kits." onWanted={IGNORE} onOther={(text) => ctx.coach(text)} />
-        <OpenBuild
-          build={ctx.state.build}
-          items={INBOUND_ITEMS}
-          station={STATION}
-          busy={false}
-          act={kitAct(ctx, step)}
-          onFinished={IGNORE}
-          practice
-          pretend={step === 7 ? BOTTLE_PRETEND : null}
-        />
-        <ResultBanner banner={ctx.state.banner} />
       </div>
     );
   };
@@ -253,13 +157,13 @@ function kitsScreen(step: 7 | 8 | 9) {
 
 export const INBOUND_SCRIPT: Script<InboundRun> = {
   role: "inbound",
-  minutes: 5,
-  offer: "Make stock boxes for a carton, put one away and finish a kit build.",
+  minutes: 3,
+  offer: "Make stock boxes for a carton and put one away.",
   title: "Practice: Inbound",
-  intro: "You'll make stock boxes for a new carton, put one away and finish a kit build. About 5 minutes.",
-  outline: ["Create: the boxes and their labels", "Put away: the box, then the location", "Make kits: from Retail boxes only"],
+  intro: "You'll make stock boxes for a new carton and put one away. About 3 minutes.",
+  outline: ["Create: the boxes for a carton", "Labels: RETAIL or CORPORATE, one per box", "Put away: the box, then the location"],
   sheetLine: "Scan the codes on the Inbound page of the practice sheet, as on the day. No sheet? Tap Pretend scan.",
-  initial: { build: BUILD, banner: null },
+  initial: { banner: null },
   steps: [
     // 1
     {
@@ -293,36 +197,11 @@ export const INBOUND_SCRIPT: Script<InboundRun> = {
     },
     // 6
     {
-      say: () => "Open Make kits",
-      why: () => "Kits are built from Retail boxes that are put away.",
-      render: placeScreen(6),
-    },
-    // 7
-    {
-      say: () => `${BUILD.code} is waiting for bottles: fetch Retail box ${PRETEND.bottleBox} and scan it`,
-      why: () => "Bags, napkins and bib clip sets are in. Only Retail boxes count.",
-      render: kitsScreen(7),
-    },
-    // 8
-    {
-      say: () => `Count out ${KIT_QTY} bottles into the kits, then tap Take ${KIT_QTY}`,
-      why: () => "The build counts what you take from the box.",
-      render: kitsScreen(8),
-    },
-    // 9
-    {
-      say: () => "All in: pick the kit box size 10, then Make 4 kit boxes",
-      why: () => "Each kit box gets a label, like the stock boxes.",
-      render: kitsScreen(9),
-    },
-    // 10
-    {
       say: () => "Done",
-      why: () => "That's inbound: boxes, racks and kits.",
+      why: () => "That's inbound: boxes and where they go.",
       render: (ctx) => (
         <div className="flex flex-col gap-4">
           <ResultBanner banner={ctx.state.banner} />
-          <MadeList codes={KIT_BOXES.map((code) => ({ code, retail: true }))} />
           <Card title="When it doesn't go like this">
             <ul className="flex list-disc flex-col gap-1.5 pl-5 text-14 text-ink">
               <li>
@@ -333,13 +212,8 @@ export const INBOUND_SCRIPT: Script<InboundRun> = {
                 the {STATION} laptop.
               </li>
               <li>
-                <span className="font-semibold">Weighed items:</span> the scale checks your count.
-              </li>
-              <li>
-                <span className="font-semibold">A mistake in a build:</span> Undo last, or Cancel build.
-              </li>
-              <li>
-                <span className="font-semibold">&quot;Isn&apos;t put away yet&quot;:</span> put it away first.
+                <span className="font-semibold">Kit boxes:</span> the Kits volunteers make them and put them away; a
+                kit box brought to you goes to KIT like any box.
               </li>
             </ul>
           </Card>

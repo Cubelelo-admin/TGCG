@@ -82,7 +82,8 @@ export interface CorpBoardZone {
 }
 
 export interface CorpBoardFloor {
-  kits: { made: number; need: number; openBuild: { code: string; by: string } | null; boxesAtKits: number; lastKitBox: string | null };
+  /** 0064 (choice K): every open build, one per kit maker; boxesAtKits = kit boxes put away (anywhere). */
+  kits: { made: number; need: number; openBuilds: { code: string; by: string }[]; boxesAtKits: number; lastKitBox: string | null };
   inbound: { putAway: number; waiting: number; retailMet: number; retailItems: number; lastPutAway: string | null };
   print: { stations: PrintStationInfo[]; waiting: number; printedToday: number; lastPrint: string | null };
 }
@@ -220,7 +221,6 @@ async function loadDay(supabase: Supabase, eventId: string, nameOf: (email: stri
   const rows = (retail?.rows ?? []).filter((r) => r.need > 0);
   const retailItems = [...new Set(rows.map((r) => r.item))];
   const kit = (retail?.rows ?? []).filter((r) => r.item === "kit");
-  const build = retail?.openBuilds[0];
 
   const day: Day = {
     at: Date.now(),
@@ -231,7 +231,7 @@ async function loadDay(supabase: Supabase, eventId: string, nameOf: (email: stri
       kits: {
         made: kit.reduce((n, r) => n + r.have, 0),
         need: kit.reduce((n, r) => n + r.need, 0),
-        openBuild: build ? { code: build.code, by: nameOf(build.by) } : null,
+        openBuilds: (retail?.openBuilds ?? []).map((b) => ({ code: b.code, by: nameOf(b.by) })),
         boxesAtKits: kitBoxes,
         lastKitBox: lastKit,
       },

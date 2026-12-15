@@ -38,13 +38,19 @@ const PAGE: Record<SheetPage, { title: string; lead: string; tag: string; how: s
     title: "Practice sheet · Inbound",
     lead: SCAN,
     tag: "Inbound",
-    how: ["Inbound: the new box → TSHIRT, then the bottle box for the kit build.", LAY],
+    how: ["Inbound: the new box → TSHIRT.", LAY],
+  },
+  kits: {
+    title: "Practice sheet · Kits",
+    lead: SCAN,
+    tag: "Kits",
+    how: ["Kits: the Retail bottle box WB-3 for the kit build, then kit box KIT-1 → KIT.", LAY],
   },
 };
 
 /**
  * The practice sheet (docs/v-practice-run-design.md 3.3; Part 2 spec 3.3): one A4 page per role whose practice has
- * shipped, each with its codes as real QR codes. ?role=desk|handover|restock|inbound draws that page alone; none (or
+ * shipped, each with its codes as real QR codes. ?role=desk|handover|restock|inbound|kits draws that page alone; none (or
  * an unknown one) draws every shipped page, one per sheet of paper. A real screen refuses every code on the phone.
  * Follows Configuration: it only reads, so View is enough. The admin shell is hidden in print (AdminShell.tsx).
  */

@@ -16,7 +16,7 @@ import {
   type RetailBoard,
   type Size,
 } from "@/lib/inventory-shared";
-import { OLD_LABEL, codeKind, isOldCode, normCode } from "@/lib/codes";
+import { KIT_BOXES_ONLY, OLD_LABEL, codeKind, isKitBox, isOldCode, normCode } from "@/lib/codes";
 import type { Pretend } from "../../../../v/practice/practice-codes";
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
 import NowCard, { ChoiceChips, NOW_BUTTON, NowField, StickyActions } from "../NowCard";
@@ -31,12 +31,14 @@ import { buzz, type ScanVerdict } from "../sound";
 export type Tab = "create" | "place" | "correct" | "kits" | "stock";
 export type Surface = "volunteer" | "admin";
 
-/** The steps per surface (spec 4.2 and 5): Correct is on the Inventory page only, Stock on /v only. */
+/**
+ * The steps per surface (spec 4.2 and 5): Correct is on the Inventory page only, Stock on /v only. Make kits is on the
+ * Inventory page and the Kits screen (0064, KitsStation.tsx), no longer on the Inbound phone.
+ */
 export const STEPS: Record<Surface, { value: Tab; label: string }[]> = {
   volunteer: [
     { value: "create", label: "Create" },
     { value: "place", label: "Put away" },
-    { value: "kits", label: "Make kits" },
     { value: "stock", label: "Stock" },
   ],
   admin: [
@@ -113,8 +115,28 @@ export function MadeList({
 }) {
   if (!wide) {
     if (codes.length === 0) return null;
+    const title = `Made: ${codes.length} ${codes.length === 1 ? "box" : "boxes"}`;
+    // The Kits screen (0064, choice D): one row per box with Reprint.
+    if (onReprint) {
+      return (
+        <Card title={title}>
+          <ul className="divide-y divide-line-secondary">
+            {codes.map((c) => (
+              <li key={c.code} className="flex items-center gap-3 py-2">
+                <span className="text-16 font-semibold text-ink">{c.code}</span>
+                <SidePill retail={c.retail} />
+                <Button className="h-11! ml-auto" disabled={busy} onClick={() => onReprint(c.code)}>
+                  <Icon name="print" size={14} />
+                  Reprint
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      );
+    }
     return (
-      <Card title={`Made: ${codes.length} ${codes.length === 1 ? "box" : "boxes"}`}>
+      <Card title={title}>
         <ul className="flex flex-wrap gap-x-4 gap-y-2">
           {codes.map((c) => (
             <li key={c.code} className="flex items-center gap-2">
@@ -450,7 +472,10 @@ export function PlaceView({
   practice = false,
   pretend = null,
   ensureStation,
+  kitsOnly = false,
 }: {
+  /** The Kits screen (0064, choice A): kit boxes only, refused on the phone before the server is asked. */
+  kitsOnly?: boolean;
   /** The Inventory page: the scan on the left, Done here on the right from lg. */
   wide: boolean;
   station: string | null;
@@ -530,6 +555,11 @@ export function PlaceView({
       return false;
     }
     const kind = codeKind(v);
+    if (kitsOnly && kind && !isKitBox(v)) {
+      buzzFor(false);
+      setBanner({ tone: "error", title: KIT_BOXES_ONLY });
+      return false;
+    }
     // A BIB box is a second scan when a file is in hand, else the first.
     if (kind && PLACEABLE.has(kind) && !(kind === "bib_box" && held?.into === "bibbox")) return hold(v);
     if (!held) {
@@ -544,9 +574,9 @@ export function PlaceView({
   async function reprintScan(raw: string): Promise<ScanVerdict> {
     const v = normCode(raw);
     const kind = codeKind(v);
-    if (!kind || !PLACEABLE.has(kind)) {
+    if (!kind || !PLACEABLE.has(kind) || (kitsOnly && !isKitBox(v))) {
       buzzFor(false);
-      setBanner({ tone: "error", title: isOldCode(v) ? OLD_LABEL : FIRST_SCAN });
+      setBanner({ tone: "error", title: isOldCode(v) ? OLD_LABEL : kitsOnly ? KIT_BOXES_ONLY : FIRST_SCAN });
       return false;
     }
     setBusy(true);
@@ -564,11 +594,13 @@ export function PlaceView({
       label={reprinting ? "Reprint a label" : held ? "Put away · 2 of 2" : "Put away · 1 of 2"}
       title={
         reprinting ? (
-          "Scan the box, BIB file or BIB box to reprint"
+          kitsOnly ? "Scan the kit box to reprint" : "Scan the box, BIB file or BIB box to reprint"
         ) : held ? (
           <>
             Now scan {held.into === "bibbox" ? "the BIB box" : "the location"} for <span className="whitespace-nowrap">{held.code}</span>
           </>
+        ) : kitsOnly ? (
+          "Scan the kit box"
         ) : (
           "Scan the box, BIB file or BIB box"
         )
@@ -579,7 +611,7 @@ export function PlaceView({
           <ScanInput
             key="reprint"
             big
-            label={station ? "Box, BIB file or BIB box label" : "Pick a print station first"}
+            label={station ? (kitsOnly ? "Kit box label (KIT-…)" : "Box, BIB file or BIB box label") : "Pick a print station first"}
             onScan={reprintScan}
             disabled={busy || !station}
           />
@@ -600,7 +632,17 @@ export function PlaceView({
           <ScanInput
             key="place"
             big
-            label={held ? (held.into === "bibbox" ? "BIB box label (BIB-…)" : "Location label (TSHIRT, BIB…)") : "Box, BIB file or BIB box label"}
+            label={
+              held
+                ? held.into === "bibbox"
+                  ? "BIB box label (BIB-…)"
+                  : kitsOnly
+                    ? "Location label (KIT)"
+                    : "Location label (TSHIRT, BIB…)"
+                : kitsOnly
+                  ? "Kit box label (KIT-…)"
+                  : "Box, BIB file or BIB box label"
+            }
             onScan={onScan}
             disabled={busy}
             practice={practice}
@@ -612,7 +654,11 @@ export function PlaceView({
               Clear {held.code}
             </Button>
           )}
-          <p className="text-14 text-ink-muted">A BIB file goes into a BIB box; boxes go to a location. The same two scans move them.</p>
+          <p className="text-14 text-ink-muted">
+            {kitsOnly
+              ? "Kit boxes go to the KIT location. The same two scans move them."
+              : "A BIB file goes into a BIB box; boxes go to a location. The same two scans move them."}
+          </p>
           {onReprint && (
             <Button
               className="h-11! self-start"
@@ -635,7 +681,7 @@ export function PlaceView({
   const doneCard = (done.length > 0 || wide) && (
     <Card title="Done here">
       {done.length === 0 ? (
-        <p className="text-14 text-ink-muted">Boxes and BIB files put away from here show up here.</p>
+        <p className="text-14 text-ink-muted">{kitsOnly ? "Kit boxes" : "Boxes and BIB files"} put away from here show up here.</p>
       ) : (
         <ul className="divide-y divide-line-secondary">
           {done.map((d) => (

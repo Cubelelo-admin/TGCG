@@ -23,7 +23,7 @@ import {
   loadZones,
 } from "@/lib/inventory";
 import { type LabelData, type PrintKind } from "@/lib/inventory-shared";
-import { codeKind, isOldCode, OLD_LABEL } from "@/lib/codes";
+import { codeKind, isKitBox, isOldCode, KIT_BOXES_ONLY, OLD_LABEL } from "@/lib/codes";
 
 export const runtime = "nodejs";
 
@@ -40,6 +40,8 @@ export const runtime = "nodejs";
  * the need, so its forExpo is ignored); stock-expo (0047's T-shirt flag) is for admins only and no screen calls it.
  * The actor is always the signed-in email, never the body. The 0046 functions decide every business rule: the
  * schemas below only check shapes, so a refusal comes back in the function's own words (200 {ok:false, message}).
+ * Kits role (0064; docs/kits-role-plan.md choices A, C, D): Make kits left Inbound. kits volunteers make kits, look up
+ * and put away kit boxes (KIT-n) and reprint their labels (kitsRefusal); inbound volunteers no longer make kits.
  * No runner data leaves here: codes, items, sizes, BIB ranges and location names only.
  */
 
@@ -166,6 +168,15 @@ const INBOUND = new Set<Action>([
   "stock-create",
   "stock-place",
   "stock-lookup",
+  "print-stations",
+  "print-send",
+  "print-status",
+]);
+/** 0064: Make kits, and the kit boxes' put away and reprint (kitsRefusal narrows those to KIT-n). */
+const KITS = new Set<Action>([
+  "inbound-board",
+  "stock-lookup",
+  "stock-place",
   "kit-build",
   "kit-build-start",
   "kit-build-source",
@@ -220,9 +231,24 @@ function allowed(role: AdminRole | null, action: Action): boolean {
   if (role === "admin") return true;
   if (ADMIN_ONLY.has(action)) return false;
   if (role === "inbound") return INBOUND.has(action);
+  if (role === "kits") return KITS.has(action);
   if (role === "picker") return PICKER.has(action);
   if (role === "print") return PRINT.has(action);
   return false;
+}
+
+/** A kits volunteer's look up, put away and reprint take kit boxes only (choices A, D). null = allowed. */
+function kitsRefusal(body: Body): string | null {
+  switch (body.action) {
+    case "stock-lookup":
+      return isKitBox(body.code) ? null : KIT_BOXES_ONLY;
+    case "stock-place":
+      return isKitBox(body.box) ? null : KIT_BOXES_ONLY;
+    case "print-send":
+      return body.kind === "stock_box" && body.refs.length > 0 && body.refs.every(isKitBox) ? null : "Kits reprints kit box labels only";
+    default:
+      return null;
+  }
 }
 
 type RpcResult = { ok: boolean; message?: string } & Record<string, unknown>;
@@ -249,6 +275,10 @@ export async function POST(request: Request) {
   if (refusal) return refusal;
   if (session.role !== "staff" && !allowed(session.role, body.action)) {
     return NextResponse.json({ error: "Not allowed for your role" }, { status: 403 });
+  }
+  if (session.role === "kits") {
+    const why = kitsRefusal(body);
+    if (why) return NextResponse.json({ ok: false, message: why });
   }
 
   const supabase = createServiceClient();

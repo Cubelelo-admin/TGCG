@@ -28,9 +28,9 @@ import {
  * shows the screen for their role, and only that screen's API actions. inbound and print: the inventory (0046).
  * tv: the TV screen alone (0053).
  */
-export type VolunteerRole = "desk" | "picker" | "handover" | "restock" | "inbound" | "print" | "tv";
+export type VolunteerRole = "desk" | "picker" | "handover" | "restock" | "inbound" | "kits" | "print" | "tv";
 export type AdminRole = "admin" | "staff" | VolunteerRole;
-export const VOLUNTEER_ROLES: readonly VolunteerRole[] = ["desk", "picker", "handover", "restock", "inbound", "print", "tv"];
+export const VOLUNTEER_ROLES: readonly VolunteerRole[] = ["desk", "picker", "handover", "restock", "inbound", "kits", "print", "tv"];
 const ROLES: readonly AdminRole[] = ["admin", "staff", ...VOLUNTEER_ROLES];
 /** Picker items an admin can assign (0033; 0047: pack became bag, bottle, napkin, clip), in the order screens list them. */
 const PICKER_ITEMS: readonly ExpoKind[] = ALL_PICKER_ITEMS;

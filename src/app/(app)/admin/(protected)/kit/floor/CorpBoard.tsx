@@ -482,8 +482,11 @@ function Floor({ board }: { board: Board }) {
       title: "Kit making (Retail)",
       rows: [
         ["Kits made", `${fmt(kits.made)} of ${fmt(kits.need)}`],
-        ["Open build", kits.openBuild ? `${kits.openBuild.code} · ${kits.openBuild.by}` : "None"],
-        ["Kit boxes put away", `${fmt(kits.boxesAtKits)} at Kits`],
+        // 0064: one row per open build (several Kits volunteers can each have one).
+        ...(kits.openBuilds.length
+          ? kits.openBuilds.map((b): [string, string] => [`Open ${b.code}`, b.by])
+          : ([["Open build", "None"]] as [string, string][])),
+        ["Kit boxes put away", fmt(kits.boxesAtKits)],
         ["Last kit box", clock(kits.lastKitBox)],
       ],
     },

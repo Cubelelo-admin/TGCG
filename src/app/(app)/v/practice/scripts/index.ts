@@ -3,6 +3,7 @@ import type { Script } from "../script";
 import { DESK_SCRIPT } from "./desk";
 import { HANDOVER_SCRIPT } from "./handover";
 import { INBOUND_SCRIPT } from "./inbound";
+import { KITS_SCRIPT } from "./kits";
 import { PICKER_SCRIPT } from "./picker";
 import { RESTOCK_SCRIPT } from "./restock";
 
@@ -19,4 +20,5 @@ export const SCRIPTS: Record<PracticeRole, Script<unknown>> = {
   handover: run(HANDOVER_SCRIPT),
   restock: run(RESTOCK_SCRIPT),
   inbound: run(INBOUND_SCRIPT),
+  kits: run(KITS_SCRIPT),
 };

@@ -45,7 +45,8 @@ const MIGRATION_NOTE = "Run migration 0046 first: the inventory tables aren't in
  * the chosen print station. Put away (0063): a stock box or BIB box, then the location; a BIB file, then its BIB box; the same two scans
  * move it (choice B). On /v Put away also reprints a box's or folder's label. Correct (the Inventory page only, admins,
  * from 9 Dec): scan a box, type the counted number and a reason; move an unopened box between Retail and Corporate
- * (0050, choice E). Make kits (0050): MakeKits.tsx. Stock (/v only): what is in store and what waits to be put away.
+ * (0050, choice E). Make kits (0050): MakeKits.tsx, on the Inventory page only since 0064 (the phone's Make kits is
+ * the Kits screen, kit/kits/KitsStation.tsx). Stock (/v only): what is in store and what waits to be put away.
  * surface "admin" is the Inventory page's Inbound tab: no print picker of its own (the page header has it), and two
  * columns from lg. No runner data: codes, items, sizes, BIB ranges and location names only.
  * The loader (docs/v-practice-run-part2-design.md 7.1): InboundViews.tsx draws Create and Put away.

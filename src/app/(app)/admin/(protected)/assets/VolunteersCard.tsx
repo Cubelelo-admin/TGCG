@@ -62,6 +62,7 @@ const ROLE_OPTIONS: { value: VolunteerRole; label: string }[] = [
   { value: "handover", label: "Handover (corporate boxes)" },
   { value: "restock", label: "Restock (refills bins)" },
   { value: "inbound", label: "Inbound (stock boxes, put away)" },
+  { value: "kits", label: "Kits (makes kit boxes)" },
   { value: "print", label: "Print station (laptop)" },
   { value: "tv", label: "TV screen" },
 ];
@@ -71,6 +72,7 @@ const ROLE_LABEL: Record<VolunteerRole, string> = {
   handover: "Handover",
   restock: "Restock",
   inbound: "Inbound",
+  kits: "Kits",
   print: "Print",
   tv: "TV screen",
 };
@@ -80,6 +82,7 @@ const ROLE_TONE: Record<VolunteerRole, StatusTone> = {
   handover: "active",
   restock: "pending",
   inbound: "active",
+  kits: "active",
   print: "pending",
   tv: "pending",
 };
@@ -90,6 +93,7 @@ const ROLE_SEES: [string, string][] = [
   ["Handover", "Company groups and box codes."],
   ["Restock", "Empty bins."],
   ["Inbound", "Stock boxes and locations."],
+  ["Kits", "Retail stock boxes and kit builds."],
   ["Print station", "Only prints labels."],
   ["TV screen", "The floor TV."],
   ["Special tasks", "On top of their own screen: the admin's special remarks on registrations."],
