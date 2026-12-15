@@ -674,7 +674,12 @@ export async function POST(request: Request) {
       return rpc("kit_bin_empty", { p_task: body.taskId, p_bin: body.bin, p_email: email });
 
     case "restock-board":
-      return NextResponse.json({ ok: true, board: await loadRestockBoard(body.eventId, email), now: new Date().toISOString() });
+      // 0066: a volunteer is given one task; an admin's preview (/v?as=restock) claims nothing.
+      return NextResponse.json({
+        ok: true,
+        board: await loadRestockBoard(body.eventId, email, session.role !== "admin"),
+        now: new Date().toISOString(),
+      });
 
     case "bin-refilled":
       return rpc("kit_bin_refilled", { p_event_id: body.eventId, p_bin: body.bin, p_email: email });

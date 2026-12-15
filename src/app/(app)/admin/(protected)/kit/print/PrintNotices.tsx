@@ -5,7 +5,7 @@ import { Button, Icon, MenuItem, Modal, Popover } from "@/components/ds";
 import type { PrintStationInfo } from "@/lib/inventory";
 import { clock, postInventory, usePrintStation } from "../inventory-client";
 import { ResultBanner } from "../ScanInput";
-import { NoticeContext, type Notice, type NoticeApi } from "./notice-context";
+import { NoticeContext, type CallNotice, type Notice, type NoticeApi } from "./notice-context";
 
 /**
  * The volunteer app's notices and printer (14 Dec). One printer at the event, so a phone has no "Prints on" card: the
@@ -19,6 +19,7 @@ const TOAST_MS = { done: 3000, warn: 7000 } as const;
 
 export function PrintNoticesProvider({ eventId, children }: { eventId: string | null; children: ReactNode }) {
   const [notices, setNotices] = useState<Notice[]>([]);
+  const [calls, setCalls] = useState<CallNotice[]>([]);
   const [toast, setToast] = useState<Notice | null>(null);
   const [station, setStation] = usePrintStation();
   const [choosing, setChoosing] = useState(false);
@@ -58,8 +59,8 @@ export function PrintNoticesProvider({ eventId, children }: { eventId: string | 
   }
 
   const api = useMemo<NoticeApi>(
-    () => ({ notices, push, clear, ensurePrinter, choosePrinter }),
-    [notices, push, clear, ensurePrinter, choosePrinter]
+    () => ({ notices, push, clear, ensurePrinter, choosePrinter, calls, setCalls }),
+    [notices, push, clear, ensurePrinter, choosePrinter, calls]
   );
 
   return (
@@ -162,13 +163,16 @@ function PrinterChooser({
   );
 }
 
-/** The bell in the /v header: the unread count; opening it shows them and marks them read. */
+/**
+ * The bell in the /v header: the unread count; opening it shows them and marks them read. 0066: the open restock
+ * calls come first and stay (and count) until they are refilled.
+ */
 export function NoticeBell() {
   const api = useContext(NoticeContext);
   // What the open panel shows: the notices as they were when it opened (they are read, so the bell empties).
   const [shown, setShown] = useState<Notice[]>([]);
   if (!api) return null;
-  const unread = api.notices.length;
+  const unread = api.notices.length + api.calls.length;
   return (
     <Popover
       align="right"
@@ -197,8 +201,28 @@ export function NoticeBell() {
     >
       {() => (
         <div className="w-[min(340px,calc(100vw-24px))] p-1.5">
+          {api.calls.length > 0 && (
+            <div className="mb-1.5">
+              <p className="px-2 pb-1 pt-1 text-12 font-semibold uppercase tracking-wide text-ink-tertiary">
+                Also low · {api.calls.length}
+              </p>
+              <ul className="flex max-h-[40vh] flex-col gap-1.5 overflow-y-auto">
+                {api.calls.map((c) => (
+                  <li
+                    key={c.id}
+                    className={`rounded-8 border px-3 py-2 ${c.urgent ? "border-[#FDA29B] bg-tint-red" : "border-[#F7B27A] bg-tint-orange"}`}
+                  >
+                    <p className="text-14 font-semibold text-ink">{c.title}</p>
+                    <p className="text-12 text-ink-secondary">
+                      {c.text} · since {clock(c.since)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {shown.length === 0 ? (
-            <p className="px-3 py-3 text-14 text-ink-tertiary">No new notifications.</p>
+            api.calls.length === 0 && <p className="px-3 py-3 text-14 text-ink-tertiary">No new notifications.</p>
           ) : (
             <ul className="flex max-h-[60vh] flex-col gap-1.5 overflow-y-auto">
               {shown.map((n) => (

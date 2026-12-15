@@ -17,12 +17,29 @@ export interface Notice {
   at: number;
 }
 
+/**
+ * 0066: an open restock call that isn't this volunteer's task. It stays in the bell until it is refilled (opening the
+ * bell doesn't clear it); the restock screen posts the list on every poll.
+ */
+export interface CallNotice {
+  id: string;
+  title: string;
+  text: string;
+  /** When it was raised (ISO). */
+  since: string;
+  /** Needs the supervisor (no stock box to take from). */
+  urgent: boolean;
+}
+
 export interface NoticeApi {
   /** Unread notices, newest first. */
   notices: Notice[];
   push: (notice: Omit<Notice, "id" | "at">) => void;
   /** Marks every notice read: they leave the bell. */
   clear: () => void;
+  /** 0066: the open restock calls in the bell (not cleared by opening it). */
+  calls: CallNotice[];
+  setCalls: (calls: CallNotice[]) => void;
   /** The printer to print on: the saved one, or the one picked now in the pop-up; null = closed without a pick. */
   ensurePrinter: () => Promise<string | null>;
   /** Opens the printer pop-up to change the saved printer. */

@@ -198,7 +198,8 @@ export const TEE_BOX: BoxInfo = {
   location: "TSHIRT",
 };
 
-export const REFILL_QTY = 20;
+/** What the task says to take: T-M needs 57 to be full, T-M-4 holds 40 (0066). */
+export const REFILL_QTY = 40;
 
 /** The restock board at each moment of the run. raisedAt: 5 s before the step began, so the timer reads 0:05. */
 export function restockBoard(moment: "tee" | "bib" | "done", raisedAt: string): RestockBoard {
@@ -215,8 +216,10 @@ export function restockBoard(moment: "tee" | "bib" | "done", raisedAt: string): 
           resolvedAt: null,
           system: true,
           sources: [{ code: PRETEND.teeBox, qty: TEE_BOX.qtyLeft, location: "TSHIRT", open: false, retail: true }],
+          taken: false,
         },
       ],
+      mine: "practice-tee-alert",
       recent: [],
       stock: [TEE_FLOOR],
       myLastRefill: null,
@@ -224,8 +227,10 @@ export function restockBoard(moment: "tee" | "bib" | "done", raisedAt: string): 
     };
   }
   const stock = [{ ...TEE_FLOOR, count: TEE_FLOOR.count + REFILL_QTY }];
-  if (moment === "bib") return { open: [{ ...bib, sources: null }], recent: [], stock, myLastRefill: refill, recentRefills: [refill] };
-  return { open: [], recent: [{ ...bib, resolvedAt: raisedAt }], stock, myLastRefill: refill, recentRefills: [refill] };
+  if (moment === "bib") {
+    return { open: [{ ...bib, sources: null, taken: false }], mine: bib.id, recent: [], stock, myLastRefill: refill, recentRefills: [refill] };
+  }
+  return { open: [], mine: null, recent: [{ ...bib, resolvedAt: raisedAt }], stock, myLastRefill: refill, recentRefills: [refill] };
 }
 
 /* ------------------------------------------------- Inbound (Part 2 spec 2.5) */

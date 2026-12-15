@@ -1040,8 +1040,16 @@ export interface RefillRow {
 }
 
 export interface RestockBoard {
-  /** Oldest first: the bin that has waited longest is refilled first. sources: for a floor count (0051), where to take from. */
-  open: (BinAlert & { sources: RefillSource[] | null })[];
+  /**
+   * Oldest first: the bin that has waited longest is refilled first. sources: for a floor count (0051), where to take
+   * from. taken: another volunteer has it as their task (0066).
+   */
+  open: (BinAlert & { sources: RefillSource[] | null; taken: boolean })[];
+  /**
+   * 0066: this volunteer's one task, an open call's id (null = nothing for them). An admin preview is given the first
+   * free call to look at, without claiming it.
+   */
+  mine: string | null;
   /** The last few resolved alerts, newest first. */
   recent: BinAlert[];
   /** Counted floor stock (0037): T-shirt sizes and desk kit stacks. Refilled from stock boxes (0051). */
@@ -1053,9 +1061,79 @@ export interface RestockBoard {
 }
 
 const UNDO_MS = 15 * 60_000;
+/** 0066: a claim not seen on a poll for this long is freed (the phone is locked or gone). */
+const CLAIM_STALE_MS = 3 * 60_000;
 
-/** Bins pickers flagged empty (0031), low floor counts (0037), where to refill them from and the refills (0051). No runner data. */
-export async function loadRestockBoard(eventId: string, email: string): Promise<RestockBoard> {
+type OpenCall = BinAlert & { sources: RefillSource[] | null; taken: boolean };
+
+/**
+ * 0066: one task per restock volunteer. Frees stale claims, keeps (and touches) the caller's own, else claims the
+ * oldest free call that can be done: a BIB file, or a floor box with a stock box to take from. A call with no stock box
+ * stays free (the bell shows it). `claim` false (admins previewing): nothing is written, the first doable free call is
+ * shown. Before 0066 (no claim columns) everyone sees the first doable call, as before. Answers the task's id.
+ */
+async function restockClaim(eventId: string, me: string, calls: OpenCall[], claim: boolean): Promise<string | null> {
+  const supabase = createServiceClient();
+  const doable = (c: OpenCall) => c.sources === null || c.sources.length > 0;
+  const read = await supabase
+    .from("kit_bin_alerts")
+    .select("id, claimed_by, claim_seen_at")
+    .eq("event_id", eventId)
+    .eq("status", "open");
+  if (read.error) {
+    // 42703 / PGRST204: 0066 not applied yet.
+    if (!["42703", "PGRST204"].includes(read.error.code ?? "")) console.error("restockClaim read failed", read.error);
+    return calls.find(doable)?.id ?? null;
+  }
+  const now = Date.now();
+  const holder = new Map<string, string | null>();
+  const stale: string[] = [];
+  for (const r of (read.data ?? []) as { id: string; claimed_by: string | null; claim_seen_at: string | null }[]) {
+    const old = r.claimed_by !== null && (!r.claim_seen_at || now - Date.parse(r.claim_seen_at) > CLAIM_STALE_MS);
+    if (old) stale.push(r.id);
+    holder.set(r.id, old ? null : r.claimed_by);
+  }
+  for (const c of calls) c.taken = Boolean(holder.get(c.id)) && holder.get(c.id) !== me;
+  if (!claim) return calls.find((c) => doable(c) && !holder.get(c.id))?.id ?? null;
+  const at = new Date(now).toISOString();
+  if (stale.length) {
+    const { error } = await supabase
+      .from("kit_bin_alerts")
+      .update({ claimed_by: null, claimed_at: null, claim_seen_at: null })
+      .in("id", stale)
+      .lt("claim_seen_at", new Date(now - CLAIM_STALE_MS).toISOString());
+    if (error) console.error("restockClaim free failed", error);
+  }
+  const own = calls.find((c) => holder.get(c.id) === me);
+  if (own) {
+    const { error } = await supabase.from("kit_bin_alerts").update({ claim_seen_at: at }).eq("id", own.id).eq("claimed_by", me);
+    if (error) console.error("restockClaim touch failed", error);
+    return own.id;
+  }
+  for (const c of calls) {
+    if (!doable(c) || holder.get(c.id)) continue;
+    const { data, error } = await supabase
+      .from("kit_bin_alerts")
+      .update({ claimed_by: me, claimed_at: at, claim_seen_at: at })
+      .eq("id", c.id)
+      .eq("status", "open")
+      .is("claimed_by", null)
+      .select("id");
+    if (error) {
+      console.error("restockClaim claim failed", error);
+      return null;
+    }
+    if ((data ?? []).length > 0) return c.id;
+    c.taken = true; // someone else got there first
+  }
+  return null;
+}
+
+/**
+ * Bins pickers flagged empty (0031), low floor counts (0037), where to refill them from and the refills (0051), and the
+ * caller's one task (0066; `claim` false for an admin's preview: nothing is claimed). No runner data.
+ */
+export async function loadRestockBoard(eventId: string, email: string, claim = true): Promise<RestockBoard> {
   const supabase = createServiceClient();
   const cols = "id, bin_code, raised_at, raised_by, reports, resolved_at";
   const [open, recent, stock, refills] = await Promise.all([
@@ -1090,10 +1168,10 @@ export async function loadRestockBoard(eventId: string, email: string): Promise<
   const floor = new Set(stock.map((b) => b.code));
   const alerts = await Promise.all(
     ((open.data ?? []) as Row[]).map(async (r) => {
-      if (!floor.has(r.bin_code)) return { ...toBinAlert(r), sources: null };
+      if (!floor.has(r.bin_code)) return { ...toBinAlert(r), sources: null, taken: false };
       const { data, error } = await supabase.rpc("kit_refill_sources", { p_event_id: eventId, p_floor: r.bin_code });
       if (error) console.error("kit_refill_sources failed", error);
-      return { ...toBinAlert(r), sources: (data ?? []) as RefillSource[] };
+      return { ...toBinAlert(r), sources: (data ?? []) as RefillSource[], taken: false };
     })
   );
   const rows = (refills.data ?? []) as unknown as RefillDb[];
@@ -1107,8 +1185,10 @@ export async function loadRestockBoard(eventId: string, email: string): Promise<
   });
   const me = email.toLowerCase();
   const mine = rows.find((f) => f.refilled_by === me && !f.undone_at);
+  const task = open.error ? null : await restockClaim(eventId, me, alerts, claim);
   return {
     open: alerts,
+    mine: task,
     recent: ((recent.data ?? []) as Row[]).map(toBinAlert),
     stock,
     myLastRefill: mine && Date.now() - Date.parse(mine.refilled_at) < UNDO_MS ? toRefill(mine) : null,

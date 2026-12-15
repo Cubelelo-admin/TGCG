@@ -161,7 +161,7 @@ export default function VolunteerApp({
                 {battery.level}%{battery.charging ? " · charging" : ""}
               </span>
             )}
-            {prints && <NoticeBell />}
+            {(prints || (eventId !== null && view === "restock")) && <NoticeBell />}
             <Popover
               align="right"
               trigger={({ open, toggle }) => (
