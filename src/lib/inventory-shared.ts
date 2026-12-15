@@ -3,7 +3,6 @@
  * station and the admin cards import it. The server loaders are in ./inventory.ts.
  */
 
-import { fileRangeText } from "./codes";
 import type { LabelFace } from "./label-face";
 
 /** T-shirt sizes in size order. lib/expo re-exports it as TSHIRT_SIZES_ORDER (expo is server-only). */
@@ -17,8 +16,8 @@ export type InvItem = (typeof INV_ITEMS)[number];
 /** Items a stock box can hold: BIBs stay in their folders. */
 export type StockItem = Exclude<InvItem, "bib">;
 
-/** Items inbound makes stock boxes of. Kit boxes come from Make kits (0050, choice J). */
-export const CREATE_ITEMS = ["tshirt", "superhero", "bag", "bottle", "napkin", "clip"] as const satisfies readonly StockItem[];
+/** Items inbound makes stock boxes of. Kit boxes come from Make kits (0050, choice J); SUPERHERO BIBs go in files (0065). */
+export const CREATE_ITEMS = ["tshirt", "bag", "bottle", "napkin", "clip"] as const satisfies readonly StockItem[];
 export type CreateItem = (typeof CREATE_ITEMS)[number];
 
 /** Same names as kit_inv_item_name (0046, 0049). */
@@ -166,8 +165,7 @@ export interface InboundAnswer {
   codes?: { code: string; retail: boolean }[];
 }
 
-/** "BIB 21001–21100" for FB-1 at 100 a file (0063); "BIB misc" for FM-1. */
-export function folderRange(code: string, size: number): string {
-  const r = fileRangeText(code, size);
-  return r ? `BIB ${r}` : "BIB misc";
+/** What a filled file holds (0065): "BIB 42001–42100", or "SUPERHERO" for a SUPERHERO file. */
+export function fileHolds(f: { hero: boolean; first: number | null; last: number | null }): string {
+  return f.hero || f.first === null || f.last === null ? "SUPERHERO" : `BIB ${f.first}–${f.last}`;
 }

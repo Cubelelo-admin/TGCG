@@ -36,6 +36,7 @@ const eslintConfig = defineConfig([
       "src/app/(app)/admin/(protected)/kit/handover/ReceiverCheck.tsx",
       "src/app/(app)/admin/(protected)/kit/restock/RestockView.tsx",
       "src/app/(app)/admin/(protected)/kit/inbound/InboundViews.tsx",
+      "src/app/(app)/admin/(protected)/kit/inbound/FillView.tsx",
       "src/app/(app)/admin/(protected)/kit/inbound/OpenBuild.tsx",
     ],
     rules: {

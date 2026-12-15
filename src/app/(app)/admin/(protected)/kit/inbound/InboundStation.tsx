@@ -11,6 +11,7 @@ import { postInventory, usePrintJobs, type PrintJobs } from "../inventory-client
 import { usePoll, type ScanVerdict } from "../expo-client";
 import PackingList from "./PackingList";
 import MakeKits from "./MakeKits";
+import FillView, { type FillAnswer } from "./FillView";
 import {
   CreateView,
   PlaceView,
@@ -42,8 +43,9 @@ const MIGRATION_NOTE = "Run migration 0046 first: the inventory tables aren't in
 /**
  * Inbound (role inbound, or an admin), 0046. Create: make stock boxes, typed or from the supplier's packing list
  * (0050); each box is marked Retail while Retail holds less than the expo need, Corporate after; their labels print at
- * the chosen print station. Put away (0063): a stock box or BIB box, then the location; a BIB file, then its BIB box; the same two scans
- * move it (choice B). On /v Put away also reprints a box's or folder's label. Correct (the Inventory page only, admins,
+ * the chosen print station. Fill a file (0065, FillView.tsx): a BIB file's first and last BIB, or a SUPERHERO count,
+ * then its BIB box. Put away (0063): a stock box or BIB box, then the location; a filled BIB file, then its BIB box; the
+ * same two scans move it (choice B). On /v Put away also reprints a box's or folder's label. Correct (the Inventory page only, admins,
  * from 9 Dec): scan a box, type the counted number and a reason; move an unopened box between Retail and Corporate
  * (0050, choice E). Make kits (0050): MakeKits.tsx, on the Inventory page only since 0064 (the phone's Make kits is
  * the Kits screen, kit/kits/KitsStation.tsx). Stock (/v only): what is in store and what waits to be put away.
@@ -68,6 +70,8 @@ export default function InboundStation({
 }) {
   const admin = surface === "admin";
   const [tab, setTab] = useState<Tab>(readOnly ? "correct" : "create");
+  // 0065: Put away's "Fill it now" opens Fill a file with that file (the key restarts the view).
+  const [fillStart, setFillStart] = useState<{ code: string; at: number } | null>(null);
   const [board, setBoard] = useState<InboundBoard | null>(null);
   const [loadError, setLoadError] = useState(false);
   const ownJobs = usePrintJobs(eventId);
@@ -142,6 +146,7 @@ export default function InboundStation({
         value={tab}
         onChange={(t) => {
           setTab(t);
+          if (t === "fill") setFillStart(null);
           if (t === "stock") void refresh();
         }}
         options={readOnly ? READ_STEPS : STEPS[surface]}
@@ -160,6 +165,19 @@ export default function InboundStation({
           packingList={(onCodes) => <PackingList eventId={eventId} station={station} onMade={onMade} onCodes={onCodes} />}
         />
       )}
+      {!readOnly && tab === "fill" && (
+        <FillView
+          key={fillStart ? `fill-${fillStart.at}` : "fill"}
+          wide={admin}
+          start={fillStart?.code ?? null}
+          onChanged={() => void refresh()}
+          lookup={(code) => postInventory<Omit<LookupAnswer, "ok" | "message">>({ action: "stock-lookup", eventId, code })}
+          fill={(code, first, last, count) =>
+            postInventory<Omit<FillAnswer, "ok" | "message">>({ action: "file-fill", eventId, code, first, last, count })
+          }
+          place={(file, box) => postInventory<{ result?: string }>({ action: "stock-place", eventId, box: file, location: box })}
+        />
+      )}
       {!readOnly && tab === "place" && (
         <PlaceView
           key="place"
@@ -167,6 +185,10 @@ export default function InboundStation({
           station={station}
           ensureStation={ensure}
           onReprint={admin ? undefined : reprint}
+          onFill={(code) => {
+            setFillStart({ code, at: Date.now() });
+            setTab("fill");
+          }}
           onPlaced={() => void refresh()}
           lookup={(code) => postInventory<Omit<LookupAnswer, "ok" | "message">>({ action: "stock-lookup", eventId, code })}
           place={(box, location) => postInventory<{ result?: string }>({ action: "stock-place", eventId, box, location })}

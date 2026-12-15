@@ -10,6 +10,7 @@ import {
   PICKER_ITEM_LABEL,
   isCorpItem,
   type CorpBibRun,
+  type CorpHeroFile,
   type CorpBox,
   type CorpBoxStatus,
   type CorpDue,
@@ -265,7 +266,7 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
     };
   }
 
-  const src = (sources.data ?? {}) as { sizes?: CorpSizeSources[]; bib?: CorpBibRun[] };
+  const src = (sources.data ?? {}) as { sizes?: CorpSizeSources[]; bib?: CorpBibRun[]; files?: CorpHeroFile[] };
   const w = inv.data as { weigh: boolean; unit_g: number | string | null; tolerance_pct: number | string } | null;
   return {
     id: task.id,
@@ -275,7 +276,7 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
     company: order.kit_group ?? "",
     due: dueRows,
     total,
-    sources: { sizes: src.sizes ?? [], bib: src.bib ?? [] },
+    sources: { sizes: src.sizes ?? [], bib: src.bib ?? [], files: src.files ?? [] },
     open: openBox,
     boxes: boxes.map(toBox),
     zone: (zone.data as { code: string } | null)?.code ?? null,

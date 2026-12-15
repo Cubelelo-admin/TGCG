@@ -21,18 +21,11 @@ const STATION_KEY = "tgcg.desk.station";
  * Registration and booking codes (TGCG-0001, TGCG-G-0001) and numeric BIBs never match.
  */
 const isHandoverCode = (v: string) => codeKind(v) === "pigeonhole" || /^O-\d+$/i.test(v.trim());
-/** A desk kit stack (A-0), a SUPERHERO stack (KID-A, 0049, until 0065) or a carton (CT-000123): never the first scan. */
-const isStockCode = (v: string) => codeKind(v) === "desk_stack" || /^(KID-[A-Z]+|CT-\d+)$/i.test(v.trim());
+/** A desk kit stack (A-0) or a carton (CT-000123): never the first scan. */
+const isStockCode = (v: string) => codeKind(v) === "desk_stack" || /^CT-\d+$/i.test(v.trim());
 
 /** The desk's kit stack (A-0). Same rule as kit_desk_stack (0063). */
 const bagBox = deskStack;
-/** The desk's SUPERHERO stack (0049). Same rule as heroStackCode in lib/expo and kit_expo_handover. */
-const heroStack = (station: string) => `KID-${station.toUpperCase()}`;
-
-/** "1 SUPERHERO BIB", "2 SUPERHERO BIBs". */
-const heroNoun = (n: number) => `${n} SUPERHERO BIB${n === 1 ? "" : "s"}`;
-/** The SUPERHERO step's words when the code isn't learned (kit_expo_handover's no-hero-code). */
-const NO_HERO_CODE = "The SUPERHERO BIB code isn't learned yet: an admin learns it on the Inventory page";
 
 /**
  * The desk is full: kit_create_order says "No free pigeonhole at A: wait for one to be handed over" (0055; before it
@@ -178,12 +171,11 @@ export default function DeskStation({
   async function onScan(raw: string): Promise<ScanVerdict> {
     if (!station) return;
     const value = raw.trim();
-    const heroCode = board?.open.find((o) => o.heroCode)?.heroCode ?? null;
-    if (isStockCode(value) || (heroCode && value.toUpperCase() === heroCode.toUpperCase())) {
+    if (isStockCode(value)) {
       setBanner({
         tone: "warn",
         title: `${value.toUpperCase()} isn't a runner or a pigeonhole`,
-        text: "Scan the pigeonhole first, then the kit stack and the SUPERHERO BIBs.",
+        text: "Scan the pigeonhole first, then the kit stack.",
       });
       buzz();
       return false;
@@ -257,10 +249,10 @@ export default function DeskStation({
     return true;
   }
 
-  async function handOver(order: DeskOrder, bags: number, heroes: number, runnerCode: string) {
+  async function handOver(order: DeskOrder, bags: number, runnerCode: string) {
     // Instant at the desk: on the runner's QR (the last scan) the pop-up closes, the order moves to
     // "handed over" and the scanner is free for the next runner. The pop-up has already checked the
-    // pigeonhole, the kit stack, the SUPERHERO BIBs and the QR against the order, so the server almost always
+    // pigeonhole, the kit stack and the QR against the order, so the server almost always
     // agrees; if it doesn't, the error replaces the banner and the refresh below puts the order back.
     latest.drop(); // a board poll already on its way would still list it as Ready
     setPreview(null);
@@ -271,7 +263,6 @@ export default function DeskStation({
         open: b.open.filter((o) => o.id !== order.id),
         recent: [handed, ...b.recent.filter((o) => o.id !== order.id)].slice(0, Math.max(b.recent.length, 1)),
         bagBox: b.bagBox && { ...b.bagBox, count: Math.max(0, b.bagBox.count - bags) },
-        heroStack: b.heroStack && { ...b.heroStack, count: Math.max(0, b.heroStack.count - heroes) },
       }
     );
     setBanner({
@@ -280,7 +271,6 @@ export default function DeskStation({
       text: [
         order.crate ? `Pigeonhole ${order.crate} is free` : null,
         bags ? `${bags} bag${bags === 1 ? "" : "s"} from ${bagBox(order.station)}` : null,
-        heroes ? `${heroNoun(heroes)} from ${heroStack(order.station)}` : null,
       ]
         .filter(Boolean)
         .join(" · "),
@@ -292,8 +282,9 @@ export default function DeskStation({
       code: order.code,
       bagCode: bags > 0 ? bagBox(order.station) : null,
       bags,
-      heroCode: heroes > 0 ? order.heroCode : null,
-      heroes,
+      // 0065: a child's SUPERHERO BIB is in the pigeonhole; kit_expo_handover ignores these two.
+      heroCode: null,
+      heroes: 0,
       runnerCode,
     });
     latest.drop(); // a poll sent while this was on its way may predate the hand-over
@@ -356,12 +347,6 @@ export default function DeskStation({
         <StatusPill tone={board.bagBox.count < board.bagBox.threshold ? "warning" : "active"}>
           {board.bagBox.code}: {board.bagBox.count} bag{board.bagBox.count === 1 ? "" : "s"}
           {board.bagBox.count < board.bagBox.threshold ? " · restock called" : ""}
-        </StatusPill>
-      )}
-      {board?.heroStack && (
-        <StatusPill tone={board.heroStack.count < board.heroStack.threshold ? "warning" : "active"}>
-          {board.heroStack.code}: {heroNoun(board.heroStack.count)}
-          {board.heroStack.count < board.heroStack.threshold ? " · restock called" : ""}
         </StatusPill>
       )}
       {boardError && <StatusPill tone="expired">Connection problem: retrying</StatusPill>}
@@ -698,15 +683,15 @@ export function DeskNow({
   );
 }
 
-const STEP_ORDER = ["hole", "bags", "heroes", "runner"] as const;
+const STEP_ORDER = ["hole", "bags", "runner"] as const;
 type HandoverStep = (typeof STEP_ORDER)[number];
 
 /**
- * The handover (kit flow v2, 0037; SUPERHERO BIBs 0049): 1) the pigeonhole (done already when the pop-up was opened
- * by scanning it), 2) the desk's kit stack (A-0) once per runner who gets a bag, 3) the SUPERHERO BIB's common code once per
- * child runner, 4) the runner's QR, or their booking's: that scan hands over. The QR is needed for every order (a
- * child alone included, 0049 choice D). Each scan is checked here first; kit_expo_handover checks them all again.
- * The SUPERHERO step names no runner.
+ * The handover (kit flow v2, 0037): 1) the pigeonhole (done already when the pop-up was opened by scanning it), 2) the
+ * desk's kit stack (A-0) once per runner who gets a bag, 3) the runner's QR, or their booking's: that scan hands over.
+ * The QR is needed for every order (a child alone included, 0049 choice D). A child's SUPERHERO BIB is picked into the
+ * pigeonhole since 0065 (choice K): no SUPERHERO step here. Each scan is checked here first; kit_expo_handover checks
+ * them all again.
  */
 export function HandoverModal({
   order,
@@ -721,34 +706,27 @@ export function HandoverModal({
   holeScanned: boolean;
   canCancel: boolean;
   onClose: () => void;
-  onConfirm: (o: DeskOrder, bags: number, heroes: number, runnerCode: string) => void;
+  onConfirm: (o: DeskOrder, bags: number, runnerCode: string) => void;
   onCancelOrder: (o: DeskOrder) => void;
   /** Inside a practice run: its scan field translates practice codes, and the Pretend scan is the code this scan wants. */
   practice?: boolean;
 }) {
   const need = order.bagsNeeded;
-  const heroNeed = order.heroesNeeded;
-  const heroCode = order.heroCode?.trim().toUpperCase() ?? null;
-  const afterBags: HandoverStep = heroNeed > 0 ? "heroes" : "runner";
-  const afterHole: HandoverStep = need > 0 ? "bags" : afterBags;
+  const afterHole: HandoverStep = need > 0 ? "bags" : "runner";
   const first: HandoverStep = holeScanned ? afterHole : "hole";
   const [step, setStep] = useState<HandoverStep>(first);
   const [bags, setBags] = useState(0);
-  const [heroes, setHeroes] = useState(0);
   const [alert, setAlert] = useState<Alert | null>(null);
   const isReady = order.status === "ready";
   const box = bagBox(order.station);
-  const stack = heroStack(order.station);
   const hole = (order.crate ?? order.code).toUpperCase();
-  // No SUPERHERO code learned: the order can't go out (kit_expo_handover refuses it too).
-  const blocked = heroNeed > 0 && !heroCode;
   const past = (s: HandoverStep) => STEP_ORDER.indexOf(step) > STEP_ORDER.indexOf(s);
-  /** "Then the kit stack, the SUPERHERO BIBs and the runner's QR." with only the scans this order needs. */
-  const rest = [need > 0 ? `the kit stack ${box}` : null, heroNeed > 0 ? "the SUPERHERO BIBs" : null, "the runner's QR"].filter(Boolean);
+  /** "Then the kit stack and the runner's QR." with only the scans this order needs. */
+  const rest = [need > 0 ? `the kit stack ${box}` : null, "the runner's QR"].filter(Boolean);
   const thenText = `Then ${rest.length > 1 ? `${rest.slice(0, -1).join(", ")} and ${rest[rest.length - 1]}` : rest[0]}.`;
   // The real code this scan wants: the practice run's Pretend scan scans the practice code that stands for it.
   const expected =
-    step === "hole" ? hole : step === "bags" ? box : step === "heroes" ? (heroCode ?? "") : (order.runners[0]?.registrationCode ?? "");
+    step === "hole" ? hole : step === "bags" ? box : (order.runners[0]?.registrationCode ?? "");
 
   /** A refused scan: the red line and a buzz; answers false for the low tone. */
   function wrong(title: string, text: string): false {
@@ -773,35 +751,19 @@ export function HandoverModal({
       if (v === box) {
         const n = bags + 1;
         setBags(n);
-        if (n >= need) setStep(afterBags);
-        const next = heroNeed > 0 ? "Now scan the SUPERHERO BIB once for each child." : "Now scan the runner's QR.";
-        setAlert({ tone: "done", title: `Bag ${n} of ${need} ✓`, text: n >= need ? next : undefined });
+        if (n >= need) setStep("runner");
+        setAlert({ tone: "done", title: `Bag ${n} of ${need} ✓`, text: n >= need ? "Now scan the runner's QR." : undefined });
         return true;
       }
       if (codeKind(v) === "desk_stack") return wrong(`Wrong kit stack: ${v}`, `Kits for desk ${order.station} come from ${box}.`);
       return wrong(`Scan the kit stack ${box}`, `Once for each kit: ${need - bags} to go.`);
     }
-    if (step === "heroes") {
-      if (!heroCode) {
-        return wrong("The SUPERHERO BIB code isn't learned yet", "An admin learns it on the Inventory page.");
-      }
-      if (v === heroCode) {
-        const n = heroes + 1;
-        setHeroes(n);
-        if (n >= heroNeed) setStep("runner");
-        setAlert({ tone: "done", title: `SUPERHERO BIB ${n} of ${heroNeed} ✓`, text: n >= heroNeed ? "Now scan the runner's QR." : undefined });
-        return true;
-      }
-      if (v === box) return wrong(`All ${need} bag${need === 1 ? "" : "s"} already scanned`, "Now scan the SUPERHERO BIB once for each child.");
-      return wrong("That isn't the SUPERHERO BIB code", `Scan the barcode on a SUPERHERO BIB once for each child: ${heroNeed - heroes} to go.`);
-    }
     // step === "runner"
     if (v === box) return wrong(`All ${need} bag${need === 1 ? "" : "s"} already scanned`, "Now scan the runner's QR.");
-    if (heroCode && v === heroCode) return wrong(`All ${heroNoun(heroNeed)} already scanned`, "Now scan the runner's QR.");
     const match = order.runners.some((r) => r.registrationCode?.toUpperCase() === v || r.bookingCode?.toUpperCase() === v);
     if (!match) return wrong(`Not a runner of ${order.code}: ${v}`, "Scan the QR on the runner's ticket (or their booking).");
     // The server call runs after the pop-up closes; a refusal there plays the low tone in handOver (plan choice J).
-    onConfirm(order, bags, heroes, v);
+    onConfirm(order, bags, v);
     return true;
   }
 
@@ -810,26 +772,10 @@ export function HandoverModal({
     ...(need > 0
       ? [{ key: "bags" as const, label: `Scan kit stack ${box} for each kit (${Math.min(bags, need)} of ${need})`, done: past("bags") }]
       : []),
-    ...(heroNeed > 0
-      ? [
-          {
-            key: "heroes" as const,
-            label: blocked
-              ? NO_HERO_CODE
-              : `Scan the SUPERHERO BIB once for each child: ${Math.min(heroes, heroNeed)} of ${heroNeed}`,
-            done: past("heroes"),
-          },
-        ]
-      : []),
     { key: "runner", label: "Scan the runner's QR to hand over", done: false },
   ];
   const prompt = steps.find((s) => s.key === step)?.label ?? "";
-  const takeFrom = [
-    need > 0 ? `${need} kit bag${need === 1 ? "" : "s"} from ${box}` : "No kit bag",
-    heroNeed > 0 ? `${heroNoun(heroNeed)} from ${stack}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const takeFrom = need > 0 ? `${need} kit bag${need === 1 ? "" : "s"} from ${box}` : "No kit bag";
 
   return (
     <Modal
@@ -852,12 +798,11 @@ export function HandoverModal({
               Cancel order
             </Button>
           )}
-          {isReady && (step !== first || bags > 0 || heroes > 0) && (
+          {isReady && (step !== first || bags > 0) && (
             <Button
               onClick={() => {
                 setStep(first);
                 setBags(0);
-                setHeroes(0);
                 setAlert(null);
               }}
             >
@@ -897,13 +842,7 @@ export function HandoverModal({
               <li
                 key={s.key}
                 className={`flex items-center gap-2 text-14 ${
-                  s.key === "heroes" && blocked
-                    ? "font-semibold text-on-tint-red"
-                    : s.key === step
-                      ? "font-semibold text-ink"
-                      : s.done
-                        ? "text-on-tint-green"
-                        : "text-ink-muted"
+                  s.key === step ? "font-semibold text-ink" : s.done ? "text-on-tint-green" : "text-ink-muted"
                 }`}
               >
                 <span
@@ -917,13 +856,7 @@ export function HandoverModal({
               </li>
             ))}
           </ol>
-          {blocked && step === "heroes" ? (
-            <Banner tone="danger" title="This order can't be handed over yet">
-              {NO_HERO_CODE}.
-            </Banner>
-          ) : (
-            <ScanInput label={prompt} onScan={onScan} practice={practice} pretend={practice ? pretendFor(expected) : null} />
-          )}
+          <ScanInput label={prompt} onScan={onScan} practice={practice} pretend={practice ? pretendFor(expected) : null} />
           <ResultBanner banner={alert} />
         </div>
       )}

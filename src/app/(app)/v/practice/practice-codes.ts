@@ -19,7 +19,7 @@ export const PRETEND = {
   bagBox: "B-0",
   /** The QR every size M shirt carries in the run. */
   shirt: "SHIRT-M",
-  /** The BIB file of BIB 10234 (kit_bib_bin: FC-3 = BIBs 10201-10300). */
+  /** The BIB file of BIB 10234 (pretend: since 0065 a file holds what its fill says). */
   bibBin: "FC-3",
   bib: "10234",
   /** Handover (Part 2): Acme Labs' order O-0612 waits in zone ZA-3 in two boxes; Ravi reads out this WhatsApp code. */
@@ -33,6 +33,11 @@ export const PRETEND = {
   /** Inbound (Part 2): the first new box and the TSHIRT location. */
   newBox: "T-M-1",
   rack: "TSHIRT",
+  /** Inbound (0065): Fill a file: file FA-1 gets BIBs 42001 to 42100, then goes into BIB box BIB-1. */
+  file: "FA-1",
+  fileFirst: "42001",
+  fileLast: "42100",
+  bibBox: "BIB-1",
   /** Kits (0064): the Retail bottle box for kit build MK-0007, the first kit box it makes and the KIT location. */
   bottleBox: "WB-3",
   kitBox: "KIT-1",
@@ -164,6 +169,46 @@ export const PRACTICE_CODES: readonly PracticeCode[] = [
     use: "Inbound: scan it after the box.",
     pretendLabel: "TSHIRT",
     wrong: "TABLEX",
+    sheet: ["inbound"],
+  },
+  {
+    code: "PRACTICE-FILE-FA1",
+    stands: PRETEND.file,
+    kind: "BIB file",
+    name: "FA-1 · empty",
+    use: "Inbound, Fill a file: the file first.",
+    pretendLabel: "file FA-1",
+    wrong: "PRACTICE-SB-NEW",
+    sheet: ["inbound"],
+  },
+  {
+    code: "PRACTICE-BIB-42001",
+    stands: PRETEND.fileFirst,
+    kind: "BIB",
+    name: "BIB 42001 · 42K",
+    use: "Inbound, Fill a file: the first BIB going in.",
+    pretendLabel: "BIB 42001",
+    wrong: "PRACTICE-SB-NEW",
+    sheet: ["inbound"],
+  },
+  {
+    code: "PRACTICE-BIB-42100",
+    stands: PRETEND.fileLast,
+    kind: "BIB",
+    name: "BIB 42100 · 42K",
+    use: "Inbound, Fill a file: the last BIB going in.",
+    pretendLabel: "BIB 42100",
+    wrong: "PRACTICE-SB-NEW",
+    sheet: ["inbound"],
+  },
+  {
+    code: "PRACTICE-BIBBOX-1",
+    stands: PRETEND.bibBox,
+    kind: "BIB box",
+    name: "BIB-1",
+    use: "Inbound, Fill a file: the BIB box the file goes into.",
+    pretendLabel: "BIB box BIB-1",
+    wrong: "PRACTICE-LOC-A",
     sheet: ["inbound"],
   },
   {

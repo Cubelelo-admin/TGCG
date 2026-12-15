@@ -29,10 +29,9 @@ export interface BoxInfo {
   location: string | null;
 }
 
-/** The desk stack a kit or SUPERHERO box needs: its floor kind and the words. */
+/** The desk stack a kit box needs: its floor kind and the words. (The SUPERHERO stacks went with 0065.) */
 export function stackFor(box: BoxInfo): { kind: StockBox["kind"]; ask: string } | null {
   if (box.item === "kit") return { kind: "bag", ask: "Scan the desk's kit stack (A-0)" };
-  if (box.item === "superhero") return { kind: "superhero", ask: "Scan the desk's SUPERHERO stack (KID-A)" };
   return null;
 }
 
@@ -64,7 +63,7 @@ export function RestockView({
   banner: Alert | null;
   busy: boolean;
   connError: boolean;
-  /** The box being emptied, the desk stack it goes to (kit and SUPERHERO boxes) and how many. */
+  /** The box being emptied, the desk stack it goes to (kit boxes) and how many. */
   box: BoxInfo | null;
   to: string | null;
   qty: string;
@@ -397,11 +396,6 @@ export function StockCard({ stock, title = "Stock" }: { stock: StockBox[]; title
 function levels(stock: StockBox[]) {
   const t = stock.find((b) => b.kind === "tshirt")?.threshold;
   const g = stock.find((b) => b.kind === "bag")?.threshold;
-  const h = stock.find((b) => b.kind === "superhero")?.threshold;
-  const parts = [
-    t !== undefined ? `${t} T-shirts` : null,
-    g !== undefined ? `${g} bags` : null,
-    h !== undefined ? `${h} SUPERHERO BIB${h === 1 ? "" : "s"}` : null,
-  ].filter(Boolean);
+  const parts = [t !== undefined ? `${t} T-shirts` : null, g !== undefined ? `${g} bags` : null].filter(Boolean);
   return parts.length ? ` (${parts.join(", ")})` : "";
 }

@@ -153,7 +153,7 @@ Before 0064 is on production the screens draw but saving a Kits volunteer would 
 ## Task 11: Production, commit, push
 
 - [x] **Step 1:** the user applies `0064_kits_role.sql` in the SQL editor and runs `supabase/tests/0064_kits_role_test.sql` (expected `TEST REPORT: 0 failed`), or says yes for Claude to run both through the Supabase connector.
-- [ ] **Step 2:** `git fetch`; ask to commit: code, 0064 + test, this plan. Ask again, then push; check the Vercel deploy is READY.
+- [x] **Step 2:** `git fetch`; ask to commit: code, 0064 + test, this plan. Ask again, then push; check the Vercel deploy is READY.
 - [ ] **Step 3:** the user sets the kit makers to Kits on Configuration → Volunteers.
 
 ## Task 12: Phone check (the user)
@@ -172,3 +172,4 @@ Before 0064 is on production the screens draw but saving a Kits volunteer would 
 | 2026-12-15 | 9 | tsc clean, eslint clean on every touched file, `npx next build --webpack` compiled (exit 0), all files LF. |
 | 2026-12-15 | 10 | Read-only checks on localhost against production (before 0064): /v?as=kits header Kits, bell, "Printer T1 · Change", Start card "0 made of 5,451 needed" (no Start); Put away: T-M-1 refused on the phone ("Kits puts away kit boxes only…"); /v?as=inbound steps Create, Put away, Stock; Kits practice (admin preview, left before Finish): 7 steps, WB-3 → Take 40 → size 10 → made list with Reprint → Put away (wrong code refused, KIT-1, KIT) → Done; Inbound practice 6 steps, ends "T-M-1 put away at TSHIRT"; practice sheet ?role=kits (WB-3, KIT-1, KIT); Inventory Inbound tab keeps Make kits; Volunteers role filter lists Kits; Corporate floor board Kit making: Open build None, Kit boxes put away 0. Nothing saved. |
 | 2026-12-15 | 11 (Step 1) | At the user's word, Claude applied 0064 on production (Supabase connector) and ran its test: TEST REPORT: 0 failed (17 checks). No test rows left. |
+| 2026-12-15 | 11 (Step 2) | Committed ed915ae and pushed (with 554e77b) at the user's "commit and push"; Vercel production deploy READY. |

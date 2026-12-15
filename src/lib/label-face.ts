@@ -17,7 +17,7 @@ export interface LabelFace {
   kicker?: string;
   /** The item word, on one line: T-SHIRT, BOTTLE, KITS. A manifest's company. */
   name?: string;
-  /** The very large line(s): the label's short code since 0063 (T-XS-3, FA-12, A-3, ZA-1, CB-4, TSHIRT). */
+  /** The very large line(s): the label's short code since 0063 (T-XS-3, FA-3, A-3, ZA-1, CB-4, TSHIRT). */
   hero: string[];
   /** The biggest size for a hero line, in px. */
   heroMax: number;
@@ -84,12 +84,9 @@ export function zoneFace(code: string, sizeTag: string): LabelFace {
   return { kicker: "ZONE", hero: [code], heroMax: 130, ...(sub ? { sub } : {}), foot: ["Corporate boxes wait here"] };
 }
 
-/** A BIB file (0063): FA-12 very large, its BIBs (42001–42100) and race under it. FM-1 holds BIBs in no series. */
-export function folderFace(code: string, range: string, race: string | null): LabelFace {
-  if (!range) {
-    return { kicker: "BIB FILE", hero: [code], heroMax: 130, sub: "BIBs in no series", foot: ["Goes in a BIB box"] };
-  }
-  return { kicker: "BIB FILE", hero: [code], heroMax: 130, sub: `BIB ${range}`, ...(race ? { note: race } : {}), foot: ["Goes in a BIB box"] };
+/** A BIB file (0065): printed blank, FA-3 very large. Fill a file on Inbound decides what it holds. */
+export function folderFace(code: string): LabelFace {
+  return { kicker: "BIB FILE", hero: [code], heroMax: 150, sub: "BIB file", foot: ["Fill it on Inbound"] };
 }
 
 /** A BIB box (0063): holds BIB files of any race. */
@@ -133,15 +130,9 @@ export function manifestFace(m: {
   };
 }
 
-/** A desk's kit stack (A-0) or SUPERHERO stack (KID-A, until 0065). */
-export function deskStackFace(code: string, station: string, superhero: boolean): LabelFace {
-  return {
-    kicker: superhero ? "DESK SUPERHERO STACK" : "DESK KIT STACK",
-    hero: [code],
-    heroMax: 150,
-    sub: `Desk ${station}`,
-    foot: [superhero ? "Scan with a SUPERHERO box at restock" : "Scan once per kit at handover"],
-  };
+/** A desk's kit stack (A-0). The SUPERHERO stacks (KID-A) went in 0065: SUPERHERO BIBs are in files. */
+export function deskStackFace(code: string, station: string): LabelFace {
+  return { kicker: "DESK KIT STACK", hero: [code], heroMax: 150, sub: `Desk ${station}`, foot: ["Scan once per kit at handover"] };
 }
 
 export function pigeonholeFace(label: string, station: string): LabelFace {
@@ -178,8 +169,7 @@ export function sampleLabels(): SampleLabel[] {
     sample("SAMPLE-LOC-1", locationFace("TSHIRT")),
     sample("SAMPLE-LOC-2", locationFace("REGISTRATION-12")),
     sample("SAMPLE-Z", zoneFace("ZA-1", "medium")),
-    sample("SAMPLE-BF", folderFace("FE-1", "30001–30100", "Other")),
-    sample("SAMPLE-BF-M", folderFace("FM-1", "", null)),
+    sample("SAMPLE-BF", folderFace("FE-10")),
     sample("SAMPLE-BIB", bibBoxFace("BIB-12")),
     sample("SAMPLE-T", floorBoxFace("XXXL")),
     sample("SAMPLE-KB", orderBoxFace({ code: "CB-12", company: "Sample Industries Private Limited", boxNo: 12, item: "T-shirt", orderCode: "O-0000" })),
@@ -188,7 +178,7 @@ export function sampleLabels(): SampleLabel[] {
       manifestFace({ code: "MF-12", company: "Sample Industries Private Limited", boxNo: 12, boxCode: "CB-12", orderCode: "O-0000", total: "70", packedBy: "Sample Picker", at: "17 Dec, 6:20 pm" }),
       [["T-shirt", "XS", "10"], ["T-shirt", "S", "10"], ["T-shirt", "M", "10"], ["T-shirt", "L", "10"], ["T-shirt", "XL", "10"], ["T-shirt", "XXL", "10"], ["T-shirt", "XXXL", "10"]],
     ),
-    sample("SAMPLE-BAG-A", deskStackFace("A-0", "A", false)),
+    sample("SAMPLE-BAG-A", deskStackFace("A-0", "A")),
     sample("SAMPLE-A1-S", pigeonholeFace("A-12", "A")),
   ];
 }

@@ -156,8 +156,8 @@ export const RESTOCK_SCRIPT: Script<RestockRun> = {
                 <span className="font-semibold">Wrong amount:</span> Undo takes your last refill back.
               </li>
               <li>
-                <span className="font-semibold">Kit and SUPERHERO boxes</span> go to a desk stack: scan the box, then the
-                desk&apos;s A-0 or KID-A label.
+                <span className="font-semibold">Kit boxes</span> go to a desk stack: scan the box, then the desk&apos;s
+                A-0 label.
               </li>
               <li>
                 <span className="font-semibold">Still below the refill level:</span> refill it again.

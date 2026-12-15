@@ -430,9 +430,7 @@ function findIssues(board: Board, extra: FloorExtra | null, alerts: KitAlert[], 
         title: a.system ? `${a.bin} low: ${box.count} left` : `${a.bin} flagged empty by ${a.raisedBy} (count says ${box.count})`,
         detail: from
           ? `Restock is told: ${from.code}${from.location ? ` (${from.location})` : ""}. Waiting`
-          : box.kind === "superhero"
-            ? `Below ${box.threshold}: no stock box with SUPERHERO BIBs found. Waiting`
-            : `Below ${box.threshold}: no stock box found to refill from. Waiting`,
+          : `Below ${box.threshold}: no stock box found to refill from. Waiting`,
         since: a.raisedAt,
         station: box.station ?? undefined,
       });
@@ -643,7 +641,6 @@ function Desks({
           .filter((o) => o.readyAt)
           .sort((a, b) => Date.parse(a.readyAt!) - Date.parse(b.readyAt!))[0];
         const bag = stock.get(deskStack(c.station));
-        const kid = stock.get(`KID-${c.station.toUpperCase()}`);
         const deskAlerts = alerts.filter((a) => a.station === c.station);
         const overdue = deskAlerts.filter((a) => a.kind === "overdue");
         const declined = deskAlerts.filter((a) => a.kind === "declined");
@@ -718,8 +715,6 @@ function Desks({
               <dd className={`text-right ${bagLow ? "font-semibold text-on-tint-orange" : ""}`}>
                 {bag ? `${bag.code} ${bag.count}${bagLow ? " (low)" : ""}` : "–"}
               </dd>
-              <dt className="text-ink-tertiary">SUPERHERO stack</dt>
-              <dd className="text-right">{kid ? `${kid.code} ${kid.count}` : "–"}</dd>
               <dt className="text-ink-tertiary">Sent to support desk</dt>
               <dd className="text-right">{d ? `${d.supportToday} today` : "–"}</dd>
             </dl>
@@ -1022,18 +1017,11 @@ function Stock({ board, extra }: { board: Board; extra: FloorExtra | null }) {
             );
           })}
         </div>
-        {/* Bags and SUPERHERO BIBs as two rows of tiles, one per desk, each low on its own threshold. */}
-        {(
-          [
-            { prefix: "BAG", title: "Kit bags at desks", missing: "No kit stack" },
-            { prefix: "KID", title: "SUPERHERO BIBs at desks", missing: "No SUPERHERO stack" },
-          ] as const
-        ).map(({ prefix, title, missing }) => {
-          const boxes = stations.map((s) => ({ station: s, box: byCode.get(`${prefix}-${s.toUpperCase()}`) }));
-          // An event without child runners has no KID stacks: leave that row out.
-          if (prefix === "KID" && boxes.every((b) => !b.box)) return null;
+        {/* The desks' kit stacks (A-0, 0063), one tile per desk. The SUPERHERO stacks (KID-A) went with 0065. */}
+        {[{ title: "Kit bags at desks", missing: "No kit stack" }].map(({ title, missing }) => {
+          const boxes = stations.map((s) => ({ station: s, box: byCode.get(deskStack(s)) }));
           return (
-            <div key={prefix}>
+            <div key="kit">
               <h2 className="mb-1 mt-4 text-16 font-semibold text-ink">{title}</h2>
               {boxes.find((b) => b.box) && (
                 <p className="mb-2.5 text-12 text-ink-tertiary">Low below {boxes.find((b) => b.box)!.box!.threshold}.</p>
@@ -1044,7 +1032,7 @@ function Stock({ board, extra }: { board: Board; extra: FloorExtra | null }) {
                   return (
                     <div key={station} className={`rounded-8 px-3 py-2.5 ${isLow ? low : plain}`}>
                       <p className="text-14">
-                        {box?.code ?? `${prefix}-${station.toUpperCase()}`} · Desk {station}
+                        {box?.code ?? deskStack(station)} · Desk {station}
                       </p>
                       <p className="text-28 font-semibold">{box ? box.count : "–"}</p>
                       <p className="text-12">{box ? (isLow ? "Low" : " ") : missing}</p>

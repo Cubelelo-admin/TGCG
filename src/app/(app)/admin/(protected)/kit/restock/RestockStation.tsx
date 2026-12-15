@@ -12,13 +12,13 @@ import { RestockView, stackFor, type BoxInfo } from "./RestockView";
 const CARTON = /^CT-\d+$/i;
 
 /** Only these boxes refill the floor (kit_refill_box). */
-const FLOOR_ITEMS = new Set<string>(["tshirt", "kit", "superhero"]);
+const FLOOR_ITEMS = new Set<string>(["tshirt", "kit"]);
 
 /**
  * Phone screen for a restock volunteer.
- * - Floor counts (0037, 0049): every T-shirt floor box (T-M), desk kit stack (A-0) and desk SUPERHERO stack (KID-A)
- *   keeps a count; below the refill level it shows up here with the stock boxes to take from (0051, choice E).
- *   Refill from a stock box: scan it (T-M-1, KIT-1…), for a kit or SUPERHERO box also the desk's stack, then how many.
+ * - Floor counts (0037): every T-shirt floor box (T-M) and desk kit stack (A-0) keeps a count; below the refill level
+ *   it shows up here with the stock boxes to take from (0051, choice E). SUPERHERO BIBs are in BIB files since 0065.
+ *   Refill from a stock box: scan it (T-M-1, KIT-1…), for a kit box also the desk's stack, then how many.
  *   The person's last refill can be undone for 15 minutes. Cartons are retired (choice G).
  * - BIB files and anything else a picker flags empty: refill it, then scan its label (or tap Refilled).
  * No runner data: bin codes and counts only.
@@ -38,7 +38,7 @@ export default function RestockStation({
   const [banner, setBanner] = useState<Alert | null>(null);
   const [busy, setBusy] = useState(false);
   const [connError, setConnError] = useState(false);
-  // The box being emptied, the desk stack it goes to (kit and SUPERHERO boxes) and how many.
+  // The box being emptied, the desk stack it goes to (kit boxes) and how many.
   const [box, setBox] = useState<BoxInfo | null>(null);
   const [to, setTo] = useState<string | null>(null);
   const [qty, setQty] = useState("");
@@ -110,7 +110,7 @@ export default function RestockStation({
     const b = res.box;
     if (!FLOOR_ITEMS.has(b.item)) {
       const name = b.item === "clip" ? "Bib clip sets" : `${ITEM_NAME[b.item] ?? b.item}s`;
-      return refuse(`${b.code} holds ${name}: only T-shirt, kit and SUPERHERO BIB boxes refill the floor`);
+      return refuse(`${b.code} holds ${name}: only T-shirt and kit boxes refill the floor`);
     }
     if (!b.location) return refuse(`${b.code} isn't put away yet: put it away first`);
     if (b.status !== "stock" || b.qtyLeft <= 0) return refuse(`${b.code} is empty`);
@@ -170,7 +170,7 @@ export default function RestockStation({
     if (floor) {
       const stack = box ? stackFor(box) : null;
       if (box && stack) {
-        if (floor.kind !== stack.kind) return refuse(`${v} isn't a desk's ${box.item === "kit" ? "kit" : "SUPERHERO"} stack`);
+        if (floor.kind !== stack.kind) return refuse(`${v} isn't a desk's kit stack`);
         setTo(v);
         setBanner(null);
         return true;
@@ -178,7 +178,7 @@ export default function RestockStation({
       if (box) return refuse(`${box.code} goes into ${box.item === "tshirt" ? floorTee(box.size ?? "?") : "a desk stack"}, not ${v}`);
       return refuse(`Scan a stock box (T-M-1, KIT-1…) first: ${v} is refilled from it`);
     }
-    // KID- desk stacks are floor stock (above) until 0065; any other old label is refused.
+    // An old label (KID- stacks included, gone with 0065) is refused.
     if (isOldCode(v)) return refuse(OLD_LABEL);
     // A BIB file or another flagged bin: its label marks it refilled.
     return refilled(v);

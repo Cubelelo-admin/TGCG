@@ -7,8 +7,7 @@ import {
   bibBoxLabel,
   folderLabel,
   inventoryReady,
-  loadBibFolderSize,
-  loadBibFolders,
+  loadFilesPerSeries,
   loadLocations,
   loadWaitingStockBoxes,
   loadZones,
@@ -17,7 +16,7 @@ import {
   zoneLabel,
 } from "@/lib/inventory";
 import { deskStackFace, floorBoxFace, pigeonholeFace, sampleLabels } from "@/lib/label-face";
-import { TEE_SIZES, floorTee } from "@/lib/codes";
+import { TEE_SIZES, fileSeries, floorTee } from "@/lib/codes";
 import { Card, EmptyState, Icon, PageHeader, buttonClass } from "@/components/ds";
 import PrintButton from "./PrintButton";
 import A6Label, { A6_LIST_CSS, type DrawnLabel } from "./A6Label";
@@ -28,9 +27,10 @@ type Format = "a4" | "a6";
 /**
  * The label kinds (0046, plan Task 9). Part 1 removes the per-runner expo bag labels (choice C). Group boxes went in
  * Part 2 (0047): order boxes and manifests print at the print station. BIB files moved to BIB folders. 0051: T-shirt
- * size bins (pickers scan the shirt's QR) and cartons (refills come from stock boxes) go; desk kit stacks (BAG-A) and
- * desk SUPERHERO stacks (KID-A) print one per desk. 0063: short codes (T-XS-1, FA-1, TSHIRT, ZA-1, A-1, A-0), BIB files,
- * BIB boxes (BIB-1 on, a run from / to) and the T-shirt boxes on the expo floor (T-XS …).
+ * size bins (pickers scan the shirt's QR) and cartons (refills come from stock boxes) go; desk kit stacks (BAG-A) print
+ * one per desk. 0063: short codes (T-XS-1, FA-1, TSHIRT, ZA-1, A-1, A-0), BIB files, BIB boxes (BIB-1 on, a run from /
+ * to) and the T-shirt boxes on the expo floor (T-XS …). 0065: BIB files print blank by series (from / to letters,
+ * default A–F, files per series from Inventory → Storage); the desk SUPERHERO stacks (KID-A) go.
  */
 const KINDS: { type: string; title: string; note: string; until?: string }[] = [
   {
@@ -40,13 +40,16 @@ const KINDS: { type: string; title: string; note: string; until?: string }[] = [
   },
   { type: "locations", title: "Locations", note: "Where boxes are kept (TSHIRT, BIB, KIT…)." },
   { type: "zones", title: "Zones", note: "Where finished order boxes wait (ZA-1, ZB-1…)." },
-  { type: "folders", title: "BIB files", note: "One per file holding a paid runner's BIB, plus the spare Other files (FE-1 on). Reprint after registrations close." },
+  {
+    type: "folders",
+    title: "BIB files",
+    note: "Blank files by series, FA-1 on (series A to F; change them in the address: from=A&to=F). Fill a file on Inbound decides what each holds.",
+  },
   { type: "bibboxes", title: "BIB boxes", note: "BIB-1 to BIB-20 (change the range in the address: from=…&to=…). BIB files go in them." },
   { type: "floorboxes", title: "Expo T-shirt boxes", note: "One per size on the expo floor (T-XS … T-XXXL): pickers take shirts from them." },
   { type: "stockboxes", title: "Stock boxes", note: "The ones not put away yet (T-XS-1, BG-1…). New boxes print at the print station." },
   { type: "crates", title: "Pigeonholes", note: "Per desk, as set up on Inventory → Desks (A-1, A-2…)." },
   { type: "stacks", title: "Desk kit stacks", note: "One per desk (A-0): scanned per kit at handover and at restock." },
-  { type: "herostacks", title: "Desk SUPERHERO stacks", note: "One per desk (KID-A): scanned at restock." },
 ];
 
 /** QR size per format: 600 px is sharp at about 3 inches on A6; 220 px is enough for an A4 sticker. */
@@ -78,8 +81,10 @@ export default async function KitLabelsPage({
   } else if (kind.type === "zones") {
     for (const z of await loadZones(event.id)) labels.push(await zoneLabel(z, qr));
   } else if (kind.type === "folders") {
-    const [folders, size] = await Promise.all([loadBibFolders(event.id), loadBibFolderSize(event.id)]);
-    for (const f of folders) labels.push(await folderLabel({ code: f.code, category: f.category, size }, qr));
+    const letter = (v: string | undefined, d: string) => (v && /^[A-Z]$/i.test(v) ? v.toUpperCase() : d);
+    const a = letter(from, "A");
+    const b = letter(to, "F");
+    for (const code of fileSeries(a, b < a ? a : b, await loadFilesPerSeries(event.id))) labels.push(await folderLabel(code, qr));
   } else if (kind.type === "bibboxes") {
     const n = (v: string | undefined, d: number) => (v && /^\d{1,3}$/.test(v) ? Math.min(999, Math.max(1, Number(v))) : d);
     const a = n(from, 1);
@@ -92,18 +97,14 @@ export default async function KitLabelsPage({
     }
   } else if (kind.type === "stockboxes") {
     for (const b of await loadWaitingStockBoxes(event.id)) labels.push(await stockBoxLabel(b, qr));
-  } else if (kind.type === "stacks" || kind.type === "herostacks") {
-    // One per desk (0037, 0049). PACK (corporate, no desk) is not a desk stack.
-    const want = kind.type === "stacks" ? "bag" : "superhero";
-    for (const b of (await loadStock(event.id)).filter((s) => s.kind === want && s.station)) {
+  } else if (kind.type === "stacks") {
+    // One per desk (0037). PACK (corporate, no desk) is not a desk stack.
+    for (const b of (await loadStock(event.id)).filter((s) => s.kind === "bag" && s.station)) {
       labels.push({
         code: b.code,
         title: b.code,
-        lines:
-          want === "bag"
-            ? [`Kits for desk ${b.station}`, "Scan once per kit at handover"]
-            : [`SUPERHERO BIBs for desk ${b.station}`, "Scan with a SUPERHERO box at restock"],
-        face: deskStackFace(b.code, b.station ?? "", want === "superhero"),
+        lines: [`Kits for desk ${b.station}`, "Scan once per kit at handover"],
+        face: deskStackFace(b.code, b.station ?? ""),
         qr: await qr(b.code),
       });
     }
@@ -123,7 +124,7 @@ export default async function KitLabelsPage({
   }
 
   // A4: every kind is scanned on the floor or in the store (bigger stickers, two to a row).
-  const large = ["samples", "stacks", "herostacks", "crates", "locations", "zones", "folders", "bibboxes", "floorboxes", "stockboxes"].includes(kind.type);
+  const large = ["samples", "stacks", "crates", "locations", "zones", "folders", "bibboxes", "floorboxes", "stockboxes"].includes(kind.type);
   const other = format === "a6" ? "a4" : "a6";
   const keep = new URLSearchParams({ type: kind.type, format: other, ...(from ? { from } : {}), ...(to ? { to } : {}) });
 

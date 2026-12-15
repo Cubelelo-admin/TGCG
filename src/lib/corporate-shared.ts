@@ -116,7 +116,16 @@ export interface CorpBibRun {
   location: string | null;
 }
 
-export type CorpLineHow = "whole" | "scan" | "typed" | "weighed" | "bib";
+/** 0065 (choice N): a SUPERHERO file with BIBs left by its typed count, its BIB box and where that box is. */
+export interface CorpHeroFile {
+  code: string;
+  left: number;
+  box: string | null;
+  location: string | null;
+}
+
+/** "file" (0065): one SUPERHERO BIB taken from a SUPERHERO file. */
+export type CorpLineHow = "whole" | "scan" | "typed" | "weighed" | "bib" | "file";
 
 export interface CorpLine {
   id: number;
@@ -167,7 +176,7 @@ export interface CorpTaskView {
   /** A row per size for T-shirts, one row otherwise. */
   due: CorpDue[];
   total: { due: number; packed: number; left: number };
-  sources: { sizes: CorpSizeSources[]; bib: CorpBibRun[] };
+  sources: { sizes: CorpSizeSources[]; bib: CorpBibRun[]; files: CorpHeroFile[] };
   open: CorpOpenBox | null;
   boxes: CorpBox[];
   /** The order's zone in use (choice K); null = none taken yet. */
@@ -179,7 +188,7 @@ export interface CorpTaskView {
 }
 
 /** The step the packing screen shows, from the task's state alone (so a reload resumes at the right step). */
-export type CorpStep = "new-box" | "label" | "choose" | "count" | "bib" | "check" | "packed" | "done";
+export type CorpStep = "new-box" | "label" | "choose" | "count" | "bib" | "hero" | "check" | "packed" | "done";
 
 export function corpStep(t: CorpTaskView): CorpStep {
   const box = t.open;
@@ -188,6 +197,8 @@ export function corpStep(t: CorpTaskView): CorpStep {
   if (box.status === "ready") return "packed";
   if (!box.labelChecked) return "label";
   if (t.item === "bib") return "bib";
+  // 0065: SUPERHERO BIBs come from SUPERHERO files, one scan per child (no stock boxes).
+  if (t.item === "superhero") return "hero";
   if (box.lines.some((l) => l.how === "whole")) return "count"; // only Close is left
   return box.source || box.lines.length > 0 ? "count" : "choose";
 }

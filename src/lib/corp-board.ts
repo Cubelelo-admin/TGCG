@@ -342,6 +342,8 @@ function stepText(t: CorpTaskView): string {
       return `${label}: ${t.item === "tshirt" ? "scanning shirts" : t.weigh ? "weighing" : "counting"}, ${packedIn} in`;
     case "bib":
       return `${label}: BIBs, ${packedIn} in`;
+    case "hero":
+      return `${label}: SUPERHERO BIBs, ${packedIn} in`;
     case "check":
       return box?.manifest ? `Manifest ${box.manifest} printed: scan it` : `${label}: checking the manifest`;
     case "packed":

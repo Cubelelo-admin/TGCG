@@ -28,21 +28,24 @@ import { buzz, type ScanVerdict } from "../sound";
  * ones. The import rule in eslint.config.mjs keeps every kit API client out of this file.
  */
 
-export type Tab = "create" | "place" | "correct" | "kits" | "stock";
+export type Tab = "create" | "fill" | "place" | "correct" | "kits" | "stock";
 export type Surface = "volunteer" | "admin";
 
 /**
  * The steps per surface (spec 4.2 and 5): Correct is on the Inventory page only, Stock on /v only. Make kits is on the
- * Inventory page and the Kits screen (0064, KitsStation.tsx), no longer on the Inbound phone.
+ * Inventory page and the Kits screen (0064, KitsStation.tsx), no longer on the Inbound phone. Fill a file (0065,
+ * FillView.tsx) sits between Create and Put away on both.
  */
 export const STEPS: Record<Surface, { value: Tab; label: string }[]> = {
   volunteer: [
     { value: "create", label: "Create" },
+    { value: "fill", label: "Fill a file" },
     { value: "place", label: "Put away" },
     { value: "stock", label: "Stock" },
   ],
   admin: [
     { value: "create", label: "Create" },
+    { value: "fill", label: "Fill a file" },
     { value: "place", label: "Put away" },
     { value: "correct", label: "Correct" },
     { value: "kits", label: "Make kits" },
@@ -57,7 +60,6 @@ export const READ_STEPS: { value: Tab; label: string }[] = [
 /** Short names for the item picker. */
 const PICK_NAME: Record<CreateItem, string> = {
   tshirt: "T-shirt",
-  superhero: "SUPERHERO BIB",
   bag: "Bag",
   bottle: "Bottle",
   napkin: "Napkin",
@@ -449,12 +451,25 @@ type Held = {
   into: "location" | "bibbox";
 };
 
+/** A BIB file as stock-lookup answers it (0065): empty, or what Fill a file put in it. */
+export type FileAnswer = {
+  code: string;
+  filled: boolean;
+  /** "BIB 42001–42100" or "SUPERHERO"; "" when empty. */
+  holds: string;
+  race: string;
+  hero: boolean;
+  count: number;
+  box: string | null;
+  location: string | null;
+};
+
 /** stock-lookup's answer: the stock box, BIB file or BIB box (0063) a label names. */
 export type LookupAnswer = {
   ok: boolean;
   message?: string;
   box?: StockBoxDetail;
-  folder?: { code: string; range: string; category: string | null; box?: string | null; location: string | null };
+  folder?: FileAnswer;
   bibBox?: { code: string; location: string | null; files: string[] };
 };
 
@@ -473,9 +488,12 @@ export function PlaceView({
   pretend = null,
   ensureStation,
   kitsOnly = false,
+  onFill,
 }: {
   /** The Kits screen (0064, choice A): kit boxes only, refused on the phone before the server is asked. */
   kitsOnly?: boolean;
+  /** 0065: a BIB file not filled yet offers "Fill it now" (opens Fill a file with it). */
+  onFill?: (code: string) => void;
   /** The Inventory page: the scan on the left, Done here on the right from lg. */
   wide: boolean;
   station: string | null;
@@ -496,6 +514,8 @@ export function PlaceView({
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<Alert | null>(null);
   const [done, setDone] = useState<{ key: number; text: string }[]>([]);
+  // 0065: the file Put away refused because it isn't filled yet ("Fill it now").
+  const [unfilled, setUnfilled] = useState<string | null>(null);
   // Reprint a label: the scan reprints instead of putting away, until Back.
   const [reprinting, setReprinting] = useState(false);
 
@@ -517,14 +537,23 @@ export function PlaceView({
       text = `${b.code} · ${boxWhat(b.item, b.size, b.qtyLeft)} · ${boxWhere(b)}`;
     } else if (res.folder) {
       const f = res.folder;
+      if (!f.filled && !reprinting) {
+        // 0065 (choice D): a file is filled before it goes into a BIB box.
+        buzzFor(false);
+        setHeld(null);
+        setUnfilled(f.code);
+        setBanner({ tone: "error", title: `Fill ${f.code} first`, text: "Scan its first and last BIB on Fill a file." });
+        return false;
+      }
       into = "bibbox";
-      text = `${f.code} · ${f.range} · ${f.box ? `in ${f.box}${f.location ? ` at ${f.location}` : ""}` : "not in a BIB box"}`;
+      text = `${f.code} · ${f.filled ? f.holds : "empty"} · ${f.box ? `in ${f.box}${f.location ? ` at ${f.location}` : ""}` : "not in a BIB box"}`;
     } else {
       const b = res.bibBox!;
       const files = b.files.length === 1 ? "1 file" : `${b.files.length} files`;
       text = `${b.code} · ${files} · ${b.location ? `at ${b.location}` : "not put away"}`;
     }
     setHeld({ code, text, into });
+    setUnfilled(null);
     setBanner({ tone: "note", title: text, text: into === "bibbox" ? "Now scan the BIB box it goes into." : "Now scan the location." });
     return true;
   }
@@ -536,6 +565,8 @@ export function PlaceView({
     buzzFor(res.ok);
     setBanner(alertFrom(res.ok, res.message ?? (res.ok ? "Done" : "Try again")));
     const msg = res.message ?? "";
+    const fillFirst = /^Fill (F[A-Z]-\d+) first/.exec(msg);
+    if (fillFirst) setUnfilled(fillFirst[1]);
     // A wrong location keeps the box in hand: scan the right one. Anything else starts over.
     if (!res.ok && /^Unknown location|goes into a BIB box|goes to a location/.test(msg)) return false;
     setHeld(null);
@@ -652,6 +683,11 @@ export function PlaceView({
             <Button className="h-11! self-start" onClick={() => setHeld(null)}>
               <Icon name="undo" size={16} />
               Clear {held.code}
+            </Button>
+          )}
+          {unfilled && !held && onFill && (
+            <Button variant="dark" className="h-11! self-start" onClick={() => onFill(unfilled)}>
+              Fill {unfilled} now
             </Button>
           )}
           <p className="text-14 text-ink-muted">

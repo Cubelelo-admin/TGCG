@@ -2,8 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { Button, Card, Icon, Modal, SegmentedControl, Select, StatusPill, TextArea, TextField } from "@/components/ds";
-import type { BibBox, BibFolder, InvLocation, InvZone, ZoneSize } from "@/lib/inventory";
-import { fileRace } from "@/lib/codes";
+import type { BibBox, BibFolder, InvLocation, InvZone, Unfiled, ZoneSize } from "@/lib/inventory";
+import { fileSeries } from "@/lib/codes";
 import type { PrintKind } from "@/lib/inventory-shared";
 import { ResultBanner } from "../kit/ScanInput";
 import { inventoryHref, type ListKey } from "./tabs";
@@ -16,7 +16,9 @@ import { PlainTable, TD } from "./ui";
  * swaps at once, all three are loaded). Each card prints its labels to the station or as A4 / A6, and adds behind a
  * button. Codes, ranges and counts only. Since 0063 (docs/short-codes-design.md): a location's code is its name
  * (TSHIRT, BIB…, renamable), zones are numbered per row (ZA-1), and BIB files go into BIB boxes (BIB-1…), which go
- * to a location: the BIB files view has a BIB boxes card under it.
+ * to a location: the BIB files view has a BIB boxes card under it. 0065 (docs/superhero-files-plan.md choice G): BIB
+ * files are series FA-1…, filled on Inbound → Fill a file; the card lists the filled files, the BIBs not in a file yet,
+ * and the files per series beside the folder size.
  */
 export default function StorageTab({
   eventId,
@@ -26,7 +28,8 @@ export default function StorageTab({
   folders,
   bibBoxes,
   folderSize,
-  spareFolders,
+  perSeries,
+  unfiled,
 }: {
   eventId: string;
   list: ListKey;
@@ -35,7 +38,8 @@ export default function StorageTab({
   folders: BibFolder[];
   bibBoxes: BibBox[];
   folderSize: number;
-  spareFolders: number;
+  perSeries: number;
+  unfiled: Unfiled[];
 }) {
   const [shown, setShown] = useState<ListKey>(list);
   const options: { value: ListKey; label: string }[] = [
@@ -60,7 +64,7 @@ export default function StorageTab({
       {shown === "zones" && <ZonesCard eventId={eventId} zones={zones} />}
       {shown === "folders" && (
         <>
-          <FoldersCard eventId={eventId} folders={folders} folderSize={folderSize} spareFolders={spareFolders} />
+          <FoldersCard eventId={eventId} folders={folders} folderSize={folderSize} perSeries={perSeries} unfiled={unfiled} />
           <BibBoxesCard boxes={bibBoxes} />
         </>
       )}
@@ -348,64 +352,75 @@ const ROWS = Array.from({ length: 26 }, (_, i) => {
 
 /* -------------------------------------------------------------- BIB files */
 
+/** "15 Dec, 4:05 pm" for a fill. */
+const filledWhen = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })
+    : "";
+
 function FoldersCard({
   eventId,
   folders,
   folderSize,
-  spareFolders,
+  perSeries,
+  unfiled,
 }: {
   eventId: string;
   folders: BibFolder[];
   folderSize: number;
-  spareFolders: number;
+  perSeries: number;
+  unfiled: Unfiled[];
 }) {
   const action = useAction("inventory");
   const boxed = folders.filter((f) => f.box).length;
+  const waiting = unfiled.filter((u) => u.n > 0);
   return (
     <ListCard
       title="BIB files"
       help={
         <>
           <p>
-            BIBs stay in files of a number range: FA 42K, FB 21K, FC 10K, FD 6K, FE Other (FA-1, FA-2…). Each file gets a label
-            and goes into a BIB box (BIB-1…), which holds files of any race. A file appears once a paid runner&apos;s BIB is in it
-            {spareFolders > 0
-              ? `; the first ${spareFolders} Other ${spareFolders === 1 ? "file (FE-1) is" : `files (FE-1 to FE-${spareFolders}) are`} always here, for Other Registrations at the expo`
-              : ""}
-            . Reprint after registrations close.
+            Files come in series of {perSeries}: FA-1 to FA-{perSeries}, then FB-1… Any race can go in any series, one race per file.
+            On Inbound → Fill a file a volunteer scans the file, then its first and last BIB (SUPERHERO BIBs: the SUPERHERO QR and how
+            many); then the file goes into a BIB box (BIB-1…). Print blank file labels here or on the Labels page.
           </p>
           <p className="mt-1 text-ink-secondary">
-            {folders.length === 1 ? "1 file" : `${folders.length} files`} · {boxed} in a BIB box
+            {folders.length === 1 ? "1 file filled" : `${folders.length} files filled`} · {boxed} in a BIB box
+          </p>
+          <p className="mt-1 font-medium text-ink">
+            {waiting.length === 0
+              ? "Every paid BIB is in a file."
+              : `Not in a file yet: ${waiting.map((u) => `${u.race} ${u.n.toLocaleString("en-IN")}`).join(" · ")}`}
           </p>
         </>
       }
       kind="bib_folder"
       type="folders"
-      refs={folders.map((f) => f.code)}
+      refs={fileSeries("A", "F", perSeries)}
       action={action}
       addDark={false}
-      addLabel={`Numbers per file: ${folderSize} · Spare Other files: ${spareFolders}`}
-      renderAdd={(close) => (
-        <FolderSettings eventId={eventId} folderSize={folderSize} spareFolders={spareFolders} action={action} close={close} />
-      )}
+      addLabel={`Numbers per file: ${folderSize} · Files per series: ${perSeries}`}
+      renderAdd={(close) => <FolderSettings eventId={eventId} folderSize={folderSize} perSeries={perSeries} action={action} close={close} />}
     >
       {folders.length === 0 ? (
-        <p className="text-14 text-ink-muted">No files yet: none of the paid runners has a BIB.</p>
+        <p className="text-14 text-ink-muted">No file filled yet: fill them on Inbound → Fill a file.</p>
       ) : (
-        <PlainTable head={["File", "BIBs", "Race", "Runners", "Box", "Location", ""]} right={[6]} scroll min={760}>
+        <PlainTable head={["File", "Race", "BIBs", "Count", "Box", "Location", "Filled", ""]} right={[3, 7]} scroll min={860}>
           {folders.map((f) => (
             <tr key={f.code}>
               <td className={`${TD} font-semibold text-ink`}>{f.code}</td>
-              <td className={TD}>
-                <span className="font-semibold text-ink">{f.range}</span>
-                {f.category && <span className="block text-12 text-ink-tertiary">{f.category}</span>}
-              </td>
-              <td className={`${TD} text-ink-secondary`}>{fileRace(f.code) || "—"}</td>
-              <td className={`${TD} text-ink-secondary`}>
-                {f.bibs === 0 ? <StatusPill tone="pending">Spare</StatusPill> : `${f.expo} expo · ${f.corporate} corporate`}
+              <td className={`${TD} text-ink-secondary`}>{f.race || "—"}</td>
+              <td className={`${TD} font-semibold text-ink`}>{f.hero ? "SUPERHERO" : `${f.first}–${f.last}`}</td>
+              <td className={`${TD} text-right tabular-nums text-ink-secondary`}>
+                {f.hero ? f.filled : f.bibs}
+                {!f.hero && f.bibs > 0 && <span className="block text-12 text-ink-tertiary">{`${f.expo} expo · ${f.corporate} corp.`}</span>}
               </td>
               <td className={TD}>{f.box ? <span className="text-ink-secondary">{f.box}</span> : <StatusPill tone="warning">Not in a box</StatusPill>}</td>
               <td className={`${TD} text-ink-secondary`}>{f.location ?? "—"}</td>
+              <td className={`${TD} text-ink-secondary`}>
+                {f.filledBy ?? "—"}
+                {f.filledAt && <span className="block text-12 text-ink-tertiary">{filledWhen(f.filledAt)}</span>}
+              </td>
               <td className={`${TD} text-right`}>
                 <RowPrint kind="bib_folder" code={f.code} setAlert={action.setAlert} />
               </td>
@@ -420,25 +435,25 @@ function FoldersCard({
 function FolderSettings({
   eventId,
   folderSize,
-  spareFolders,
+  perSeries,
   action,
   close,
 }: {
   eventId: string;
   folderSize: number;
-  spareFolders: number;
+  perSeries: number;
   action: Action;
   close: () => void;
 }) {
   const [size, setSize] = useState(String(folderSize));
-  const [spares, setSpares] = useState(String(spareFolders));
+  const [series, setSeries] = useState(String(perSeries));
   const n = int(size);
-  const s = int(spares);
-  const changed = (n !== null && n !== folderSize) || (s !== null && s !== spareFolders);
+  const s = int(series);
+  const changed = (n !== null && n !== folderSize) || (s !== null && s !== perSeries);
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
       <TextField label="Numbers per file" inputMode="numeric" value={size} onChange={(e) => setSize(e.target.value)} className="sm:w-40" />
-      <TextField label="Spare Other files" inputMode="numeric" value={spares} onChange={(e) => setSpares(e.target.value)} className="sm:w-40" />
+      <TextField label="Files per series" inputMode="numeric" value={series} onChange={(e) => setSeries(e.target.value)} className="sm:w-40" />
       <div className="flex gap-2">
         <Button onClick={close}>Cancel</Button>
         <Button
@@ -449,8 +464,8 @@ function FolderSettings({
               const res = await action.run({ action: "folder-size", eventId, size: n });
               if (!res.ok) return;
             }
-            if (s !== null && s !== spareFolders) {
-              const res = await action.run({ action: "other-folders", eventId, count: s });
+            if (s !== null && s !== perSeries) {
+              const res = await action.run({ action: "files-per-series", eventId, count: s });
               if (!res.ok) return;
             }
             close();

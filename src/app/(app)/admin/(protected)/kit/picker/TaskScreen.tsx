@@ -8,7 +8,7 @@ import { PretendScan, REFUSED_ALERT, ResultBanner, isTouchFirst, type Alert } fr
 import { buzz, scanRefused, scanSound } from "../sound";
 import { fromPractice, isPracticeCode, type Pretend } from "../../../../v/practice/practice-codes";
 import TaskCamera from "./TaskCamera";
-import { deskOf } from "@/lib/codes";
+import { NO_FILE, deskOf } from "@/lib/codes";
 import DeskTag from "../DeskTag";
 import { cameraLine, currentStep, progress, takeWhat, taskSteps, type Step } from "./steps";
 
@@ -108,7 +108,8 @@ export default function TaskScreen({
     setRefused(null);
     const moved = await onScan(value);
     scanSound(moved);
-    if (moved && task.kind !== "tshirt") usedCodes.current.add(value);
+    // Every SUPERHERO BIB carries the same QR (0065): scanned once per child, like a size's shirts.
+    if (moved && task.kind !== "tshirt" && task.kind !== "superhero") usedCodes.current.add(value);
   }
 
   // The camera and the type box: inside the step's card, under the step (docs/volunteer-now-card-design.md 3).
@@ -270,6 +271,8 @@ function StepCard({
   }
 
   const bin = step.bin;
+  // 0065: no "Bin is empty" for a BIB in no file, or for SUPERHERO files (any other SUPERHERO file will do).
+  const canFlag = !bin.empty && bin.code !== NO_FILE && task.kind !== "superhero";
   return (
     <>
       <section className="rounded-12 border-2 border-dark bg-white px-4 py-3.5">
@@ -303,21 +306,43 @@ function StepCard({
         {step.type === "open" && (
           <>
             <p className="text-14 font-semibold uppercase tracking-wide text-ink-tertiary">
-              {bin.path ? "Go to BIB file" : "Go to bin"}
+              {task.kind === "superhero" ? "Go to the SUPERHERO file" : bin.path ? "Go to BIB file" : "Go to bin"}
             </p>
             {bin.path && <BibPath path={bin.path} file={bin.code} />}
             <p className="break-all font-mono text-36 font-bold text-ink">{bin.code}</p>
-            <p className="mt-2 text-14 text-ink-secondary">Scan its label to open it.</p>
+            <p className="mt-2 text-14 text-ink-secondary">
+              {task.kind === "superhero" ? "Scan its label to open it. Any SUPERHERO file will do." : "Scan its label to open it."}
+            </p>
           </>
         )}
         {step.type === "bib" && (
           <>
             <p className="text-14 font-semibold uppercase tracking-wide text-ink-tertiary">Take BIB</p>
             <p className="font-mono text-36 font-bold text-ink">{step.line.bib ?? "?"}</p>
-            <p className="mt-0.5 text-16 text-ink-secondary">
-              from bin <span className="break-all font-mono text-24 font-bold text-ink">{bin.code}</span>
-            </p>
+            {bin.code === NO_FILE ? (
+              <p className="mt-0.5 text-16 font-semibold text-[#B54708]">Not in a file yet: find it, then scan it</p>
+            ) : (
+              <p className="mt-0.5 text-16 text-ink-secondary">
+                from bin <span className="break-all font-mono text-24 font-bold text-ink">{bin.code}</span>
+              </p>
+            )}
             <p className="mt-2 text-14 text-ink-secondary">Then scan the BIB itself.</p>
+          </>
+        )}
+        {step.type === "hero" && (
+          <>
+            <p className="text-14 font-semibold uppercase tracking-wide text-ink-tertiary">
+              Take a SUPERHERO BIB · {step.n} of {step.of}
+            </p>
+            <p className="text-36 font-bold text-ink">SUPERHERO</p>
+            {bin.code === NO_FILE ? (
+              <p className="mt-0.5 text-16 font-semibold text-[#B54708]">No SUPERHERO file filled yet: take one and scan it</p>
+            ) : (
+              <p className="mt-0.5 text-16 text-ink-secondary">
+                from file <span className="break-all font-mono text-24 font-bold text-ink">{bin.code}</span>
+              </p>
+            )}
+            <p className="mt-2 text-14 text-ink-secondary">Then scan its QR: once for each child.</p>
           </>
         )}
         <div className="mt-3">{scanner}</div>
@@ -330,7 +355,7 @@ function StepCard({
       </section>
       {ask?.kind === "giveback" ? (
         giveBackConfirm
-      ) : ask?.kind === "empty" && ask.bin === bin.code && !bin.empty ? (
+      ) : ask?.kind === "empty" && ask.bin === bin.code && canFlag ? (
         <InlineConfirm
           size="md"
           danger
@@ -348,12 +373,12 @@ function StepCard({
         </InlineConfirm>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          {!bin.empty && (
+          {canFlag && (
             <Button onClick={() => setAsk({ kind: "empty", bin: bin.code })} disabled={busy} className="h-12! text-[#B42318]!">
               Bin is empty
             </Button>
           )}
-          <Button onClick={() => setAsk({ kind: "giveback" })} disabled={busy} className={`h-12! ${bin.empty ? "col-span-2" : ""}`}>
+          <Button onClick={() => setAsk({ kind: "giveback" })} disabled={busy} className={`h-12! ${canFlag ? "" : "col-span-2"}`}>
             Give task back
           </Button>
         </div>

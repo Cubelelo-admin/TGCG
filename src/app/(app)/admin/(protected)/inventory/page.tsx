@@ -6,7 +6,8 @@ import { Card, EmptyState, PageHeader } from "@/components/ds";
 import {
   inventoryReady,
   loadBibFolderSize,
-  loadOtherSpareFolders,
+  loadFilesPerSeries,
+  loadUnfiled,
   loadBibBoxes,
   loadBibFolders,
   loadHeroCode,
@@ -106,14 +107,15 @@ async function TabBody({ tab, list, eventId, readOnly }: { tab: TabKey; list: Li
       return <DesksTab eventId={eventId} settings={settings} stock={stock} stations={stations} holes={holes} readOnly={readOnly} />;
     }
     case "storage": {
-      const [ready, locations, zones, folders, bibBoxes, folderSize, spareFolders] = await Promise.all([
+      const [ready, locations, zones, folders, bibBoxes, folderSize, perSeries, unfiled] = await Promise.all([
         inventoryReady(),
         loadLocations(eventId),
         loadZones(eventId),
         loadBibFolders(eventId),
         loadBibBoxes(eventId),
         loadBibFolderSize(eventId),
-        loadOtherSpareFolders(eventId),
+        loadFilesPerSeries(eventId),
+        loadUnfiled(eventId),
       ]);
       if (!ready) return <NotReady />;
       return (
@@ -126,7 +128,8 @@ async function TabBody({ tab, list, eventId, readOnly }: { tab: TabKey; list: Li
           folders={folders}
           bibBoxes={bibBoxes}
           folderSize={folderSize}
-          spareFolders={spareFolders}
+          perSeries={perSeries}
+          unfiled={unfiled}
         />
       );
     }
@@ -141,12 +144,13 @@ async function TabBody({ tab, list, eventId, readOnly }: { tab: TabKey; list: Li
       return <ItemsTab eventId={eventId} items={items} codes={codes} heroCode={heroCode} readOnly={readOnly} />;
     }
     default: {
-      const [ready, retail, desk, stock, folders, codes, heroCode] = await Promise.all([
+      const [ready, retail, desk, stock, folders, unfiled, codes, heroCode] = await Promise.all([
         inventoryReady(),
         loadRetailBoard(eventId),
         loadStock(eventId),
         loadStockSummary(eventId),
         loadBibFolders(eventId),
+        loadUnfiled(eventId),
         loadTshirtCodes(eventId),
         loadHeroCode(eventId),
       ]);
@@ -156,7 +160,7 @@ async function TabBody({ tab, list, eventId, readOnly }: { tab: TabKey; list: Li
           ready={ready}
           retail={retail}
           stock={stock}
-          figures={overviewFigures({ retail, desk, stock, folders, codes, heroCode })}
+          figures={overviewFigures({ retail, desk, stock, folders, unfiled, codes, heroCode })}
           readOnly={readOnly}
         />
       );

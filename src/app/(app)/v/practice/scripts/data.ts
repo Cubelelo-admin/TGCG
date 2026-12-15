@@ -53,8 +53,6 @@ const ORDER: DeskOrder = {
     { kind: "tshirt", status: "accepted" },
   ],
   bagsNeeded: 1,
-  heroesNeeded: 0,
-  heroCode: null,
   special: null,
 };
 

@@ -1,10 +1,11 @@
 /**
- * Label codes since 0063 (docs/short-codes-design.md). The same rules as kit_code_kind and kit_bib_file_range in SQL:
- * change both together. No server imports: screens and route handlers use it.
+ * Label codes since 0063 (docs/short-codes-design.md), BIB files since 0065 (docs/superhero-files-plan.md). The same
+ * rules as kit_code_kind and kit_bib_file_ok in SQL: change both together. No server imports: screens and route
+ * handlers use it.
  *
  *   stock box   T-XS-1 … T-XXXL-n, BG-n bag, WB-n bottle, NK-n napkin, BC-n bib clip, KIT-n kit, SH-n SUPERHERO
  *   floor box   T-XS … T-XXXL (the T-shirt boxes on the expo floor)
- *   BIB file    FA-n 42K, FB-n 21K, FC-n 10K, FD-n 6K, FE-n Other, FM-1 misc
+ *   BIB file    FA-1 … FA-N, FB-1 …, up to FZ (N files per series, Inventory → Storage); Fill a file decides what it holds
  *   BIB box     BIB-1 … BIB-999
  *   zone        ZA-1 (row A)       corporate box  CB-n      manifest  MF-n      PACK
  *   desk stack  A-0                pigeonhole     A-1    (desks of 1-3 letters that look like no other label)
@@ -29,7 +30,7 @@ const SIZES = `(${TEE_SIZES.join("|")})`;
 const RULES: [CodeKind, RegExp][] = [
   ["stock_box", new RegExp(`^(T-${SIZES}|BG|WB|NK|BC|KIT|SH)-[1-9]\\d*$`)],
   ["floor_box", new RegExp(`^T-${SIZES}$`)],
-  ["bib_file", /^F([A-EM]|\d{1,2})-[1-9]\d*$/],
+  ["bib_file", /^F[A-Z]-[1-9]\d*$/],
   ["bib_box", /^BIB-[1-9]\d{0,2}$/],
   ["zone", /^Z[A-Z]-[1-9]\d*$/],
   ["order_box", /^CB-[1-9]\d*$/],
@@ -91,33 +92,44 @@ export const deskStack = (station: string) => `${station.trim().toUpperCase()}-0
 /** The desk a pigeonhole or kit stack belongs to: "A" for A-3 or A-0. */
 export const deskOf = (code: string) => /^([A-Z]{1,3})-\d+$/.exec(normCode(code))?.[1] ?? null;
 
-const LETTER_PREFIX: Record<string, string> = { A: "42", B: "21", C: "10", D: "6", E: "3" };
-const LETTER_RACE: Record<string, string> = { A: "42K", B: "21K", C: "10K", D: "6K", E: "Other", M: "Misc" };
+/** A runner's BIB in no filled file yet (0065): the line's bin, the picker scans the BIB itself. */
+export const NO_FILE = "NO-FILE";
 
-/** First and last BIB of a file (FA-2 at 100 → 42101–42200); null for FM-1 or a bad code. Same as kit_bib_file_range. */
-export function fileRange(code: string, size: number): { from: number; to: number } | null {
-  const m = /^F([A-E]|\d{1,2})-([1-9]\d*)$/.exec(normCode(code));
-  if (!m || !(size > 0)) return null;
-  const prefix = LETTER_PREFIX[m[1]] ?? m[1];
-  const digits = 5 - prefix.length;
-  const n = Number(m[2]);
-  const first = (n - 1) * size + 1;
-  const top = 10 ** digits - 1;
-  if (digits < 1 || first > top) return null;
-  const pad = (v: number) => Number(prefix + String(v).padStart(digits, "0"));
-  return { from: pad(first), to: pad(Math.min(n * size, top)) };
+/** A file of the series: FA-1 … FZ-N with N files per series (same as kit_bib_file_ok). */
+export function bibFileOk(raw: string, perSeries: number): boolean {
+  const m = /^F[A-Z]-([1-9]\d?)$/.exec(normCode(raw));
+  return !!m && Number(m[1]) <= perSeries;
 }
 
-/** The race a file holds: "42K", "21K", "10K", "6K", "Other", "Misc", or "" when unknown. */
-export function fileRace(code: string): string {
-  const l = /^F([A-Z]|\d{1,2})-/.exec(normCode(code))?.[1];
-  return l ? (LETTER_RACE[l] ?? "") : "";
+/** Blank file labels for series from–to (letters), N each: FA-1 … FA-N, FB-1 … (choice H). */
+export function fileSeries(from: string, to: string, perSeries: number): string[] {
+  const a = normCode(from).charCodeAt(0);
+  const b = normCode(to).charCodeAt(0);
+  const out: string[] = [];
+  for (let c = a; c <= b && c <= 90; c++) {
+    if (c < 65) continue;
+    for (let n = 1; n <= perSeries; n++) out.push(`F${String.fromCharCode(c)}-${n}`);
+  }
+  return out;
 }
 
-/** "42001–42100", or "" for FM-1. */
-export function fileRangeText(code: string, size: number): string {
-  const r = fileRange(code, size);
-  return r ? `${r.from}–${r.to}` : "";
+/**
+ * The race a scanned BIB looks like, for the Fill a file screen only ("42K" for 42001; Other for 3xxxx and 7xxxx); null
+ * when it isn't a five-digit BIB. The server decides from the runner's category (kit_bib_race).
+ */
+export function raceOfBib(raw: string): string | null {
+  const b = raw.trim();
+  if (!/^\d{5}$/.test(b)) return null;
+  if (/^[37]/.test(b)) return "Other";
+  for (const p of ["42", "21", "10"]) if (b.startsWith(p)) return `${p}K`;
+  return b.startsWith("6") ? "6K" : null;
+}
+
+/** "42K" for prefix 42 … "Other" for 3 and 7; SUPERHERO as it is (same as kit_bib_race_name). */
+export function raceName(race: string): string {
+  const r = race.trim().toUpperCase();
+  const names: Record<string, string> = { "42": "42K", "21": "21K", "10": "10K", "6": "6K", "3": "Other", "7": "Other" };
+  return names[r] ?? race;
 }
 
 /** Sort key for codes with a number at the end: FA-2 before FA-10, ZA-3 before ZB-1. */

@@ -386,7 +386,8 @@ function kitOf(o: OrderRow, lines: LineRow[]): string {
   if (sizes.length > 0) parts.push(`T-shirt ${sizes.join(", ")}`);
   const kits = sum(o.bags_by_runner);
   if (kits > 0) parts.push(`${kits} ${kits === 1 ? "kit" : "kits"}`);
-  const heroes = sum(o.heroes_by_runner);
+  // A child's SUPERHERO BIB is an order line since 0065; orders before it kept them on heroes_by_runner.
+  const heroes = live.filter((l) => l.kind === "superhero").length + sum(o.heroes_by_runner);
   if (heroes > 0) parts.push(`${heroes} SUPERHERO`);
   return parts.join(" · ") || "—";
 }

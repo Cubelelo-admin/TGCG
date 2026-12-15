@@ -76,6 +76,8 @@ const bodySchema = z.discriminatedUnion("action", [
     last: code,
     count: z.number().int().min(0).max(100000).nullable().optional(),
   }),
+  // 0065 (choice N): one SUPERHERO BIB from a SUPERHERO file (the file scanned, then the common SUPERHERO QR).
+  z.object({ action: z.literal("hero"), taskId, file: code, code }),
   z.object({ action: z.literal("undo"), taskId }),
   z.object({ action: z.literal("close"), taskId, station }),
   z.object({ action: z.literal("check"), taskId, manifest: code, box: code }),
@@ -111,6 +113,7 @@ const ACTION_PAGE: Record<Action, ActionRule> = {
   add: null,
   shirt: null,
   bib: null,
+  hero: null,
   undo: null,
   close: null,
   check: null,
@@ -267,6 +270,9 @@ export async function POST(request: Request) {
           p_count: body.count ?? null,
           p_email: email,
         });
+
+      case "hero":
+        return step("kit_corp_hero", { p_task: body.taskId, p_file: body.file, p_code: body.code, p_email: email });
 
       case "undo":
         return step("kit_corp_undo", { p_task: body.taskId, p_email: email });

@@ -9,6 +9,7 @@ import {
   fmt,
   itemNoun,
   type CorpBibRun,
+  type CorpHeroFile,
   type CorpLine,
   type CorpSizeSources,
   type CorpTaskView,
@@ -19,7 +20,7 @@ import { usePrinter } from "../print/PrintNotices";
 import { usePrintJobs } from "../inventory-client";
 import { buzz, useLatestReply, usePoll, type ScanVerdict } from "../expo-client";
 import { postCorp } from "../corporate-client";
-import { codeKind } from "@/lib/codes";
+import { NO_FILE, codeKind } from "@/lib/codes";
 
 type Job = { id: string; ref: string };
 
@@ -36,7 +37,7 @@ type Answer = {
 /** One buzz when it worked, two on a refusal (as the inbound screen). */
 const buzzFor = (ok: boolean) => (ok ? buzz(150) : navigator.vibrate?.([200, 120, 200]));
 
-/** "24 × T-shirt M", "BIB 1201–1250". */
+/** "24 × T-shirt M", "BIB 1201–1250", "1 × SUPERHERO BIB". */
 function lineText(l: CorpLine) {
   if (l.how === "bib") return l.bibFrom === l.bibTo ? `BIB ${l.bibFrom}` : `BIB ${l.bibFrom}–${l.bibTo}`;
   return `${fmt(l.qty)} × ${CORP_ITEM_NAME[l.item]}${l.size ? ` ${l.size}` : ""}`;
@@ -202,6 +203,18 @@ export default function CorporateTask({
     return checkRun(bib.first, v);
   }
 
+  /** 0065 (choice N): the SUPERHERO file, then the common SUPERHERO QR once per child. */
+  async function scanHero(v: string): Promise<boolean> {
+    if (codeKind(v) === "bib_file") {
+      setBib({ ...NO_BIB, folder: v });
+      return say(true, `File ${v}: now scan a SUPERHERO BIB for each child`);
+    }
+    if (!bib.folder) return say(false, "Scan the SUPERHERO file first (FA-…)");
+    const res = await act({ action: "hero", file: bib.folder, code: v });
+    if (!res.ok && /isn't a SUPERHERO file/.test(res.message ?? "")) setBib(NO_BIB);
+    return res.ok;
+  }
+
   async function checkRun(first: string, last: string): Promise<boolean> {
     const res = await act({ action: "bib", folder: bib.folder, first, last, count: null });
     if (res.ok && res.result === "count") setBib({ folder: bib.folder, first, last, count: res.count ?? null });
@@ -229,6 +242,8 @@ export default function CorporateTask({
         return say(false, "Scan a stock box (T-M-1, WB-1…): type the quantity below");
       case "bib":
         return scanBib(v);
+      case "hero":
+        return scanHero(v);
       case "check": {
         if (codeKind(v) === "manifest") {
           setManifest(v);
@@ -300,6 +315,10 @@ export default function CorporateTask({
               : !bib.first || bib.count !== null
                 ? "Scan the first BIB of the run"
                 : "Scan the last BIB of the run"
+            : step === "hero"
+              ? !bib.folder
+                ? "Scan the SUPERHERO file"
+                : "Scan a SUPERHERO BIB for each child"
             : step === "check"
               ? manifest
                 ? `Now scan the label of box ${box?.no ?? ""}`
@@ -445,6 +464,25 @@ export default function CorporateTask({
             </>
           )}
 
+          {step === "hero" && box && (
+            <>
+              <p className="text-14 font-semibold text-ink-tertiary">
+                Box {box.no} · <span className="font-mono">{box.code}</span>
+              </p>
+              <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-16">
+                <dt className="text-ink-tertiary">File</dt>
+                <dd className="font-mono font-semibold text-ink">{bib.folder ?? "—"}</dd>
+                <dt className="text-ink-tertiary">Packed</dt>
+                <dd className="font-semibold text-ink">
+                  {fmt(task.total.packed)} of {fmt(task.total.due)}
+                </dd>
+              </dl>
+              <p className="mt-2 text-14 text-ink-secondary">
+                Every SUPERHERO BIB has the same QR: take one from the file and scan it, once for each child.
+              </p>
+            </>
+          )}
+
           {step === "check" && box && (
             <>
               <p className="text-14 font-semibold text-ink-tertiary">Box {box.no} closed</p>
@@ -487,14 +525,14 @@ export default function CorporateTask({
           {scanning && <div className="mt-3">{scanField}</div>}
 
           {/* Under the step: the box's contents, Undo last, Close, Reprint, Reopen. */}
-          {box && box.lines.length > 0 && (step === "count" || step === "bib" || step === "choose") && (
+          {box && box.lines.length > 0 && (step === "count" || step === "bib" || step === "hero" || step === "choose") && (
             <div className="mt-4 border-t border-line-secondary pt-3">
               <p className="text-14 font-medium uppercase tracking-wide text-ink-tertiary">In box {box.no}</p>
               <ul className="mt-1 text-14 text-ink">
                 {box.lines.map((l) => (
                   <li key={l.id} className="flex justify-between gap-3 py-0.5">
                     <span>{lineText(l)}</span>
-                    <span className="font-mono text-14 text-ink-tertiary">{l.how === "bib" ? l.folder : l.stock}</span>
+                    <span className="font-mono text-14 text-ink-tertiary">{l.how === "bib" || l.how === "file" ? l.folder : l.stock}</span>
                   </li>
                 ))}
               </ul>
@@ -767,7 +805,9 @@ function Sources({ task }: { task: CorpTaskView }) {
               <span className="font-mono text-16 font-semibold text-ink">{r.from === r.to ? r.from : `${r.from}–${r.to}`}</span>
               <span className="text-ink-secondary">
                 {itemNoun("bib", r.count)} ·{" "}
-                {r.box ? (
+                {r.folder === NO_FILE ? (
+                  <span className="text-[#B54708]">not in a file yet: can&apos;t be packed until its file is filled</span>
+                ) : r.box ? (
                   <>
                     {r.location ?? <span className="text-[#B54708]">box not put away</span>} → {r.box} → {r.folder}
                   </>
@@ -780,6 +820,37 @@ function Sources({ task }: { task: CorpTaskView }) {
             </li>
           ))}
         </ul>
+      </Card>
+    );
+  }
+  if (task.item === "superhero") {
+    const files: CorpHeroFile[] = task.sources.files;
+    if (task.total.left === 0) return null;
+    return (
+      <Card title="SUPERHERO files">
+        {files.length === 0 ? (
+          <p className="text-14 text-[#B54708]">No SUPERHERO file is filled yet: ask the inbound desk</p>
+        ) : (
+          <ul className="divide-y divide-line-secondary text-14">
+            {files.map((f) => (
+              <li key={f.code} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
+                <span>
+                  <span className="text-16 font-semibold text-ink">{f.code}</span>{" "}
+                  <span className="text-ink-tertiary">about {fmt(f.left)} left</span>
+                </span>
+                <span className="text-ink-secondary">
+                  {f.box ? (
+                    <>
+                      {f.location ?? <span className="text-[#B54708]">box not put away</span>} → {f.box}
+                    </>
+                  ) : (
+                    <span className="text-[#B54708]">not in a BIB box</span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
     );
   }

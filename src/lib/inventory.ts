@@ -5,7 +5,7 @@ import {
   INV_ITEMS,
   ITEM_NAME,
   SIZES,
-  folderRange,
+  fileHolds,
   type InvItem,
   type KitBuild,
   type LabelData,
@@ -15,7 +15,7 @@ import {
   type StockItem,
 } from "@/lib/inventory-shared";
 import { bibBoxFace, folderFace, locationFace, stockBoxFace, zoneFace } from "@/lib/label-face";
-import { codeKind, codeSort, fileRace, fileRangeText } from "@/lib/codes";
+import { bibFileOk, codeKind, codeSort } from "@/lib/codes";
 
 /*
  * Read side of the inventory (0046). Writes go through the 0046 functions (/api/admin/kit/inventory).
@@ -258,29 +258,38 @@ export async function loadBibFolderSize(eventId: string): Promise<number> {
   return (data as { bib_folder_size?: number } | null)?.bib_folder_size ?? 100;
 }
 
-/** How many Other files (FE-1 on) are always listed, empty or not (0062); 3 with no row or before 0062. */
-export async function loadOtherSpareFolders(eventId: string): Promise<number> {
+/** BIB files per series (0065, kit_stock_settings.files_per_series): FA-1 … FA-N. 10 with no row or before 0065. */
+export async function loadFilesPerSeries(eventId: string): Promise<number> {
   const { data, error } = await createServiceClient()
     .from("kit_stock_settings")
-    .select("other_spare_folders")
+    .select("files_per_series")
     .eq("event_id", eventId)
     .maybeSingle();
-  quiet(error, "loadOtherSpareFolders");
-  return (data as { other_spare_folders?: number } | null)?.other_spare_folders ?? 3;
+  quiet(error, "loadFilesPerSeries");
+  return (data as { files_per_series?: number } | null)?.files_per_series ?? 10;
 }
 
+/** A filled BIB file (0065): what Fill a file put in it, its BIB box and where that is. */
 export interface BibFolder {
   code: string;
-  /** "BIB 21001–21100", "BIB misc". */
-  range: string;
-  /** The categories' shared words ("21 KM Half Marathon"); null for FM-1. */
-  category: string | null;
+  /** "42K", "21K", "10K", "6K", "Other", or "SUPERHERO". */
+  race: string;
+  hero: boolean;
+  first: number | null;
+  last: number | null;
+  /** "BIB 42001–42100" or "SUPERHERO". */
+  holds: string;
+  /** Paid BIBs in its range now (a SUPERHERO file: the typed count). */
   bibs: number;
   expo: number;
   corporate: number;
+  /** The count Fill a file saved. */
+  filled: number;
+  filledBy: string | null;
+  filledAt: string | null;
   /** The BIB box it is in (0063), null = not put in one yet. */
   box: string | null;
-  /** Where its box is (or, before 0063, where it was put away). null = not put away yet. */
+  /** Where its box is. null = not put away yet. */
   location: string | null;
   locationCode: string | null;
 }
@@ -292,20 +301,22 @@ export interface BibBox {
   files: string[];
 }
 
-/**
- * Categories can share a prefix (competitive / non-competitive of one distance), so one folder can hold both: name
- * the words they share ("21 KM Half Marathon"), not whichever came first.
- */
-function categoryLabel(names: string[]): string | null {
-  if (names.length === 0) return null;
-  if (names.length === 1) return names[0];
-  const words = names.map((n) => n.split(/\s+/));
-  const shared: string[] = [];
-  for (let i = 0; words.every((w) => i < w.length && w[i] === words[0][i]); i++) shared.push(words[0][i]);
-  return shared.join(" ").replace(/[\s-]+$/, "") || `${names.length} categories`;
+/** BIBs not in a file yet (0065, kit_bib_unfiled): per race with some, and SUPERHERO always. */
+export interface Unfiled {
+  race: string;
+  n: number;
 }
 
 type FolderListRow = { code: string; bibs: number; expo: number; corporate: number; categories: string[] | null };
+type FillRow = {
+  code: string;
+  race: string;
+  first_bib: number | null;
+  last_bib: number | null;
+  count: number;
+  filled_by: string | null;
+  filled_at: string;
+};
 
 async function folderList(eventId: string): Promise<FolderListRow[]> {
   const { data, error } = await createServiceClient().rpc("kit_bib_folder_list", { p_event_id: eventId });
@@ -313,9 +324,24 @@ async function folderList(eventId: string): Promise<FolderListRow[]> {
   return (data ?? []) as FolderListRow[];
 }
 
-const MISC_FILE = "FM-1";
-const folderOrder = (a: { code: string }, b: { code: string }) =>
-  a.code === MISC_FILE ? 1 : b.code === MISC_FILE ? -1 : codeSort(a.code, b.code);
+async function fillRows(eventId: string): Promise<FillRow[]> {
+  const supabase = createServiceClient();
+  return allRows<FillRow>("fillRows", (from, to) =>
+    supabase
+      .from("kit_bib_file_fills")
+      .select("code, race, first_bib, last_bib, count, filled_by, filled_at")
+      .eq("event_id", eventId)
+      .order("code")
+      .range(from, to)
+  );
+}
+
+/** The BIBs not in a file yet, per race (0065). Empty before 0065. */
+export async function loadUnfiled(eventId: string): Promise<Unfiled[]> {
+  const { data, error } = await createServiceClient().rpc("kit_bib_unfiled", { p_event_id: eventId });
+  quiet(error, "kit_bib_unfiled");
+  return ((data ?? []) as { race: string; n: number }[]).map((u) => ({ race: u.race, n: Number(u.n) }));
+}
 
 type BibBoxRow = { code: string; location_id: string | null };
 
@@ -336,36 +362,47 @@ async function placedFiles(eventId: string): Promise<PlacedFile[]> {
   );
 }
 
-/** Every file holding a paid runner's BIB, plus the spare Other files (kit_bib_folder_list), with its BIB box and where that is. FM-1 last. */
+/** Every filled file (0065), in series order, with its BIB box and where that is. */
 export async function loadBibFolders(eventId: string): Promise<BibFolder[]> {
-  const [list, placed, boxes, locs, size] = await Promise.all([
+  const [list, fills, placed, boxes, locs] = await Promise.all([
     folderList(eventId),
+    fillRows(eventId),
     placedFiles(eventId),
     bibBoxRows(eventId),
     locationRows(eventId),
-    loadBibFolderSize(eventId),
   ]);
+  const fill = new Map(fills.map((f) => [f.code, f]));
   const at = new Map(placed.map((p) => [p.code, p]));
   const boxAt = new Map(boxes.map((b) => [b.code, b.location_id]));
   const loc = new Map(locs.map((l) => [l.id, l]));
   return list
     .map((f): BibFolder => {
+      const x = fill.get(f.code);
+      const hero = x?.race === "SUPERHERO";
+      const first = x?.first_bib ?? null;
+      const last = x?.last_bib ?? null;
       const p = at.get(f.code);
       const box = p?.bib_box ?? null;
       const l = loc.get((box ? boxAt.get(box) : p?.location_id) ?? "");
       return {
         code: f.code,
-        range: folderRange(f.code, size),
-        category: f.code === MISC_FILE ? null : categoryLabel(f.categories ?? []),
+        race: f.categories?.[0] ?? "",
+        hero,
+        first,
+        last,
+        holds: fileHolds({ hero, first, last }),
         bibs: f.bibs,
         expo: f.expo,
         corporate: f.corporate,
+        filled: x?.count ?? f.bibs,
+        filledBy: x?.filled_by ?? null,
+        filledAt: x?.filled_at ?? null,
         box,
         location: l?.code ?? null,
         locationCode: l?.code ?? null,
       };
     })
-    .sort(folderOrder);
+    .sort((a, b) => codeSort(a.code, b.code));
 }
 
 /** The BIB boxes (0063): where each is and the files in it. */
@@ -670,17 +707,9 @@ export async function zoneLabel(z: { code: string; sizeTag: string }, qr: Qr = l
   return { code: z.code, kind: "zone", title: "Zone", lines: [tag], face: zoneFace(z.code, z.sizeTag), qr: await qr(z.code) };
 }
 
-export async function folderLabel(f: { code: string; category: string | null; size: number }, qr: Qr = labelQr): Promise<LabelData> {
-  const range = fileRangeText(f.code, f.size);
-  const what = f.category ?? (fileRace(f.code) || null);
-  return {
-    code: f.code,
-    kind: "bib_folder",
-    title: f.code,
-    lines: [range ? `BIB ${range}` : "BIBs in no series", what ?? "BIB file"],
-    face: folderFace(f.code, range, what),
-    qr: await qr(f.code),
-  };
+/** A blank BIB file label (0065, choice H): the code very large; Fill a file decides what it holds. */
+export async function folderLabel(code: string, qr: Qr = labelQr): Promise<LabelData> {
+  return { code, kind: "bib_folder", title: code, lines: ["BIB file", "Fill it on Inbound"], face: folderFace(code), qr: await qr(code) };
 }
 
 /** A BIB box (0063): BIB-1 to BIB-999 print without a row. */
@@ -735,11 +764,8 @@ export async function labelFor(eventId: string, kind: PrintKind, ref: string): P
       const z = data as { code: string; size_tag: string } | null;
       return z ? zoneLabel({ code: z.code, sizeTag: z.size_tag }) : null;
     }
-    case "bib_folder": {
-      const [list, size] = await Promise.all([folderList(eventId), loadBibFolderSize(eventId)]);
-      const f = list.find((x) => x.code === code);
-      return f ? folderLabel({ code: f.code, category: f.code === MISC_FILE ? null : categoryLabel(f.categories ?? []), size }) : null;
-    }
+    case "bib_folder":
+      return bibFileOk(code, await loadFilesPerSeries(eventId)) ? folderLabel(code) : null;
     case "bib_box":
       return codeKind(code) === "bib_box" ? bibBoxLabel(code) : null;
     case "order_box":

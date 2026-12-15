@@ -10,6 +10,7 @@ import {
   loadBibBoxes,
   loadBibFolderSize,
   loadBibFolders,
+  loadFilesPerSeries,
   loadInvItems,
   loadKitBuild,
   loadLocations,
@@ -23,7 +24,7 @@ import {
   loadZones,
 } from "@/lib/inventory";
 import { type LabelData, type PrintKind } from "@/lib/inventory-shared";
-import { codeKind, isKitBox, isOldCode, KIT_BOXES_ONLY, OLD_LABEL } from "@/lib/codes";
+import { bibFileOk, codeKind, isKitBox, isOldCode, KIT_BOXES_ONLY, OLD_LABEL } from "@/lib/codes";
 
 export const runtime = "nodejs";
 
@@ -42,6 +43,9 @@ export const runtime = "nodejs";
  * schemas below only check shapes, so a refusal comes back in the function's own words (200 {ok:false, message}).
  * Kits role (0064; docs/kits-role-plan.md choices A, C, D): Make kits left Inbound. kits volunteers make kits, look up
  * and put away kit boxes (KIT-n) and reprint their labels (kitsRefusal); inbound volunteers no longer make kits.
+ * Series BIB files (0065; docs/superhero-files-plan.md choices A, B, C, E): file-fill saves what a file holds (first
+ * and last BIB, or a SUPERHERO count): inbound volunteers, admins, staff with Inventory Edit; files-per-series: admins.
+ * stock-lookup answers a file with its fill (or "empty"). The spare Other folders setting (other-folders) went.
  * No runner data leaves here: codes, items, sizes, BIB ranges and location names only.
  */
 
@@ -82,7 +86,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("zones-add"), eventId, count: int, sizeTag: z.string().trim().max(20), row: z.string().trim().max(2).default("A") }),
   z.object({ action: z.literal("location-rename"), eventId, code: z.string().trim().max(40), to: z.string().trim().max(40) }),
   z.object({ action: z.literal("folder-size"), eventId, size: int }),
-  z.object({ action: z.literal("other-folders"), eventId, count: int }),
+  z.object({ action: z.literal("files-per-series"), eventId, count: int }),
   // admin, 0050
   z.object({ action: z.literal("stock-retail"), eventId, box: code, retail: z.boolean() }),
   z.object({ action: z.literal("retail-spare"), eventId, pct: int }),
@@ -109,6 +113,15 @@ const bodySchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("stock-place"), eventId, box: code, location: code }),
   z.object({ action: z.literal("stock-lookup"), eventId, code }),
+  // 0065: kit_bib_file_fill checks every value in its own words (a scanned QR can be anything up to 200 characters).
+  z.object({
+    action: z.literal("file-fill"),
+    eventId,
+    code,
+    first: z.string().max(200).nullable().optional(),
+    last: z.string().max(200).nullable().optional(),
+    count: int.nullable().optional(),
+  }),
   z.object({ action: z.literal("stock-correct"), eventId, box: code, count: int, reason: z.string().max(400) }),
   z.object({ action: z.literal("stock-expo"), eventId, box: code, forExpo: z.boolean() }),
   // make kits (0050, choice J)
@@ -155,7 +168,7 @@ const ADMIN_ONLY = new Set<Action>([
   "location-rename",
   "zones-add",
   "folder-size",
-  "other-folders",
+  "files-per-series",
   "stock-retail",
   "stock-correct",
   "retail-spare",
@@ -168,6 +181,7 @@ const INBOUND = new Set<Action>([
   "stock-create",
   "stock-place",
   "stock-lookup",
+  "file-fill",
   "print-stations",
   "print-send",
   "print-status",
@@ -205,11 +219,12 @@ const ACTION_PAGE: Record<Action, ActionRule> = {
   "location-rename": needEdit("inventory"),
   "zones-add": needEdit("inventory"),
   "folder-size": needEdit("inventory"),
-  "other-folders": needEdit("inventory"),
+  "files-per-series": needEdit("inventory"),
   "stock-retail": needEdit("inventory"),
   "retail-spare": needEdit("inventory"),
   "inbound-list": needEdit("inventory"), // its dry run is the first step of a write
   "stock-place": needEdit("inventory"),
+  "file-fill": needEdit("inventory"),
   "stock-correct": needEdit("inventory"),
   "kit-build-start": needEdit("inventory"),
   "kit-build-source": needEdit("inventory"),
@@ -389,8 +404,8 @@ export async function POST(request: Request) {
       case "folder-size":
         return rpc("kit_bib_folder_size_save", { p_event_id: body.eventId, p_size: body.size, p_admin: email });
 
-      case "other-folders":
-        return rpc("kit_other_folders_save", { p_event_id: body.eventId, p_count: body.count, p_admin: email });
+      case "files-per-series":
+        return rpc("kit_files_per_series_save", { p_event_id: body.eventId, p_n: body.count, p_admin: email });
 
       case "inbound-board": {
         const [ready, items, locations, stock, retail] = await Promise.all([
@@ -433,15 +448,31 @@ export async function POST(request: Request) {
       case "stock-place":
         return rpc("kit_stock_place", { p_event_id: body.eventId, p_box: body.box, p_location: body.location, p_actor: email });
 
+      case "file-fill":
+        return rpc("kit_bib_file_fill", {
+          p_event_id: body.eventId,
+          p_code: body.code,
+          p_first: body.first ?? null,
+          p_last: body.last ?? null,
+          p_count: body.count ?? null,
+          p_actor: email,
+        });
+
       case "stock-lookup": {
         const term = body.code.trim().toUpperCase();
         const kind = codeKind(term);
         if (kind === "bib_file") {
-          const folder = (await loadBibFolders(body.eventId)).find((f) => f.code === term);
-          if (!folder) return NextResponse.json({ ok: false, message: `${term} is not a BIB file of this event` });
+          const [folders, perSeries] = await Promise.all([loadBibFolders(body.eventId), loadFilesPerSeries(body.eventId)]);
+          if (!bibFileOk(term, perSeries)) {
+            return NextResponse.json({ ok: false, message: `${term} isn't a BIB file of this event (${perSeries} files per series)` });
+          }
+          // 0065: a file not filled yet is "empty"; a filled one says what it holds.
+          const f = folders.find((x) => x.code === term);
           return NextResponse.json({
             ok: true,
-            folder: { code: folder.code, range: folder.range, category: folder.category, box: folder.box, location: folder.location },
+            folder: f
+              ? { code: f.code, filled: true, holds: f.holds, race: f.race, hero: f.hero, count: f.filled, box: f.box, location: f.location }
+              : { code: term, filled: false, holds: "", race: "", hero: false, count: 0, box: null, location: null },
           });
         }
         if (kind === "bib_box") {

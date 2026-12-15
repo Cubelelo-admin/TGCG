@@ -1,10 +1,9 @@
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/server";
 import { SIZES as TSHIRT_SIZES_ORDER } from "@/lib/inventory-shared";
-import { loadHeroCode } from "@/lib/inventory";
 import { DEFAULT_SIREN_AFTER_S } from "@/lib/alerts-shared";
 import type { PickerItem } from "@/lib/corporate-shared";
-import { codeSort, deskStack } from "@/lib/codes";
+import { NO_FILE, codeSort, deskStack } from "@/lib/codes";
 
 /*
  * Read side of the expo on-demand flow (0030, docs/expo-on-demand-design.md). Writes go
@@ -43,9 +42,6 @@ export const PICK_KINDS: ExpoKind[] = ["bib", "tshirt"];
 
 /** The desk's kit stack (A-0 since 0063), scanned at handover once per runner who gets a kit (0037). */
 export const bagBoxCode = deskStack;
-
-/** The desk's SUPERHERO stack (0049, choice E): KID-A. Its count drops by the order's SUPERHERO BIBs at handover. */
-export const heroStackCode = (station: string) => `KID-${station.toUpperCase()}`;
 
 /** A task's kind: a picker task's kind, or a super user's special task (0038). */
 export type TaskKind = PickerTaskKind | "special";
@@ -290,15 +286,11 @@ export interface DeskOrder {
   tasks: { kind: TaskKind; status: TaskStatus }[];
   /** Kit bags handed over from the desk's bag box: the order's bag count (kit_orders.bags_by_runner, 0038). */
   bagsNeeded: number;
-  /** SUPERHERO BIBs handed over from the desk's KID- stack: the sum of kit_orders.heroes_by_runner (0049). */
-  heroesNeeded: number;
-  /** The event's SUPERHERO BIB code (kit_hero_code, 0049): the desk scans it once per child. null = not learned. */
-  heroCode: string | null;
   /** The order's open special task (0038): the order isn't ready until a super user marks it done. */
   special: { status: "queued" | "accepted"; takenBy: string | null } | null;
 }
 
-/** One stock box (0037): a T-shirt floor box (T-M), a desk's kit stack (A-0) or (0049) a desk's SUPERHERO stack (KID-A). */
+/** One stock box (0037): a T-shirt floor box (T-M) or a desk's kit stack (A-0). The KID- stacks went with 0065. */
 export interface StockBox {
   code: string;
   kind: StockKind;
@@ -321,8 +313,6 @@ export interface DeskBoard {
   crates: { free: number; total: number };
   /** This desk's bag box, null before the desks are set up (0037). */
   bagBox: StockBox | null;
-  /** This desk's SUPERHERO stack (0049), null when the event has no child runners or the desks aren't set up. */
-  heroStack: StockBox | null;
 }
 
 type OrderRow = {
@@ -336,7 +326,7 @@ type OrderRow = {
   kit_pigeonholes: { label: string } | null;
   /** {registration id: kit bags} (0038). Every runner of the order is a key. */
   bags_by_runner: Record<string, number> | null;
-  /** {registration id: SUPERHERO BIBs 0|1} (0049). */
+  /** {registration id: SUPERHERO BIBs 0|1} (0049). 0065 writes 0: a child's SUPERHERO BIB is an order line. */
   heroes_by_runner: Record<string, number> | null;
   kit_tasks: { kind: TaskKind; status: TaskStatus; taken_by: string | null }[];
   kit_order_lines: {
@@ -396,7 +386,7 @@ function shirtSummary(sizes: string[]): string | null {
     .join(", ");
 }
 
-function toDeskOrder(o: OrderRow, extra: Map<string, OrderRunnerRow>, heroCode: string | null): DeskOrder {
+function toDeskOrder(o: OrderRow, extra: Map<string, OrderRunnerRow>): DeskOrder {
   const seen = new Set<string>();
   const runners: DeskOrder["runners"] = [];
   const live = o.kit_order_lines.filter((l) => l.status !== "cancelled");
@@ -419,15 +409,12 @@ function toDeskOrder(o: OrderRow, extra: Map<string, OrderRunnerRow>, heroCode: 
   };
   for (const l of live) add(l.registration_id, l.registrations);
   const bags = o.bags_by_runner ?? {};
-  const heroes = o.heroes_by_runner ?? {};
-  // A bag-only runner, or a child runner with a SUPERHERO BIB (0049), is a runner of the order too (their QR
-  // completes the handover).
+  // A bag-only runner is a runner of the order too (their QR completes the handover). A child's SUPERHERO BIB is an
+  // order line since 0065 (picked into the pigeonhole), so the child is a runner through the lines.
   for (const [id, n] of Object.entries(bags)) if (Number(n) > 0) add(id, extra.get(id));
-  for (const [id, n] of Object.entries(heroes)) if (Number(n) > 0) add(id, extra.get(id));
   const bagsNeeded = Object.values(bags).reduce((s, n) => s + Number(n || 0), 0);
-  const heroesNeeded = Object.values(heroes).reduce((s, n) => s + Number(n || 0), 0);
   const live_special = o.kit_tasks.find((t) => t.kind === "special" && (t.status === "queued" || t.status === "accepted"));
-  const kindOrder: TaskKind[] = ["bib", "tshirt", "pack", "special"];
+  const kindOrder: TaskKind[] = ["bib", "superhero", "tshirt", "pack", "special"];
   return {
     id: o.id,
     code: o.code,
@@ -443,18 +430,16 @@ function toDeskOrder(o: OrderRow, extra: Map<string, OrderRunnerRow>, heroCode: 
       .sort((a, b) => kindOrder.indexOf(a.kind) - kindOrder.indexOf(b.kind))
       .map((t) => ({ kind: t.kind, status: t.status })),
     bagsNeeded,
-    heroesNeeded,
-    heroCode,
     special: live_special
       ? { status: live_special.status as "queued" | "accepted", takenBy: whoFrom(live_special.taken_by) }
       : null,
   };
 }
 
-/** Orders → DeskOrders, with the names of bag-only and child runners filled in, and the event's SUPERHERO BIB code. */
-async function toDeskOrders(rows: OrderRow[], heroCode: string | null): Promise<DeskOrder[]> {
+/** Orders → DeskOrders, with the names of bag-only runners filled in. */
+async function toDeskOrders(rows: OrderRow[]): Promise<DeskOrder[]> {
   const extra = await bagOnlyRunners(rows);
-  return rows.map((o) => toDeskOrder(o, extra, heroCode));
+  return rows.map((o) => toDeskOrder(o, extra));
 }
 
 /**
@@ -507,21 +492,20 @@ export async function listStations(eventId: string): Promise<string[]> {
 
 /* ------------------------------------------------------------------ stock */
 
-/** kit_stock.kind: T-shirt size boxes, desk bag boxes (0037) and desk SUPERHERO stacks (0049). Cartons stay T-shirt and bag. */
-export type StockKind = "tshirt" | "bag" | "superhero";
+/** kit_stock.kind: T-shirt size boxes and desk bag boxes (0037). The desk SUPERHERO stacks (0049) went with 0065. */
+export type StockKind = "tshirt" | "bag";
 
-/** Stock settings (0037), or the defaults when the event has none yet. heroCap (0049): SUPERHERO BIBs per desk stack. */
+/** Stock settings (0037), or the defaults when the event has none yet. */
 export interface StockSettings {
   tshirtCap: number;
   bagCap: number;
-  heroCap: number;
   thresholdPct: number;
 }
-export const DEFAULT_STOCK_SETTINGS: StockSettings = { tshirtCap: 40, bagCap: 30, heroCap: 20, thresholdPct: 30 };
+export const DEFAULT_STOCK_SETTINGS: StockSettings = { tshirtCap: 40, bagCap: 30, thresholdPct: 30 };
 
 /** The box size of a kind of stock box (settings). */
 export function stockCap(s: StockSettings, kind: StockKind) {
-  return kind === "tshirt" ? s.tshirtCap : kind === "bag" ? s.bagCap : s.heroCap;
+  return kind === "tshirt" ? s.tshirtCap : s.bagCap;
 }
 
 /** Same rule as kit_stock_threshold (0037, 0049): below ceil(box size × % / 100) the box has an alert. */
@@ -530,17 +514,9 @@ export function stockThreshold(s: StockSettings, kind: StockKind) {
 }
 
 export async function loadStockSettings(eventId: string): Promise<StockSettings> {
-  // Every column, so the T-shirt and bag settings still load before 0049 adds hero_cap.
   const { data } = await createServiceClient().from("kit_stock_settings").select("*").eq("event_id", eventId).maybeSingle();
-  const row = data as { tshirt_cap: number; bag_cap: number; threshold_pct: number; hero_cap?: number | null } | null;
-  return row
-    ? {
-        tshirtCap: row.tshirt_cap,
-        bagCap: row.bag_cap,
-        heroCap: row.hero_cap ?? DEFAULT_STOCK_SETTINGS.heroCap,
-        thresholdPct: row.threshold_pct,
-      }
-    : { ...DEFAULT_STOCK_SETTINGS };
+  const row = data as { tshirt_cap: number; bag_cap: number; threshold_pct: number } | null;
+  return row ? { tshirtCap: row.tshirt_cap, bagCap: row.bag_cap, thresholdPct: row.threshold_pct } : { ...DEFAULT_STOCK_SETTINGS };
 }
 
 /**
@@ -560,7 +536,7 @@ export async function loadSirenAfterS(eventId: string): Promise<number> {
 const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
 
 /**
- * Every stock box: T-shirt sizes in size order, then the bag boxes by desk, then the SUPERHERO stacks by desk (0049).
+ * Every stock box: T-shirt sizes in size order, then the bag boxes by desk.
  * Empty until the desks are set up.
  */
 export async function loadStock(eventId: string, settings?: StockSettings): Promise<StockBox[]> {
@@ -570,7 +546,7 @@ export async function loadStock(eventId: string, settings?: StockSettings): Prom
   ]);
   if (rows.error) return []; // before 0037
   type Row = { code: string; kind: StockKind; size: string | null; station: string | null; count: number };
-  const rank = (b: Row) => (b.kind === "tshirt" ? SIZE_ORDER.indexOf(b.size ?? "") : b.kind === "bag" ? 100 : 200);
+  const rank = (b: Row) => (b.kind === "tshirt" ? SIZE_ORDER.indexOf(b.size ?? "") : 100);
   return ((rows.data ?? []) as Row[])
     .sort((a, b) => rank(a) - rank(b) || a.code.localeCompare(b.code))
     .map((b) => ({ ...b, threshold: stockThreshold(s, b.kind), cap: stockCap(s, b.kind) }));
@@ -580,10 +556,10 @@ export async function loadDeskBoard(eventId: string, station: string | null): Pr
   const supabase = createServiceClient();
   const stations = await listStations(eventId);
   if (!station || !stations.includes(station)) {
-    return { stations, open: [], recent: [], crates: { free: 0, total: 0 }, bagBox: null, heroStack: null };
+    return { stations, open: [], recent: [], crates: { free: 0, total: 0 }, bagBox: null };
   }
 
-  const [open, recent, holes, stock, heroCode] = await Promise.all([
+  const [open, recent, holes, stock] = await Promise.all([
     supabase
       .from("kit_orders")
       .select(ORDER_COLS)
@@ -604,14 +580,13 @@ export async function loadDeskBoard(eventId: string, station: string | null): Pr
       .limit(5),
     currentHoles<{ status: string }>(eventId, "status", station),
     loadStock(eventId),
-    loadHeroCode(eventId),
   ]);
   for (const r of [open, recent]) if (r.error) console.error("loadDeskBoard failed", r.error);
 
   const crates = { free: holes.filter((h) => h.status === "free").length, total: holes.length };
   const [openOrders, recentOrders] = await Promise.all([
-    toDeskOrders((open.data ?? []) as unknown as OrderRow[], heroCode),
-    toDeskOrders((recent.data ?? []) as unknown as OrderRow[], heroCode),
+    toDeskOrders((open.data ?? []) as unknown as OrderRow[]),
+    toDeskOrders((recent.data ?? []) as unknown as OrderRow[]),
   ]);
   return {
     stations,
@@ -619,7 +594,6 @@ export async function loadDeskBoard(eventId: string, station: string | null): Pr
     recent: recentOrders,
     crates,
     bagBox: stock.find((b) => b.code === bagBoxCode(station)) ?? null,
-    heroStack: stock.find((b) => b.code === heroStackCode(station)) ?? null,
   };
 }
 
@@ -640,7 +614,7 @@ export async function findOpenOrder(eventId: string, code: string): Promise<Desk
   query = hole?.order_id ? query.eq("id", hole.order_id) : query.eq("code", term);
   const { data, error } = await query.limit(1).maybeSingle();
   if (error) console.error("findOpenOrder failed", error);
-  return data ? (await toDeskOrders([data as unknown as OrderRow], await loadHeroCode(eventId)))[0] : null;
+  return data ? (await toDeskOrders([data as unknown as OrderRow]))[0] : null;
 }
 
 /* --------------------------------------------------------------- special */
@@ -789,7 +763,7 @@ export interface PickerBin {
   opened: boolean;
   /** A picker flagged this bin empty (0031) and the alert is open: restock is on the way. A low-stock alert alone doesn't count. */
   empty: boolean;
-  /** BIB files (0063): where the file is, location → BIB box → file. null for other bins. */
+  /** BIB files (0063): where the file is, location → BIB box → file. null for other bins and NO-FILE (0065). */
   path: { location: string | null; box: string | null } | null;
   lines: PickerLine[];
 }
@@ -861,6 +835,7 @@ export type TaskScanResult =
   | "opened"
   | "bib"
   | "shirt"
+  | "hero"
   | "done"
   | "already"
   | "bin-first"
@@ -870,7 +845,10 @@ export type TaskScanResult =
   | "wrong-bin"
   | "bin-label"
   | "not-needed"
-  | "unknown-shirt";
+  | "unknown-shirt"
+  | "wrong-file"
+  | "wrong-hero"
+  | "no-hero-code";
 
 export async function loadPickerState(eventId: string, email: string): Promise<PickerState> {
   const supabase = createServiceClient();
@@ -983,7 +961,8 @@ export async function loadPickerState(eventId: string, email: string): Promise<P
     bin.lines.push({
       lineId: l.id,
       size: opened ? l.size : null,
-      bib: opened && task.kind === "bib" ? (l.registrations?.bib_number ?? null) : null,
+      // 0065: a BIB in no file yet (NO-FILE) has no file to open: its number shows from the start.
+      bib: (opened || l.bin_code === NO_FILE) && task.kind === "bib" ? (l.registrations?.bib_number ?? null) : null,
       picked: l.picked_at !== null,
     });
     bins.set(l.bin_code, bin);
@@ -1005,8 +984,9 @@ export async function loadPickerState(eventId: string, email: string): Promise<P
     );
     for (const b of binList) b.empty = open.has(b.code);
   }
-  if (task.status === "accepted" && task.kind === "bib") {
-    const paths = await bibPaths(eventId, binList.map((b) => b.code));
+  // BIB files, and SUPERHERO files (0065): location → BIB box → file. NO-FILE has none.
+  if (task.status === "accepted" && (task.kind === "bib" || task.kind === "superhero")) {
+    const paths = await bibPaths(eventId, binList.map((b) => b.code).filter((c) => c !== NO_FILE));
     for (const b of binList) b.path = paths.get(b.code) ?? null;
   }
 
@@ -1064,7 +1044,7 @@ export interface RestockBoard {
   open: (BinAlert & { sources: RefillSource[] | null })[];
   /** The last few resolved alerts, newest first. */
   recent: BinAlert[];
-  /** Counted floor stock (0037, 0049): T-shirt sizes, desk kit stacks, desk SUPERHERO stacks. Refilled from stock boxes (0051). */
+  /** Counted floor stock (0037): T-shirt sizes and desk kit stacks. Refilled from stock boxes (0051). */
   stock: StockBox[];
   /** The signed-in person's last refill, while it can still be undone (15 minutes, kit_refill_undo). */
   myLastRefill: RefillRow | null;

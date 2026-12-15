@@ -38,9 +38,9 @@ export const runtime = "nodejs";
  * Every scan during a picker's task goes to task-scan (kit_task_scan, 0035; kit_expo_scan since 0051), one call per scan. pick-bin, pick-item and
  * put-away stay so a phone still on the old screen keeps working; the new screen doesn't use them.
  * Kit flow v2 (0037): fulfil is the desk's handover (pigeonhole, kit stack A-0 × kits, runner's QR), and each runner then gets
- * the "kit collected" WhatsApp after the response. Since 0049 it calls kit_expo_handover, which adds the SUPERHERO BIB
- * code scanned once per child (heroCode, heroes); 0038's kit_handover stays in the database, unused here.
- * Stock settings, the SUPERHERO stack size (0049), count corrections and desk setup are admin-only.
+ * the "kit collected" WhatsApp after the response. Since 0049 it calls kit_expo_handover (0038's kit_handover stays in the
+ * database, unused here); its SUPERHERO inputs (heroCode, heroes) are ignored since 0065: the child's BIB is picked.
+ * Stock settings, count corrections and desk setup are admin-only. The SUPERHERO stack size (0049) went with 0065.
  * Special tasks and editing an open order: admins, and volunteers the admin made Super user, whatever their role.
  * Expo for 18 Dec (0051): a T-shirt task's scans go to kit_expo_scan (each shirt's QR); the desk's create-order calls
  * kit_desk_order (a runner with an open desk remark goes to the support desk) and takes no item edits; restock refills
@@ -136,7 +136,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("restock-board"), eventId }),
   z.object({ action: z.literal("bin-refilled"), eventId, bin: code }),
   z.object({ action: z.literal("refill"), eventId, carton: code, box: code }),
-  // 0051 (choice D): a stock box to the floor. to = the desk's kit or SUPERHERO stack; qty = how many.
+  // 0051 (choice D): a stock box to the floor. to = the desk's kit stack; qty = how many.
   z.object({
     action: z.literal("refill-box"),
     eventId,
@@ -191,8 +191,6 @@ const bodySchema = z.discriminatedUnion("action", [
     qty: z.number().int().min(1).max(1000),
     count: z.number().int().min(1).max(200),
   }),
-  // 0049 (choice E): SUPERHERO BIBs per desk stack (its own Save: 0037's stock-settings is unchanged).
-  z.object({ action: z.literal("hero-stack"), eventId, cap: z.number().int().min(1).max(10000) }),
   z.object({ action: z.literal("stock-set"), eventId, code, count: z.number().int().min(0).max(100000) }),
   z.object({
     action: z.literal("setup-desks"),
@@ -289,7 +287,6 @@ const ACTION_PAGE: Record<Body["action"], ActionRule> = {
   "corp-heroes": needEdit("corporate"),
   // Inventory → Desks.
   "stock-settings": needEdit("inventory"),
-  "hero-stack": needEdit("inventory"),
   "stock-set": needEdit("inventory"),
   "setup-desks": needEdit("inventory"),
   "create-cartons": null, // cartons are retired (choice F)
@@ -829,8 +826,6 @@ export async function POST(request: Request) {
     case "create-cartons":
       return NextResponse.json({ ok: false, message: CARTONS_RETIRED });
 
-    case "hero-stack":
-      return rpc("kit_hero_stack_save", { p_event_id: body.eventId, p_cap: body.cap, p_admin: email });
 
     case "stock-set":
       return rpc("kit_stock_set", { p_event_id: body.eventId, p_code: body.code, p_count: body.count, p_admin: email });

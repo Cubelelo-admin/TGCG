@@ -7,7 +7,8 @@ import { ResultBanner, alertFrom, type Alert, type AlertTone } from "../ScanInpu
 import { KIND_LABEL, buzz, chime, postExpo, useLatestReply, usePoll, useRinging, useWakeLock } from "../expo-client";
 import { closeNotifications, onPush, type PushScope } from "@/lib/push-client";
 import { DEFAULT_SIREN_AFTER_S } from "@/lib/alerts-shared";
-import { PICKER_ITEMS, isCorpItem, itemNoun } from "@/lib/corporate-shared";
+import { PICKER_FOR, PICKER_ITEMS, isCorpItem, itemNoun } from "@/lib/corporate-shared";
+import { NO_FILE } from "@/lib/codes";
 import TaskScreen from "./TaskScreen";
 import PickerHome from "./PickerHome";
 import CorporateTask from "./CorporateTask";
@@ -22,6 +23,7 @@ const SCAN_TONE: Record<TaskScanResult, AlertTone> = {
   opened: "done",
   bib: "done",
   shirt: "done",
+  hero: "done",
   done: "done",
   already: "warn",
   "bin-first": "warn",
@@ -32,6 +34,9 @@ const SCAN_TONE: Record<TaskScanResult, AlertTone> = {
   "bin-label": "error",
   "not-needed": "error",
   "unknown-shirt": "error",
+  "wrong-file": "error",
+  "wrong-hero": "error",
+  "no-hero-code": "warn",
 };
 
 type ScanAnswer = { ok: boolean; result?: TaskScanResult; message?: string; hint?: string | null };
@@ -311,8 +316,8 @@ export default function PickerStation({
           task?.status === "offered" ? (
             <OfferCard
               task={task}
-              // An expo task's kind is an expo item; only a corporate task can be a SUPERHERO BIB (0049).
-              notMine={!task.corp && !(mySpecialties as readonly string[]).includes(task.kind)}
+              // A SUPERHERO task is a BIB picker's (corporate since 0049, expo since 0065: PICKER_FOR).
+              notMine={!task.corp && !(mySpecialties as readonly string[]).includes(isCorpItem(task.kind) ? PICKER_FOR[task.kind] : task.kind)}
               ringingFor={ringingFor(task.offeredAt, now + offset)}
               busy={busy}
               onAccept={() => act({ action: "accept", taskId: task.id }, "done", "Accepted")}
@@ -431,7 +436,9 @@ export function OfferCard({
           <div>
             <p className="text-14 font-medium uppercase tracking-wide text-on-tint-orange">New task · {task.orderCode}</p>
             <p className="mt-1 text-32 font-semibold text-ink">{itemCount(task.kind, count)}</p>
-            <p className="mt-1 text-14 text-ink-secondary">From {task.bins.map((b) => b.code).join(", ")}</p>
+            <p className="mt-1 text-14 text-ink-secondary">
+              From {task.bins.map((b) => (b.code === NO_FILE ? "not in a file yet" : b.code)).join(", ")}
+            </p>
           </div>
         )}
         <div className="text-right">

@@ -13,13 +13,12 @@ import { deskColour, deskNameBad } from "@/lib/codes";
 const GROUPS: { kind: StockKind; title: string; note: string }[] = [
   { kind: "tshirt", title: "T-shirt size boxes", note: "On the floor, one per size, shared by every desk." },
   { kind: "bag", title: "Kit bags at desks", note: "One bag box per desk, and PACK for corporate packing." },
-  { kind: "superhero", title: "SUPERHERO BIBs at desks", note: "One stack per desk, for child runners." },
 ];
 
 /**
- * Desks (spec 4.3, kit flow v2 0037 and 0049): the size boxes, bag boxes and SUPERHERO stacks with their counts
- * (Recount only after a recount: stock-set), the desks (setup-desks) and the box sizes and alert level
- * (stock-settings, hero-stack). All on the expo API. The SUPERHERO group shows only when the event has KID- stacks.
+ * Desks (spec 4.3, kit flow v2 0037): the size boxes and bag boxes with their counts (Recount only after a recount:
+ * stock-set), the desks (setup-desks) and the box sizes and alert level (stock-settings). All on the expo API. The
+ * SUPERHERO stacks (0049) went with 0065: SUPERHERO BIBs are in BIB files.
  */
 export default function DesksTab({
   eventId,
@@ -257,7 +256,7 @@ function DesksCard({
       )}
       <p className="mt-3 text-14 text-ink-tertiary">
         Each desk (A, B, C… in red, blue, green): its pigeonholes A-1, A-2… (one size, for a single runner or a group), a
-        kit stack A-0 and, when the event has child runners, a SUPERHERO stack (KID-A).
+        kit stack A-0.
       </p>
       {editing && (
         <div className="mt-4 flex flex-col gap-3 border-t border-line-secondary pt-4">
@@ -312,35 +311,26 @@ function DesksCard({
             <Icon name="print" size={14} />
             Kit stacks (A-0)
           </Link>
-          <Link href="/admin/labels?type=herostacks" className={buttonClass({ variant: "outline", size: "sm" })}>
-            <Icon name="print" size={14} />
-            SUPERHERO stacks
-          </Link>
         </div>
       </div>
     </Card>
   );
 }
 
-type SizeKey = "tshirt" | "bag" | "hero";
+type SizeKey = "tshirt" | "bag";
 
-/**
- * Box sizes and the alert level. Edit turns the numbers into fields; one Save sends stock-settings and, when the
- * SUPERHERO number changed, hero-stack (0049: its own save, using the percentage just saved).
- */
+/** Box sizes and the alert level. Edit turns the numbers into fields; Save sends stock-settings. */
 function BoxSizesCard({ eventId, settings, readOnly }: { eventId: string; settings: StockSettings; readOnly: boolean }) {
   const action = useAction("expo");
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<Record<SizeKey | "pct", string>>({ tshirt: "", bag: "", hero: "", pct: "" });
+  const [draft, setDraft] = useState<Record<SizeKey | "pct", string>>({ tshirt: "", bag: "", pct: "" });
   const t = int(draft.tshirt);
   const b = int(draft.bag);
-  const h = int(draft.hero);
   const p = int(draft.pct);
-  const valid = t !== null && t >= 1 && b !== null && b >= 1 && h !== null && h >= 1 && h <= 10000 && p !== null && p >= 1 && p <= 100;
+  const valid = t !== null && t >= 1 && b !== null && b >= 1 && p !== null && p >= 1 && p <= 100;
   const rows: { key: SizeKey; name: string; cap: number }[] = [
     { key: "tshirt", name: "T-shirt size box", cap: settings.tshirtCap },
     { key: "bag", name: "Kit stack per desk (A-0)", cap: settings.bagCap },
-    { key: "hero", name: "SUPERHERO stack", cap: settings.heroCap },
   ];
   const pctNow = editing ? p : settings.thresholdPct;
   const lowBelow = (cap: number | null) =>
@@ -350,7 +340,6 @@ function BoxSizesCard({ eventId, settings, readOnly }: { eventId: string; settin
     setDraft({
       tshirt: String(settings.tshirtCap),
       bag: String(settings.bagCap),
-      hero: String(settings.heroCap),
       pct: String(settings.thresholdPct),
     });
     action.setAlert(null);
@@ -358,10 +347,9 @@ function BoxSizesCard({ eventId, settings, readOnly }: { eventId: string; settin
   }
 
   async function save() {
-    if (!valid || t === null || b === null || h === null || p === null) return;
+    if (!valid || t === null || b === null || p === null) return;
     const res = await action.run({ action: "stock-settings", eventId, tshirtCap: t, bagCap: b, thresholdPct: p });
     if (!res.ok) return;
-    if (h !== settings.heroCap && !(await action.run({ action: "hero-stack", eventId, cap: h })).ok) return;
     setEditing(false);
   }
 
