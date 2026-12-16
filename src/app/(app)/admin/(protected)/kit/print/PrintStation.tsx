@@ -54,6 +54,8 @@ type TakeReply = {
   label?: LabelData;
   today?: number;
   recent?: PrintJobInfo[];
+  /** The server's build: a new deploy when it isn't this page's. */
+  build?: string;
 };
 
 /**
@@ -161,18 +163,31 @@ function Station({ eventId, name, onRename }: { eventId: string; name: string; o
   const [dialog, setDialog] = useState(false);
   // Slow labels in a row; a quick one resets it and clears the warning.
   const slow = useRef(0);
+  // The server runs a newer deploy than this page (the station never reloads by itself otherwise).
+  const stale = useRef(false);
   const seen = (ms: number) => {
     slow.current = ms > DIALOG_MS ? slow.current + 1 : 0;
     setDialog(slow.current >= DIALOG_RUN);
   };
 
   function keep(res: TakeReply) {
+    if (res.build && process.env.BUILD_SHA && res.build !== process.env.BUILD_SHA) stale.current = true;
     if (typeof res.today === "number") setToday(res.today);
     if (res.recent) setRecent(res.recent);
   }
 
   async function poll() {
     if (busy.current || !frame.current) return;
+    // A new deploy is live: reload between labels (never mid-print), so the station prints with the new page.
+    // At most once a minute, so a page still served old can't reload over and over.
+    if (stale.current && !testing.current) {
+      const last = Number(sessionStorage.getItem("tgcg-print-reload") ?? 0);
+      if (Date.now() - last > 60_000) {
+        sessionStorage.setItem("tgcg-print-reload", String(Date.now()));
+        window.location.reload();
+        return;
+      }
+    }
     busy.current = true;
     try {
       for (let i = 0; i < BURST; i++) {

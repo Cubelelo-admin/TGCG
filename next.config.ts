@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The build's commit, in server and browser code alike: the print station reloads itself when the server's differs
+  // (a new deploy), so it never keeps printing with an old page. Empty off Vercel: no reload.
+  env: {
+    BUILD_SHA: process.env.VERCEL_GIT_COMMIT_SHA ?? "",
+  },
   images: {
     formats: ["image/avif", "image/webp"],
   },

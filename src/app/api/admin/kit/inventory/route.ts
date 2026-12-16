@@ -346,7 +346,7 @@ export async function POST(request: Request) {
     return Boolean(data);
   }
 
-  /** The station screen's history: today's count and the last 10 printed. */
+  /** The station screen's history: today's count and the last 10 printed; and this deploy's build, to reload on a new one. */
   async function stationInfo(event: string, name: string) {
     const [{ count }, recent] = await Promise.all([
       supabase
@@ -358,7 +358,7 @@ export async function POST(request: Request) {
         .gte("printed_at", startOfTodayIst()),
       loadStationJobs(event, name, 10),
     ]);
-    return { today: count ?? 0, recent };
+    return { today: count ?? 0, recent, build: process.env.BUILD_SHA ?? "" };
   }
 
   try {
