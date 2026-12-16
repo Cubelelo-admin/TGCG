@@ -174,34 +174,59 @@ export async function POST(request: Request) {
         return NextResponse.json({ ok: false, message: `${body.pocName} has an order: its runners can't change channel` });
       }
       // Only runners with no box yet: once a runner is boxed, changing channel would orphan their items.
-      const { data: candidates, error: readError } = await supabase
-        .from("registrations")
-        .select("id")
-        .eq("event_id", body.eventId)
-        .eq("payment_status", "paid")
-        .eq("poc_name", body.pocName)
-        .limit(1000);
-      if (readError) return NextResponse.json({ ok: false, message: "Could not read registrations" }, { status: 500 });
+      // A company can have over 1,000 runners: read them a page at a time, and send ids in batches (a long id list
+      // in one request is refused as Bad Request).
+      const PAGE = 1000;
+      const BATCH = 200;
+      const ids: string[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data: page, error: readError } = await supabase
+          .from("registrations")
+          .select("id")
+          .eq("event_id", body.eventId)
+          .eq("payment_status", "paid")
+          .eq("poc_name", body.pocName)
+          .order("id")
+          .range(from, from + PAGE - 1);
+        if (readError) {
+          console.error("set-channel read failed", readError);
+          return NextResponse.json({ ok: false, message: "Could not read registrations" }, { status: 500 });
+        }
+        ids.push(...(page ?? []).map((r) => r.id as string));
+        if (!page || page.length < PAGE) break;
+      }
 
-      const ids = (candidates ?? []).map((r) => r.id as string);
-      const { data: boxed } = await supabase.from("kit_items").select("registration_id").in("registration_id", ids);
-      const boxedIds = new Set((boxed ?? []).map((r) => r.registration_id as string));
+      const boxedIds = new Set<string>();
+      for (let i = 0; i < ids.length; i += BATCH) {
+        const { data: boxed, error: boxedError } = await supabase
+          .from("kit_items")
+          .select("registration_id")
+          .in("registration_id", ids.slice(i, i + BATCH));
+        if (boxedError) {
+          console.error("set-channel boxed read failed", boxedError);
+          return NextResponse.json({ ok: false, message: "Could not read boxed runners" }, { status: 500 });
+        }
+        for (const r of boxed ?? []) boxedIds.add(r.registration_id as string);
+      }
       const free = ids.filter((id) => !boxedIds.has(id));
 
-      if (free.length > 0) {
+      let done = 0;
+      for (let i = 0; i < free.length; i += BATCH) {
         const { error } = await supabase
           .from("registrations")
           .update({
             kit_channel: body.channel,
             kit_group: body.channel === "corporate" ? body.pocName : null,
           })
-          .in("id", free);
+          .in("id", free.slice(i, i + BATCH));
         if (error) {
           const lock = lockMessage(error);
           if (lock) return NextResponse.json({ ok: false, message: lock, error: lock }, { status: 409 });
           console.error("set-channel failed", error);
-          return NextResponse.json({ ok: false, message: "Could not update channel" }, { status: 500 });
+          const part = done > 0 ? `: ${done} of ${free.length} changed, try again to finish` : "";
+          return NextResponse.json({ ok: false, message: `Could not update channel${part}` }, { status: 500 });
         }
+        done += Math.min(BATCH, free.length - i);
       }
       return NextResponse.json({
         ok: true,
