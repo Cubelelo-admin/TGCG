@@ -23,10 +23,11 @@ import {
   loadStockBox,
   loadStockSummary,
   loadTshirtCodes,
+  loadToMove,
   loadZones,
 } from "@/lib/inventory";
 import { KIT_PART_MANY, type LabelData, type PrintKind } from "@/lib/inventory-shared";
-import { bibFileOk, codeKind, fileRange, isKitBox, isOldCode, KIT_BOXES_ONLY, OLD_LABEL } from "@/lib/codes";
+import { bibFileOk, codeKind, fileRange, isKitBox, isOldCode, itemHome, KIT_BOXES_ONLY, OLD_LABEL } from "@/lib/codes";
 
 export const runtime = "nodejs";
 
@@ -421,14 +422,15 @@ export async function POST(request: Request) {
         return rpc("kit_files_per_series_save", { p_event_id: body.eventId, p_n: body.count, p_admin: email });
 
       case "inbound-board": {
-        const [ready, items, locations, stock, retail] = await Promise.all([
+        const [ready, items, locations, stock, retail, toMove] = await Promise.all([
           inventoryReady(),
           loadInvItems(body.eventId),
           loadLocations(body.eventId),
           loadStockSummary(body.eventId),
           loadRetailBoard(body.eventId),
+          loadToMove(body.eventId),
         ]);
-        return NextResponse.json({ ok: true, board: { ready, items, locations, stock, retail } });
+        return NextResponse.json({ ok: true, board: { ready, items, locations, stock, retail, toMove } });
       }
 
       case "retail-board":
@@ -437,8 +439,19 @@ export async function POST(request: Request) {
       case "retail-spare":
         return rpc("kit_retail_spare_save", { p_event_id: body.eventId, p_pct: body.pct, p_admin: email });
 
-      case "stock-retail":
-        return rpc("kit_stock_box_retail", { p_event_id: body.eventId, p_box: body.box, p_retail: body.retail, p_admin: email });
+      case "stock-retail": {
+        const res = await call("kit_stock_box_retail", { p_event_id: body.eventId, p_box: body.box, p_retail: body.retail, p_admin: email });
+        if (!res) return SERVER_ERROR();
+        // 0070: a put-away kit-part box now belongs elsewhere (KIT-PREP ↔ BAG…): say so; Put away lists it to move.
+        if (res.ok) {
+          const b = await loadStockBox(body.eventId, body.box);
+          const home = b ? itemHome(b.item, b.size, b.retail) : null;
+          if (b?.locationCode && home && b.locationCode !== home) {
+            res.message = `${res.message ?? ""} Move it from ${b.locationCode} to ${home}: on Put away scan it, then ${home}.`.trim();
+          }
+        }
+        return NextResponse.json(res);
+      }
 
       // Typed (one row) or a packing list (many). The dry run makes nothing; a real run sends the labels.
       case "inbound-list":

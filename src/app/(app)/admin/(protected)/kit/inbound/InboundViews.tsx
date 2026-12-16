@@ -499,10 +499,13 @@ export function PlaceView({
   kitsOnly = false,
   onFill,
   queue = [],
+  toMove = [],
   onQueued,
   onClearQueue,
   startBanner = null,
 }: {
+  /** 0070: put-away boxes whose location changed (switched Retail ↔ Corporate): the same two scans move each. */
+  toMove?: { code: string; at: string; home: string }[];
   /** 0069: what Make boxes said (made, labels printing or not), shown when Put away opens after it. */
   startBanner?: Alert | null;
   /** 0069: the boxes just made at Create, each with its location, put away one after another. */
@@ -555,7 +558,7 @@ export function PlaceView({
     let home: string | null = null;
     if (res.box) {
       const b = res.box;
-      home = itemHome(b.item, b.size);
+      home = itemHome(b.item, b.size, b.retail);
       text = `${b.code} · ${boxWhat(b.item, b.size, b.qtyLeft)} · ${boxWhere(b)}`;
     } else if (res.folder) {
       const f = res.folder;
@@ -759,7 +762,7 @@ export function PlaceView({
           <p className="text-14 text-ink-muted">
             {kitsOnly
               ? "Kit boxes go to the KIT location. The same two scans move them."
-              : "A BIB file goes into a BIB box; each box goes to its own location (TSHIRT-M, BAG, BIB…). The same two scans move them."}
+              : "A BIB file goes into a BIB box; each box goes to its own location (TSHIRT-M, BAG, BIB…; Retail kit parts to KIT-PREP). The same two scans move them."}
           </p>
           {onReprint && (
             <Button
@@ -793,6 +796,28 @@ export function PlaceView({
           ))}
         </ul>
       )}
+    </Card>
+  );
+
+  // 0070: boxes switched between Retail and Corporate after put away: they now belong at another location.
+  const moveCard = toMove.length > 0 && (
+    <Card title={`To move · ${toMove.length}`}>
+      <p className="-mt-2 mb-3 text-14 text-ink-tertiary">
+        Switched between Retail and Corporate after put away. Scan the box, then the location it goes to now.
+      </p>
+      <ul className="divide-y divide-line-secondary">
+        {toMove.map((m) => (
+          <li key={m.code} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+            <span className="text-16 font-semibold text-ink">{m.code}</span>
+            <span className="text-14 text-ink-tertiary">
+              {m.at} → <span className="font-semibold text-ink">{m.home}</span>
+            </span>
+            <span className="ml-auto">
+              <StatusPill tone="pending">Move</StatusPill>
+            </span>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 
@@ -840,6 +865,7 @@ export function PlaceView({
       <div className="flex flex-col gap-4">
         {main}
         {queueCard}
+        {moveCard}
         {doneCard}
       </div>
     );
@@ -849,6 +875,7 @@ export function PlaceView({
       {main}
       <div className="flex flex-col gap-4">
         {queueCard}
+        {moveCard}
         {doneCard}
       </div>
     </div>

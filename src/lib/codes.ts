@@ -85,11 +85,16 @@ export const isKitBox = (raw: string) => /^KIT-[1-9]\d*$/.test(normCode(raw));
 /** What a Kits volunteer reads for any other code on Put away. */
 export const KIT_BOXES_ONLY = "Kits puts away kit boxes only (KIT-1, KIT-2…)";
 
+/** Kit parts (0070): a Retail box of one goes to KIT-PREP, where kits are made. Same list as KIT_PARTS. */
+const KIT_PART_ITEMS = ["bag", "bottle", "napkin", "clip"];
+
 /**
  * The one location a stock box of this item goes to (0069): TSHIRT-M for a T-shirt M, BAG, BOTTLE, NAPKIN, CLIP, KIT;
- * null = no rule (SUPERHERO). Same as kit_item_location in SQL: change both together.
+ * 0070: a Retail box of a kit part goes to KIT-PREP. null = no rule (SUPERHERO). Same as kit_box_location in SQL:
+ * change both together.
  */
-export function itemHome(item: string, size: string | null): string | null {
+export function itemHome(item: string, size: string | null, retail = false): string | null {
+  if (retail && KIT_PART_ITEMS.includes(item.trim().toLowerCase())) return "KIT-PREP";
   switch (item.trim().toLowerCase()) {
     case "tshirt":
       return size && size.trim() ? `TSHIRT-${size.trim().toUpperCase()}` : null;
@@ -108,22 +113,38 @@ export function itemHome(item: string, size: string | null): string | null {
   }
 }
 
-/** Where a box goes, from its label alone (0069): T-M-3 → TSHIRT-M, BG-2 → BAG, BIB-1 → BIB; null = no rule (SH-n). */
-export function boxHome(raw: string): string | null {
+/**
+ * Where a box goes, from its label (0069): T-M-3 → TSHIRT-M, BG-2 → BAG, BIB-1 → BIB; null = no rule (SH-n). `retail`
+ * (0070): a Retail kit-part box (BG, WB, NK, BC) → KIT-PREP.
+ */
+export function boxHome(raw: string, retail = false): string | null {
   const c = normCode(raw);
   const tee = new RegExp(`^T-${SIZES}-[1-9]\\d*$`).exec(c);
   if (tee) return itemHome("tshirt", tee[1]);
   if (codeKind(c) === "bib_box") return "BIB";
   const prefix: Record<string, string> = { BG: "bag", WB: "bottle", NK: "napkin", BC: "clip", KIT: "kit" };
   const m = /^([A-Z]+)-[1-9]\d*$/.exec(c);
-  return m && prefix[m[1]] && codeKind(c) === "stock_box" ? itemHome(prefix[m[1]], null) : null;
+  return m && prefix[m[1]] && codeKind(c) === "stock_box" ? itemHome(prefix[m[1]], null, retail) : null;
 }
 
-/** A location put away sends boxes to by name (0069): it keeps its name. Same list as kit_location_fixed in SQL. */
+/** A location put away sends boxes to by name (0069, KIT-PREP 0070): it keeps its name. Same list as kit_location_fixed. */
 export const locationFixed = (code: string) =>
-  ["TSHIRT-XS", "TSHIRT-S", "TSHIRT-M", "TSHIRT-L", "TSHIRT-XL", "TSHIRT-XXL", "TSHIRT-XXXL", "BAG", "BOTTLE", "NAPKIN", "CLIP", "KIT", "BIB"].includes(
-    code.trim().toUpperCase(),
-  );
+  [
+    "TSHIRT-XS",
+    "TSHIRT-S",
+    "TSHIRT-M",
+    "TSHIRT-L",
+    "TSHIRT-XL",
+    "TSHIRT-XXL",
+    "TSHIRT-XXXL",
+    "BAG",
+    "BOTTLE",
+    "NAPKIN",
+    "CLIP",
+    "KIT",
+    "BIB",
+    "KIT-PREP",
+  ].includes(code.trim().toUpperCase());
 
 /** The T-shirt box on the expo floor for a size: T-M. */
 export const floorTee = (size: string) => `T-${size.trim().toUpperCase()}`;

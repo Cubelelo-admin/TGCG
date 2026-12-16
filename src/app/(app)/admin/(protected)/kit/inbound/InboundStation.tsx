@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button, Card, EmptyState, Icon, SegmentedControl, StatusPill, TextField } from "@/components/ds";
-import type { InvItemSetup, InvLocation, StockBoxDetail, StockLine } from "@/lib/inventory";
+import type { InvItemSetup, InvLocation, StockBoxDetail, StockLine, ToMove } from "@/lib/inventory";
 import { ITEM_NAME, type InboundAnswer, type RetailBoard } from "@/lib/inventory-shared";
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
 import PrintPicker from "../print/PrintPicker";
@@ -37,6 +37,8 @@ interface InboundBoard {
   stock: StockLine[];
   /** 0050: the Retail board; null before 0050 (or on a server error). */
   retail: RetailBoard | null;
+  /** 0070: put-away boxes at a location that isn't theirs any more (switched Retail ↔ Corporate). */
+  toMove?: ToMove[];
 }
 
 const MIGRATION_NOTE = "Run migration 0046 first: the inventory tables aren't in the database yet.";
@@ -88,7 +90,7 @@ export default function InboundStation({
   /** After Make boxes (typed or a packing list): Put away opens with the new boxes, one after another. */
   function putAwayNext(codes: { code: string; retail: boolean }[], note?: Alert) {
     if (codes.length === 0) return;
-    setQueue(codes.map((c) => ({ code: c.code, home: boxHome(c.code), done: false })));
+    setQueue(codes.map((c) => ({ code: c.code, home: boxHome(c.code, c.retail), done: false })));
     setQueueNote(note ?? null);
     setTab("place");
   }
@@ -214,6 +216,7 @@ export default function InboundStation({
           }}
           onPlaced={() => void refresh()}
           queue={queue}
+          toMove={board.toMove ?? []}
           startBanner={queueNote}
           onQueued={(code) => {
             setQueueNote(null);

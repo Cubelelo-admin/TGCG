@@ -20,7 +20,7 @@ import {
   type StockItem,
 } from "@/lib/inventory-shared";
 import { bibBoxFace, folderFace, locationFace, stockBoxFace, zoneFace } from "@/lib/label-face";
-import { bibFileOk, codeKind, codeSort } from "@/lib/codes";
+import { bibFileOk, codeKind, codeSort, itemHome } from "@/lib/codes";
 
 /*
  * Read side of the inventory (0046). Writes go through the 0046 functions (/api/admin/kit/inventory).
@@ -436,6 +436,39 @@ export async function loadBibBoxes(eventId: string): Promise<BibBox[]> {
 }
 
 /* ------------------------------------------------------------ stock boxes */
+
+/** A put-away stock box at a location that isn't its own (0070): switched Retail ↔ Corporate after put away. */
+export interface ToMove {
+  code: string;
+  /** Where it is now. */
+  at: string;
+  /** Where it goes: KIT-PREP for a Retail kit part, BAG for a Corporate bag… */
+  home: string;
+}
+
+/** The boxes to move (0070), in code order: Put away lists them; the same two scans move each. [] on a read error. */
+export async function loadToMove(eventId: string): Promise<ToMove[]> {
+  const supabase = createServiceClient();
+  const [boxes, locs] = await Promise.all([
+    supabase
+      .from("kit_stock_boxes")
+      .select("code, item, size, for_expo, location_id")
+      .eq("event_id", eventId)
+      .eq("status", "stock")
+      .not("location_id", "is", null),
+    locationRows(eventId),
+  ]);
+  quiet(boxes.error, "loadToMove");
+  if (boxes.error) return [];
+  const loc = new Map(locs.map((l) => [l.id, l.code]));
+  const out: ToMove[] = [];
+  for (const b of (boxes.data ?? []) as { code: string; item: string; size: string | null; for_expo: boolean; location_id: string }[]) {
+    const at = loc.get(b.location_id);
+    const home = itemHome(b.item, b.size, b.for_expo);
+    if (at && home && at !== home) out.push({ code: b.code, at, home });
+  }
+  return out.sort((a, b) => codeSort(a.code, b.code));
+}
 
 export type StockBoxStatus = "stock" | "whole" | "empty";
 

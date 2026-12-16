@@ -97,7 +97,7 @@ export function splitHero(text: string, max: number, width = FACE_WIDTH): string
   return [t.slice(0, at).trim(), t.slice(at).trim()];
 }
 
-/** What goes to a fixed location (0069): TSHIRT-M → T-shirt boxes, size M. Same list as kit_item_location. */
+/** What goes to a fixed location (0069, 0070): TSHIRT-M → T-shirt boxes, size M. Same list as kit_box_location. */
 export function locationHolds(code: string): string | undefined {
   const c = code.trim().toUpperCase();
   const tee = /^TSHIRT-(XS|S|M|L|XL|XXL|XXXL)$/.exec(c);
@@ -109,6 +109,7 @@ export function locationHolds(code: string): string | undefined {
     CLIP: "BIB clip boxes",
     KIT: "Kit boxes",
     BIB: "BIB boxes",
+    "KIT-PREP": "Kit parts for making kits",
   };
   return fixed[c];
 }

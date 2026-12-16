@@ -158,8 +158,9 @@ function LocationsCard({ eventId, locations }: { eventId: string; locations: Inv
       title="Locations"
       help={
         <>
-          Where stock is kept, by what it holds: TSHIRT-XS … TSHIRT-XXXL, BOTTLE, BIB, CLIP, NAPKIN, BAG, KIT. The code is
-          the name and is printed big on the label. Each box goes to its own: a T-shirt box to its size, a bag box to BAG,
+          Where stock is kept, by what it holds: TSHIRT-XS … TSHIRT-XXXL, BOTTLE, BIB, CLIP, NAPKIN, BAG, KIT, KIT-PREP. The
+          code is the name and is printed big on the label. Each box goes to its own: a T-shirt box to its size, a Retail
+          bag, bottle, napkin or clip box to KIT-PREP (kits are made there), a Corporate one to BAG, BOTTLE, NAPKIN or CLIP,
           a BIB box to BIB (BIB files go into a BIB box first); put away refuses any other. Those keep their names; rename
           another one and reprint its label.
         </>
