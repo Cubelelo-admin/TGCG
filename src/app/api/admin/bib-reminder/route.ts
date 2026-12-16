@@ -5,7 +5,7 @@ import { getAdminEvent } from "@/lib/admin-event";
 import { reminderStatus, sendReminderBatch, sendReminderTest } from "@/lib/bib-reminder";
 
 export const runtime = "nodejs";
-// One "send" call sends up to 40 WhatsApps, 10 at a time.
+// One "send" call sends up to 40 WhatsApps: 10 runners at a time, English then Hindi to each.
 export const maxDuration = 60;
 
 /*
