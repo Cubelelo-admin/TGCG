@@ -1,4 +1,6 @@
-// "Race ready" page for registered runners (/raipur/race-ready): BIB number, BIB collection, pacers, ambassadors, race tools.
+// "Race ready" page for registered runners (/raipur/race-ready), in the order the runner does things:
+// 1 BIB number + collection, 2 prep (checklists, race tools), 3 race morning (venue, start times, when to be where),
+// 4 post-run carnival (stalls, results); then pacers and ambassadors.
 
 import Link from "next/link";
 import Bi from "@/site/components/Bi";
@@ -11,6 +13,7 @@ import YouTube from "@/site/components/YouTube";
 import { directionsUrl, hasVenueMap } from "@/site/components/VenueMap";
 import Image from "next/image";
 import PageHero from "@/site/components/PageHero";
+import RacePhotos from "@/site/components/RacePhotos";
 import { raceReady, type Pacer } from "@/site/content/raipur/race-ready";
 import type { EventConfig } from "@/site/content/types";
 import { organiser } from "@/site/content/organiser";
@@ -136,32 +139,6 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
       href: `${p}/pace-calculator`,
       cta: "Plan your pace",
     },
-    {
-      icon: "🏁",
-      title: "Race-day guide",
-      titleHi: "रेस डे गाइड",
-      text: "Report times, parking, bag drop and the morning timeline, step by step.",
-      href: `${p}/race-day`,
-      cta: "Read the guide",
-      more: ruleLink("general", "Race rules"),
-    },
-    ...(baggage
-      ? [
-          {
-            icon: "🎒",
-            title: "Baggage counter & lost and found",
-            titleHi: "सामान काउंटर और खोया-पाया",
-            text: `${baggage.hours ? `Open ${baggage.hours}. ` : ""}Leave your bag before your race and collect it after. Lost something? Check here.`,
-            href: hasRule("baggage-lost-found") ? `${p}/rules#baggage-lost-found` : `${p}/race-day`,
-            cta: "Read the rules",
-            more: {
-              href: `https://www.google.com/maps/dir/?api=1&destination=${baggage.lat},${baggage.lng}`,
-              label: "Directions",
-              external: true,
-            },
-          },
-        ]
-      : []),
     ...(e.rules
       ? [
           {
@@ -212,15 +189,6 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
           },
         ]
       : []),
-    {
-      icon: "📸",
-      title: "Results & race photos",
-      titleHi: "परिणाम और फ़ोटो",
-      text: `Results and your e-certificate go live on the Results page after the race. ${raceReady.photos}`,
-      href: `${p}/results`,
-      cta: "See results",
-      more: ruleLink("protests", "Result disputes / protests"),
-    },
     ...(e.links.raceInfoPdf
       ? [
           {
@@ -236,16 +204,19 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
       : []),
   ];
 
-  // Race morning, in pop-ups (the same blocks as the Race day page), so this page stays short.
-  const morning: InfoPopup[] = [
-    {
-      id: "when",
-      icon: "⏰",
-      title: "When to be where",
-      titleHi: "कब, कहाँ पहुँचें",
-      text: "Assembly, warm-up and flag-off time for your race.",
-      body: <MorningTimeline e={e} />,
-    },
+  // Results & race photos: the last card of the post-run step
+  const results: Tool = {
+    icon: "⏱️",
+    title: "Results & certificate",
+    titleHi: "परिणाम और सर्टिफिकेट",
+    text: "Your finish time and e-certificate go live on the Results page after the race.",
+    href: `${p}/results`,
+    cta: "See results",
+    more: ruleLink("protests", "Result disputes / protests"),
+  };
+
+  // Step 3, race morning pop-ups (the same blocks as the Race day page): the start notes and the baggage counter.
+  const raceMorning: InfoPopup[] = [
     ...(hasNotes(e)
       ? [
           {
@@ -258,6 +229,50 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
           },
         ]
       : []),
+    ...(baggage
+      ? [
+          {
+            id: "baggage",
+            icon: "🎒",
+            title: "Baggage counter & lost and found",
+            titleHi: "सामान काउंटर और खोया-पाया",
+            text: `${baggage.hours ? `Open ${baggage.hours}. ` : ""}Leave your bag before your race, collect it after.`,
+            body: (
+              <div className="info-card">
+                <p>
+                  {baggage.hours && (
+                    <>
+                      Open <strong>{baggage.hours}</strong>.{" "}
+                    </>
+                  )}
+                  Leave your bag at the counter before your race and collect it after you finish. Lost something? Ask
+                  here.
+                  <span className="hi">दौड़ से पहले अपना सामान काउंटर पर जमा करें और दौड़ के बाद ले लें।</span>
+                </p>
+                <p className={s.venueActions}>
+                  <a
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${baggage.lat},${baggage.lng}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-dark"
+                  >
+                    Directions ↗
+                  </a>
+                  {hasRule("baggage-lost-found") && (
+                    <Link href={`${p}/rules#baggage-lost-found`} className="link">
+                      Baggage rules →
+                    </Link>
+                  )}
+                </p>
+              </div>
+            ),
+          },
+        ]
+      : []),
+  ];
+
+  // Step 2, prep pop-ups: the checklist, what to wear, the course video.
+  const prep: InfoPopup[] = [
     {
       id: "leave",
       icon: "✅",
@@ -292,43 +307,57 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
       : []),
   ];
 
+  // The four steps, in the order the runner does them (the timeline in the hero)
+  const when = raceReady.stepWhen;
+  const steps = [
+    { href: "#collect", label: "BIB collection", labelHi: "बिब कलेक्शन", when: when.bib },
+    { href: "#prep", label: "Prep for the run", labelHi: "तैयारी", when: when.prep },
+    { href: "#race-morning", label: "Race morning: when & where", labelHi: "रेस की सुबह", when: when.race },
+    { href: "#carnival", label: "Post-run carnival", labelHi: "रेस के बाद", when: when.carnival },
+  ];
+  const carnival = raceReady.carnival;
+
   return (
     <>
       <PageHero
         eyebrow={`${e.shortName} ${e.edition} · ${e.dateLabel}`}
         title="You're registered. Get race-ready."
-        subtitle="Your BIB number, where to collect it, the race venue, your pacers and ambassadors, and the tools to plan your race. पंजीकरण के बाद की पूरी जानकारी।"
+        subtitle="Four steps, in the order you'll do them: collect your BIB, get ready, run, then stay for the carnival. बिब लेने से लेकर रेस के बाद के कार्निवल तक, क्रम से।"
       >
-        <nav className="jump-links" aria-label="On this page">
-          <a href="#race-morning">Race morning</a>
-          <a href="#your-bib">Your BIB number</a>
-          <a href="#collect">BIB collection</a>
+        <ol className={s.journey} aria-label="Your race-ready steps">
+          {steps.map((st, i) => (
+            <li key={st.href}>
+              <a href={st.href}>
+                <span className={s.journeyN} aria-hidden="true">
+                  {i + 1}
+                </span>
+                <span className={s.journeyText}>
+                  <strong>{st.label}</strong>
+                  <span>
+                    {st.when} · {st.labelHi}
+                  </span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ol>
+        <nav className="jump-links" aria-label="Also on this page">
           <a href="#pacers">Pacers</a>
-          <a href="#ambassadors">Ambassadors</a>
-          <a href="#venue">Venue &amp; timings</a>
-          <a href="#tools">Race tools</a>
+          {raceReady.ambassadors.length > 0 && <a href="#ambassadors">Ambassadors</a>}
         </nav>
       </PageHero>
 
-      {/* ---------- Race morning, in pop-ups ---------- */}
-      <section className="section section-tight-top" id="race-morning">
+      {/* ---------- Step 1. BIB number + BIB collection ---------- */}
+      <section className="section section-tight-top" id="collect">
         <div className="container">
           <div className="section-head reveal">
-            <p className="eyebrow">Race morning · रेस की सुबह</p>
-            <h2>Know your race morning</h2>
-            <p className="muted">Tap a card to open it. कार्ड पर टैप करें।</p>
+            <p className="eyebrow">Step 1 · {when.bib} · बिब कलेक्शन</p>
+            <h2>Collect your BIB</h2>
+            <p className="muted">First get your BIB number, then collect your BIB and race kit at the venue.</p>
           </div>
-          <InfoPopups items={morning} />
-        </div>
-      </section>
-
-      {/* ---------- 1. BIB number ---------- */}
-      <section className="section" id="your-bib">
-        <div className="container">
-          <div className="section-head reveal">
-            <p className="eyebrow">Step 1 · बिब नंबर</p>
-            <h2>Know your BIB number</h2>
-          </div>
+          <h3 className={`${s.partHead} ${s.partFirst}`} id="your-bib">
+            <Bi en="Know your BIB number" hi="बिब नंबर" />
+          </h3>
           <div className="info-grid">
             <article className="info-card reveal">
               <h3>How you get it</h3>
@@ -370,16 +399,10 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
             </article>
             <BibSearch event={e.slug} corporateViaHr={bib?.corporateViaHr} />
           </div>
-        </div>
-      </section>
 
-      {/* ---------- 2. BIB collection ---------- */}
-      <section className="section section-sand" id="collect">
-        <div className="container">
-          <div className="section-head reveal">
-            <p className="eyebrow">Step 2 · बिब कलेक्शन</p>
-            <h2>Where to collect your BIB</h2>
-          </div>
+          <h3 className={s.partHead}>
+            <Bi en="Where to collect your BIB" hi="बिब कहाँ से लें" />
+          </h3>
           {bib ? (
             <div className="info-grid">
               <article className="info-card reveal">
@@ -441,11 +464,170 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
         </div>
       </section>
 
-      {/* ---------- 3. Pacers ---------- */}
+      {/* ---------- Step 2. Prep for the run ---------- */}
+      <section className="section section-sand" id="prep">
+        <div className="container">
+          <div className="section-head reveal">
+            <p className="eyebrow">Step 2 · {when.prep} · तैयारी</p>
+            <h2>Prep for your run</h2>
+            <p className="muted">
+              Lay out your kit, check the course and plan your pace. Tap a card to open it. कार्ड पर टैप करें।
+            </p>
+          </div>
+          <InfoPopups items={prep} />
+          <h3 className={s.partHead} id="tools">
+            <Bi en="Plan your race" hi="रेस की योजना" />
+          </h3>
+          <div className={s.tools}>
+            {tools.map((t, i) => (
+              <ToolCard key={t.href} t={t} wide={tools.length % 4 === 2 && i >= tools.length - 2} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- Step 3. Race morning: timings and where to be ---------- */}
+      <section className="section" id="race-morning">
+        <div className="container">
+          <div className="section-head reveal">
+            <p className="eyebrow">Step 3 · {when.race} · रेस की सुबह</p>
+            <h2>Race morning: when and where to be</h2>
+            <p className="muted">Every race starts and finishes at the venue below. Races start on the dot.</p>
+          </div>
+          {/* Venue on the left, start times on the right (stacks on phones) */}
+          <article className={`${s.tool} ${s.toolStatic} ${s.venueCard} reveal`} id="venue">
+            <div className={s.venueInfo}>
+              <span className={s.toolIcon} aria-hidden="true">
+                📍
+              </span>
+              <h3>
+                <Bi en="Venue & start times" hi="स्थान और समय" />
+              </h3>
+              <p>
+                <strong>{e.venue.name}</strong>, {e.venue.detail}
+                <br />
+                <span className="muted">{e.dateLabel}</span>
+              </p>
+              <div className={s.venueActions}>
+                {hasMap && (
+                  <a href={directionsUrl(e)} target="_blank" rel="noopener noreferrer" className="btn btn-dark">
+                    Directions ↗
+                  </a>
+                )}
+                <Link href={`${p}/race-day`} className={s.toolCta}>
+                  Full race-day guide →
+                </Link>
+                {hasFaq && (
+                  <Link href={`${p}/rules#faq`} className={s.toolMore}>
+                    Parking &amp; cut-off FAQ →
+                  </Link>
+                )}
+              </div>
+            </div>
+            {timed.length > 0 && (
+              <ul className={`${s.times} ${s.venueTimes}`}>
+                {timed.map((r) => (
+                  <li key={r.slug}>
+                    <span>{r.distance}</span>
+                    <strong>{r.start}</strong>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </article>
+
+          <h3 className={s.partHead}>
+            <Bi en="When to be where" hi="कब, कहाँ पहुँचें" />
+          </h3>
+          <MorningTimeline e={e} />
+
+          {raceMorning.length > 0 && (
+            <div className={s.partPopups}>
+              <InfoPopups items={raceMorning} />
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ---------- Step 4. Post-run carnival ---------- */}
+      <section className="section section-sand" id="carnival">
+        <div className="container">
+          <div className="section-head reveal">
+            <p className="eyebrow">Step 4 · {when.carnival} · रेस के बाद</p>
+            <h2>Post-run carnival</h2>
+            <p className="muted">
+              Finished? Don&apos;t head home yet. Water, medical help, physio and your bag are right outside; inside are
+              food, recovery, shopping and games for the kids.{" "}
+              <span className="hi">दौड़ के बाद रुकिए: खाना, रिकवरी, शॉपिंग और बच्चों के लिए खेल।</span>
+            </p>
+          </div>
+          <div className={`${s.warn} ${s.carnivalAccess} reveal`}>
+            🎟️ The carnival area is <strong>only for BIB holders and people with a pass</strong>. Wear your BIB or carry
+            your pass to get in.
+            <span className="hi">कार्निवल क्षेत्र में केवल BIB धारक और पास वाले लोग ही प्रवेश कर सकते हैं।</span>
+            {hasRule("post-run-carnival") && (
+              <>
+                {" "}
+                <Link href={`${p}/rules#post-run-carnival`} className="link">
+                  Carnival rules →
+                </Link>
+              </>
+            )}
+          </div>
+
+          {carnival.layoutImage && (
+            <figure className={`${s.layout} reveal`}>
+              <a href={carnival.layoutImage} target="_blank" rel="noopener noreferrer">
+                <Image
+                  src={carnival.layoutImage}
+                  alt="Post-run carnival layout: stall positions at the venue"
+                  width={1600}
+                  height={1000}
+                  sizes="(max-width: 1200px) 100vw, 1100px"
+                />
+              </a>
+              <figcaption className="muted">Tap the layout to open it full size. Stall numbers match the list below.</figcaption>
+            </figure>
+          )}
+
+          <div className={s.stalls}>
+            {carnival.groups.map((g) => (
+              <article key={`${g.area}-${g.title}`} className={`${s.stallGroup} reveal`}>
+                <header>
+                  <span className={s.stallArea}>
+                    {g.area} · {g.areaHi}
+                  </span>
+                  <h3>
+                    <span aria-hidden="true">{g.icon}</span> {g.title}
+                  </h3>
+                </header>
+                <ol className={s.stallList}>
+                  {g.stalls.map((st) => (
+                    <li key={st.n}>
+                      <span className={s.stallN}>{st.n}</span>
+                      <span>
+                        <strong>{st.name}</strong>
+                        <span className="muted">{st.text}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </article>
+            ))}
+          </div>
+
+          <div className={s.afterRace}>
+            <ToolCard t={results} />
+            <RacePhotos e={e} />
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- Pacers and ambassadors ---------- */}
       <section className="section" id="pacers">
         <div className="container">
           <div className="section-head reveal">
-            <p className="eyebrow">Step 3 · पेसर</p>
+            <p className="eyebrow">On the course · पेसर</p>
             <h2>Meet your pacers</h2>
             <p className="muted">
               Pacers run at a steady, fixed finish time and carry a flag or balloon with that time. Pick the pacer for your
@@ -501,67 +683,8 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
         </div>
       </section>
 
-      {/* ---------- 4. Race tools ---------- */}
-      <section className="section section-sand" id="tools">
-        <div className="container">
-          <div className="section-head reveal">
-            <p className="eyebrow">Step 4 · तैयारी</p>
-            <h2>Plan your race</h2>
-            <p className="muted">Everything else you need before race day, in one place.</p>
-          </div>
-          <div className={s.tools}>
-            {/* Full-width card: venue on the left, start times on the right (stacks on phones) */}
-            <article className={`${s.tool} ${s.toolStatic} ${s.venueCard} reveal`} id="venue">
-              <div className={s.venueInfo}>
-                <span className={s.toolIcon} aria-hidden="true">
-                  📍
-                </span>
-                <h3>
-                  <Bi en="Venue & timings" hi="स्थान और समय" />
-                </h3>
-                <p>
-                  <strong>{e.venue.name}</strong>, {e.venue.detail}
-                  <br />
-                  <span className="muted">
-                    {e.dateLabel} · every race starts and finishes here. Races start on the dot.
-                  </span>
-                </p>
-                <div className={s.venueActions}>
-                  {hasMap && (
-                    <a href={directionsUrl(e)} target="_blank" rel="noopener noreferrer" className="btn btn-dark">
-                      Directions ↗
-                    </a>
-                  )}
-                  <Link href={`${p}/race-info#timings`} className={s.toolCta}>
-                    All timings →
-                  </Link>
-                  {hasFaq && (
-                    <Link href={`${p}/rules#faq`} className={s.toolMore}>
-                      Parking &amp; cut-off FAQ →
-                    </Link>
-                  )}
-                </div>
-              </div>
-              {timed.length > 0 && (
-                <ul className={`${s.times} ${s.venueTimes}`}>
-                  {timed.map((r) => (
-                    <li key={r.slug}>
-                      <span>{r.distance}</span>
-                      <strong>{r.start}</strong>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </article>
-            {tools.map((t, i) => (
-              <ToolCard key={t.href} t={t} wide={tools.length % 4 === 2 && i >= tools.length - 2} />
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* ---------- Help ---------- */}
-      <section className="section">
+      <section className="section section-sand">
         <div className="container narrow center reveal">
           <h2>Still have a question?</h2>
           <p className="lead">

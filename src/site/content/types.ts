@@ -129,6 +129,8 @@ export type EventConfig = {
     bibVenueMap?: string;
     policies?: string; // terms, privacy, refund & payment policies page (linked from the footer)
     results?: string; // results / certificate URL; "{bib}" is replaced by the runner's BIB number
+    photos?: string; // runner photo gallery (official photographer): Results, Gallery and Race ready pages
+    photosQr?: string; // QR code image for the photos link, in /public
   };
   contact: {
     whatsappNumber: string;

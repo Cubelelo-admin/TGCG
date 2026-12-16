@@ -2,6 +2,7 @@ import Link from "next/link";
 import PageHero from "@/site/components/PageHero";
 import CourseRecords from "@/site/components/CourseRecords";
 import PastResults from "@/site/components/PastResults";
+import RacePhotos from "@/site/components/RacePhotos";
 import ResultsLookup from "@/site/components/ResultsLookup";
 import type { EventConfig } from "@/site/content/types";
 import { waLink } from "@/site/lib/event";
@@ -15,7 +16,7 @@ export default function ResultsView({ e }: { e: EventConfig }) {
       <PageHero
         eyebrow={`${e.shortName} ${e.edition}`}
         title="Results & certificates"
-        subtitle="Find your finish time and download your timing certificate, for this year and every past edition. परिणाम और सर्टिफिकेट।"
+        subtitle={`Find your finish time and download your timing certificate, for this year and every past edition${e.links.photos ? ", and find your race-day photos" : ""}. परिणाम और सर्टिफिकेट।`}
       >
         {past.length > 0 && (
           <nav className="jump-links" aria-label="On this page">
@@ -47,6 +48,11 @@ export default function ResultsView({ e }: { e: EventConfig }) {
               >
                 Tell me when results are out
               </a>
+            </div>
+          )}
+          {e.links.photos && (
+            <div className="mt">
+              <RacePhotos e={e} />
             </div>
           )}
         </div>

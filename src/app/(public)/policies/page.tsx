@@ -47,7 +47,7 @@ const RULES = [
   "All props / material used for the event are the respective property of their owners and anyone tampering with them will be liable for legal action.",
   "Every participant has to make their own arrangement for travel / stay / food and the organizers may not supply it.",
   "All communication will be done by email, WhatsApp and SMS.",
-  "Any race day audio, video, or visual recordings made by a participant at the TGCG 2026 Expo or on race day are to be used only for personal purposes; these cannot be used for any commercial purpose. The official photographer of TGCG 2026 is Wedding Gatha and individual photographs of runners will be available for sale and download on the event website 1 week after the closing hours of race day.",
+  "Any race day audio, video, or visual recordings made by a participant at the TGCG 2026 Expo or on race day are to be used only for personal purposes; these cannot be used for any commercial purpose. The official photographer of TGCG 2026 is Wedding Gatha and individual photographs of runners are free to download from the official photo gallery for 1 month after they are uploaded.",
   "Application fees shall not be refunded by virtue of non-participation, including failure by a confirmed participant to collect his/her bib from the Expo, or not being allowed to run on the race day due to high temperature or being unwell.",
   "The Event Promoter reserves the right to amend or alter the terms of TGCG at any point in time without any notice.",
   "The Promoter reserves the right to disqualify or exclude any person from the event/competition who gives incorrect personal data/details on the entry form, or who is suspected of having taken banned substances. No refund of entry fee will be made.",

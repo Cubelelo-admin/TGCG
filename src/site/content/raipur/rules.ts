@@ -54,7 +54,7 @@ export const raipurRules: EventRules = {
         "All props and material used for the event are the property of their owners. Anyone tampering with them is liable for legal action.",
         "Every participant makes their own arrangements for travel, stay and food; the organisers may not supply them.",
         "All communication will be by email, WhatsApp and SMS.",
-        "Audio, video or photos you record at the TGCG 2026 Expo or on race day are for personal use only, not for any commercial purpose. The official photographer of TGCG 2026 is Wedding Gatha; individual runner photos will be available to buy and download on the event website 1 week after race day.",
+        "Audio, video or photos you record at the TGCG 2026 Expo or on race day are for personal use only, not for any commercial purpose. The official photographer of TGCG 2026 is Wedding Gatha; individual runner photos are free to download from the official photo gallery for 1 month after they are uploaded (link and QR code on the Results page).",
         "Fees are not refunded for non-participation, including not collecting your BIB at the Expo, or not being allowed to run on race day due to high temperature or being unwell.",
         "The Event Promoter may amend or alter these terms at any time without notice.",
         "The Promoter may disqualify or exclude anyone who gives incorrect details on the entry form or is suspected of having taken banned substances. No refund will be made.",
@@ -118,6 +118,16 @@ export const raipurRules: EventRules = {
         "Lost & found: things found at the venue or on the course are handed in here on race day. After race day, message us on WhatsApp at 8305387786 within 3 days with a description. Unclaimed items are given away after 10 days.",
       ],
       link: { href: "https://www.google.com/maps/dir/?api=1&destination=21.16655,81.77291", label: "Directions to the baggage counter ↗" },
+    },
+    {
+      id: "post-run-carnival",
+      title: "Post-run carnival",
+      titleHi: "रेस के बाद कार्निवल",
+      items: [
+        "The post-run carnival area at the venue is reserved for BIB holders and people with a pass only.",
+        "Wear your BIB or carry your pass to enter the carnival area. Volunteers and security may ask to see it.",
+      ],
+      link: { href: "/race-ready#carnival", label: "Carnival stalls" },
     },
     {
       id: "protests",
@@ -265,6 +275,11 @@ export const raipurRules: EventRules = {
           q: "When will I get my finisher certificate?",
           a: "An e-certificate will be provided to all finishers, which you can download and print.",
           link: { href: "/results", label: "Results & certificates" },
+        },
+        {
+          q: "Where can I find my race-day photos?",
+          a: "Wedding Gatha, the official photographer, puts runner photos in the TGCG photo gallery. They are free to download for 1 month after upload, so save yours soon. Open the gallery from the Results page, or scan the QR code there.",
+          link: { href: "/results#photos", label: "Find your photos" },
         },
         {
           q: "What are the start times?",

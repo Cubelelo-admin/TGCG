@@ -55,6 +55,8 @@ export const raipur: EventConfig = {
     raceInfoPdf: "https://tgcg.run/api/assets/race-information",
     hotelsMap: "https://maps.app.goo.gl/DqvNrUkrCBEdKjzy9",
     bibVenueMap: "https://maps.app.goo.gl/yWgNTQfqKScXoh917",
+    photos: "https://wedding-gatha.samaro.ai/tgcg/gallery/media/my-photos",
+    photosQr: "/events/raipur/photos-qr.png",
     // results: "https://<timing-partner>/results?bib={bib}",  // add when the timing partner shares the link
   },
   contact: {

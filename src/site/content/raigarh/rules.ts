@@ -57,7 +57,7 @@ export const raigarhRules: EventRules = {
         "All props and material used for the event are the property of their owners. Anyone tampering with them is liable for legal action.",
         "Every participant makes their own arrangements for travel, stay and food; the organisers may not supply them.",
         "All communication will be by email, WhatsApp and SMS.",
-        "Audio, video or photos you record at BIB collection or on race day are for personal use only, not for any commercial purpose. The official photographer of TGCG Raigarh 2027 is Wedding Gatha; individual runner photos will be available to buy and download on the event website 1 week after race day.",
+        "Audio, video or photos you record at BIB collection or on race day are for personal use only, not for any commercial purpose. The official photographer of TGCG Raigarh 2027 is Wedding Gatha; individual runner photos will be free to download from the official photo gallery for 1 month after they are uploaded.",
         "Fees are not refunded for non-participation, including not collecting your BIB, or not being allowed to run on race day due to high temperature or being unwell.",
         "The Event Promoter may amend or alter these terms at any time without notice.",
         "The Promoter may disqualify or exclude anyone who gives incorrect details on the entry form or is suspected of having taken banned substances. No refund will be made.",
