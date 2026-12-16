@@ -16,7 +16,7 @@ import {
   type RetailBoard,
   type Size,
 } from "@/lib/inventory-shared";
-import { KIT_BOXES_ONLY, OLD_LABEL, codeKind, isKitBox, isOldCode, normCode } from "@/lib/codes";
+import { KIT_BOXES_ONLY, OLD_LABEL, codeKind, isKitBox, isOldCode, itemHome, normCode } from "@/lib/codes";
 import type { Pretend } from "../../../../v/practice/practice-codes";
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
 import NowCard, { ChoiceChips, NOW_BUTTON, NowField, StickyActions } from "../NowCard";
@@ -240,7 +240,10 @@ export function CreateView({
   make,
   packingList,
   ensureStation,
+  onPutAway,
 }: {
+  /** 0069: the boxes just made go straight to Put away, each to its own location. */
+  onPutAway?: (codes: { code: string; retail: boolean }[], note: Alert) => void;
   items: InvItemSetup[];
   retail: RetailBoard | null;
   station: string | null;
@@ -288,6 +291,7 @@ export function CreateView({
     setBanner(madeAlert(res, at));
     setMade(res.codes ?? []);
     setRef("");
+    if (onPutAway && res.codes?.length) onPutAway(res.codes, madeAlert(res, at));
   }
 
   async function again(code: string) {
@@ -449,7 +453,12 @@ type Held = {
   text: string;
   /** Where it goes next (0063): a BIB file into a BIB box, anything else to a location. */
   into: "location" | "bibbox";
+  /** 0069: the one location it goes to (TSHIRT-M, BAG, BIB); null = any (SUPERHERO) or a BIB file. */
+  home: string | null;
 };
+
+/** A box just made at Inbound (0069): put away next, to its own location; done once put away there. */
+export type QueuedBox = { code: string; home: string | null; done: boolean };
 
 /** A BIB file as stock-lookup answers it (0065): empty, or what Fill a file put in it. */
 export type FileAnswer = {
@@ -489,7 +498,18 @@ export function PlaceView({
   ensureStation,
   kitsOnly = false,
   onFill,
+  queue = [],
+  onQueued,
+  onClearQueue,
+  startBanner = null,
 }: {
+  /** 0069: what Make boxes said (made, labels printing or not), shown when Put away opens after it. */
+  startBanner?: Alert | null;
+  /** 0069: the boxes just made at Create, each with its location, put away one after another. */
+  queue?: QueuedBox[];
+  /** A queued box was put away (or was already there). */
+  onQueued?: (code: string) => void;
+  onClearQueue?: () => void;
   /** The Kits screen (0064, choice A): kit boxes only, refused on the phone before the server is asked. */
   kitsOnly?: boolean;
   /** 0065: a BIB file not filled yet offers "Fill it now" (opens Fill a file with it). */
@@ -512,7 +532,7 @@ export function PlaceView({
 }) {
   const [held, setHeld] = useState<Held | null>(null);
   const [busy, setBusy] = useState(false);
-  const [banner, setBanner] = useState<Alert | null>(null);
+  const [banner, setBanner] = useState<Alert | null>(startBanner);
   const [done, setDone] = useState<{ key: number; text: string }[]>([]);
   // 0065: the file Put away refused because it isn't filled yet ("Fill it now").
   const [unfilled, setUnfilled] = useState<string | null>(null);
@@ -532,8 +552,10 @@ export function PlaceView({
     }
     let text: string;
     let into: Held["into"] = "location";
+    let home: string | null = null;
     if (res.box) {
       const b = res.box;
+      home = itemHome(b.item, b.size);
       text = `${b.code} · ${boxWhat(b.item, b.size, b.qtyLeft)} · ${boxWhere(b)}`;
     } else if (res.folder) {
       const f = res.folder;
@@ -546,15 +568,28 @@ export function PlaceView({
         return false;
       }
       into = "bibbox";
+      home = f.box;
       text = `${f.code} · ${f.filled ? f.holds : "empty"} · ${f.box ? `in ${f.box}${f.location ? ` at ${f.location}` : ""}` : "not in a BIB box"}`;
     } else {
       const b = res.bibBox!;
+      home = "BIB";
       const files = b.files.length === 1 ? "1 file" : `${b.files.length} files`;
       text = `${b.code} · ${files} · ${b.location ? `at ${b.location}` : "not put away"}`;
     }
-    setHeld({ code, text, into });
+    setHeld({ code, text, into, home });
     setUnfilled(null);
-    setBanner({ tone: "note", title: text, text: into === "bibbox" ? "Now scan the BIB box it goes into." : "Now scan the location." });
+    setBanner({
+      tone: "note",
+      title: text,
+      text:
+        into === "bibbox"
+          ? home
+            ? `It is kept in ${home}: scan ${home}.`
+            : "Now scan the BIB box it goes into."
+          : home
+            ? `Take it to ${home} and scan the ${home} label.`
+            : "Now scan the location.",
+    });
     return true;
   }
 
@@ -567,9 +602,11 @@ export function PlaceView({
     const msg = res.message ?? "";
     const fillFirst = /^Fill (F[A-Z]-\d+) first/.exec(msg);
     if (fillFirst) setUnfilled(fillFirst[1]);
-    // A wrong location keeps the box in hand: scan the right one. Anything else starts over.
-    if (!res.ok && /^Unknown location|goes into a BIB box|goes to a location/.test(msg)) return false;
+    // A wrong location keeps the box in hand: scan the right one (0069: "goes to TSHIRT-M, not …"). Anything else
+    // starts over.
+    if (!res.ok && /^Unknown location|goes into a BIB box| goes to | belongs in /.test(msg)) return false;
     setHeld(null);
+    if (res.ok && onQueued && queue.some((q) => q.code === box)) onQueued(box);
     if (res.ok) {
       setDone((d) => [{ key: Date.now(), text: msg }, ...d].slice(0, 8));
       if (res.result !== "same") onPlaced();
@@ -619,16 +656,41 @@ export function PlaceView({
     return sent.tone === "done";
   }
 
+  // 0069: the next box just made, and how far the list is.
+  const next = queue.find((q) => !q.done) ?? null;
+  const queuedDone = queue.filter((q) => q.done).length;
+
   // The Now card (docs/volunteer-now-card-design.md 3, Inbound): the scan, and which of the two it is.
   const scan = (
     <NowCard
-      label={reprinting ? "Reprint a label" : held ? "Put away · 2 of 2" : "Put away · 1 of 2"}
+      label={
+        reprinting
+          ? "Reprint a label"
+          : `Put away · ${held ? 2 : 1} of 2${next ? ` · box ${queuedDone + 1} of ${queue.length}` : ""}`
+      }
       title={
         reprinting ? (
           kitsOnly ? "Scan the kit box to reprint" : "Scan the box, BIB file or BIB box to reprint"
         ) : held ? (
+          held.home ? (
+            <>
+              {held.into === "bibbox" ? "Put" : "Take"} <span className="whitespace-nowrap">{held.code}</span>{" "}
+              {held.into === "bibbox" ? "in" : "to"} <span className="whitespace-nowrap">{held.home}</span>, scan{" "}
+              <span className="whitespace-nowrap">{held.home}</span>
+            </>
+          ) : (
+            <>
+              Now scan {held.into === "bibbox" ? "the BIB box" : "the location"} for <span className="whitespace-nowrap">{held.code}</span>
+            </>
+          )
+        ) : next ? (
           <>
-            Now scan {held.into === "bibbox" ? "the BIB box" : "the location"} for <span className="whitespace-nowrap">{held.code}</span>
+            Scan <span className="whitespace-nowrap">{next.code}</span>
+            {next.home ? (
+              <>
+                , then take it to <span className="whitespace-nowrap">{next.home}</span>
+              </>
+            ) : null}
           </>
         ) : kitsOnly ? (
           "Scan the kit box"
@@ -666,13 +728,17 @@ export function PlaceView({
             label={
               held
                 ? held.into === "bibbox"
-                  ? "BIB box label (BIB-…)"
-                  : kitsOnly
-                    ? "Location label (KIT)"
-                    : "Location label (TSHIRT, BIB…)"
+                  ? `BIB box label (${held.home ?? "BIB-…"})`
+                  : held.home
+                    ? `Location label (${held.home})`
+                    : kitsOnly
+                      ? "Location label (KIT)"
+                      : "Location label (TSHIRT-M, BIB…)"
                 : kitsOnly
                   ? "Kit box label (KIT-…)"
-                  : "Box, BIB file or BIB box label"
+                  : next
+                    ? `Box label (${next.code})`
+                    : "Box, BIB file or BIB box label"
             }
             onScan={onScan}
             disabled={busy}
@@ -693,7 +759,7 @@ export function PlaceView({
           <p className="text-14 text-ink-muted">
             {kitsOnly
               ? "Kit boxes go to the KIT location. The same two scans move them."
-              : "A BIB file goes into a BIB box; boxes go to a location. The same two scans move them."}
+              : "A BIB file goes into a BIB box; each box goes to its own location (TSHIRT-M, BAG, BIB…). The same two scans move them."}
           </p>
           {onReprint && (
             <Button
@@ -730,6 +796,39 @@ export function PlaceView({
     </Card>
   );
 
+  // 0069: the boxes just made, each with its location, ticked as they are put away.
+  const queueCard = queue.length > 0 && (
+    <Card
+      title={`To put away · ${queuedDone} of ${queue.length}`}
+      actions={
+        onClearQueue && (
+          <Button size="sm" onClick={onClearQueue}>
+            {next ? "Clear list" : "Done"}
+          </Button>
+        )
+      }
+    >
+      <p className="-mt-2 mb-3 text-14 text-ink-tertiary">
+        {next ? "Stick a label on each box, then put each one away at its location." : "All put away."}
+      </p>
+      <ul className="divide-y divide-line-secondary">
+        {queue.map((q) => (
+          <li key={q.code} className="flex items-center gap-3 py-2">
+            <span className={`text-16 font-semibold ${q.done ? "text-ink-muted line-through" : "text-ink"}`}>{q.code}</span>
+            <span className="text-14 text-ink-tertiary">→ {q.home ?? "any location"}</span>
+            <span className="ml-auto">
+              {q.done ? (
+                <StatusPill tone="active">Put away</StatusPill>
+              ) : q.code === next?.code ? (
+                <StatusPill tone="pending">Next</StatusPill>
+              ) : null}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+
   const main = (
     <div className="flex flex-col gap-4">
       {scan}
@@ -740,6 +839,7 @@ export function PlaceView({
     return (
       <div className="flex flex-col gap-4">
         {main}
+        {queueCard}
         {doneCard}
       </div>
     );
@@ -747,7 +847,10 @@ export function PlaceView({
   return (
     <div className={WIDE_GRID}>
       {main}
-      {doneCard}
+      <div className="flex flex-col gap-4">
+        {queueCard}
+        {doneCard}
+      </div>
     </div>
   );
 }

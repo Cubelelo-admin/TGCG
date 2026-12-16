@@ -23,11 +23,12 @@ import {
   int,
   plural,
   type LookupAnswer,
+  type QueuedBox,
   type Sent,
   type Surface,
   type Tab,
 } from "./InboundViews";
-import { codeKind } from "@/lib/codes";
+import { boxHome, codeKind } from "@/lib/codes";
 
 interface InboundBoard {
   ready: boolean;
@@ -80,6 +81,17 @@ export default function InboundStation({
   const printer = usePrinter();
   const station = printer.station;
   const ensure = admin || !printer.managed ? undefined : printer.ensure;
+  // 0069: the boxes just made, put away next, each to its own location (TSHIRT-M, BAG…).
+  const [queue, setQueue] = useState<QueuedBox[]>([]);
+  const [queueNote, setQueueNote] = useState<Alert | null>(null);
+
+  /** After Make boxes (typed or a packing list): Put away opens with the new boxes, one after another. */
+  function putAwayNext(codes: { code: string; retail: boolean }[], note?: Alert) {
+    if (codes.length === 0) return;
+    setQueue(codes.map((c) => ({ code: c.code, home: boxHome(c.code), done: false })));
+    setQueueNote(note ?? null);
+    setTab("place");
+  }
 
   async function refresh() {
     const res = await postInventory<{ board?: InboundBoard }>({ action: "inbound-board", eventId });
@@ -161,8 +173,19 @@ export default function InboundStation({
           onReprint={reprint}
           onMade={onMade}
           ensureStation={ensure}
+          onPutAway={putAwayNext}
           make={(rows, at) => postInventory<InboundAnswer & { print?: Sent }>({ action: "inbound-list", eventId, rows, dry: false, station: at })}
-          packingList={(onCodes) => <PackingList eventId={eventId} station={station} onMade={onMade} onCodes={onCodes} />}
+          packingList={(onCodes) => (
+            <PackingList
+              eventId={eventId}
+              station={station}
+              onMade={onMade}
+              onCodes={(codes, note) => {
+                onCodes(codes);
+                putAwayNext(codes, note);
+              }}
+            />
+          )}
         />
       )}
       {!readOnly && tab === "fill" && (
@@ -190,6 +213,16 @@ export default function InboundStation({
             setTab("fill");
           }}
           onPlaced={() => void refresh()}
+          queue={queue}
+          startBanner={queueNote}
+          onQueued={(code) => {
+            setQueueNote(null);
+            setQueue((q) => q.map((b) => (b.code === code ? { ...b, done: true } : b)));
+          }}
+          onClearQueue={() => {
+            setQueueNote(null);
+            setQueue([]);
+          }}
           lookup={(code) => postInventory<Omit<LookupAnswer, "ok" | "message">>({ action: "stock-lookup", eventId, code })}
           place={(box, location) => postInventory<{ result?: string }>({ action: "stock-place", eventId, box, location })}
         />

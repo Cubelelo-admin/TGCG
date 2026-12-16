@@ -85,6 +85,46 @@ export const isKitBox = (raw: string) => /^KIT-[1-9]\d*$/.test(normCode(raw));
 /** What a Kits volunteer reads for any other code on Put away. */
 export const KIT_BOXES_ONLY = "Kits puts away kit boxes only (KIT-1, KIT-2…)";
 
+/**
+ * The one location a stock box of this item goes to (0069): TSHIRT-M for a T-shirt M, BAG, BOTTLE, NAPKIN, CLIP, KIT;
+ * null = no rule (SUPERHERO). Same as kit_item_location in SQL: change both together.
+ */
+export function itemHome(item: string, size: string | null): string | null {
+  switch (item.trim().toLowerCase()) {
+    case "tshirt":
+      return size && size.trim() ? `TSHIRT-${size.trim().toUpperCase()}` : null;
+    case "bag":
+      return "BAG";
+    case "bottle":
+      return "BOTTLE";
+    case "napkin":
+      return "NAPKIN";
+    case "clip":
+      return "CLIP";
+    case "kit":
+      return "KIT";
+    default:
+      return null;
+  }
+}
+
+/** Where a box goes, from its label alone (0069): T-M-3 → TSHIRT-M, BG-2 → BAG, BIB-1 → BIB; null = no rule (SH-n). */
+export function boxHome(raw: string): string | null {
+  const c = normCode(raw);
+  const tee = new RegExp(`^T-${SIZES}-[1-9]\\d*$`).exec(c);
+  if (tee) return itemHome("tshirt", tee[1]);
+  if (codeKind(c) === "bib_box") return "BIB";
+  const prefix: Record<string, string> = { BG: "bag", WB: "bottle", NK: "napkin", BC: "clip", KIT: "kit" };
+  const m = /^([A-Z]+)-[1-9]\d*$/.exec(c);
+  return m && prefix[m[1]] && codeKind(c) === "stock_box" ? itemHome(prefix[m[1]], null) : null;
+}
+
+/** A location put away sends boxes to by name (0069): it keeps its name. Same list as kit_location_fixed in SQL. */
+export const locationFixed = (code: string) =>
+  ["TSHIRT-XS", "TSHIRT-S", "TSHIRT-M", "TSHIRT-L", "TSHIRT-XL", "TSHIRT-XXL", "TSHIRT-XXXL", "BAG", "BOTTLE", "NAPKIN", "CLIP", "KIT", "BIB"].includes(
+    code.trim().toUpperCase(),
+  );
+
 /** The T-shirt box on the expo floor for a size: T-M. */
 export const floorTee = (size: string) => `T-${size.trim().toUpperCase()}`;
 /** A desk's kit stack: A-0. */
@@ -95,11 +135,20 @@ export const deskOf = (code: string) => /^([A-Z]{1,3})-\d+$/.exec(normCode(code)
 /** A runner's BIB in no filled file yet (0065): the line's bin, the picker scans the BIB itself. */
 export const NO_FILE = "NO-FILE";
 
-/** A file of the series: FA-1 … FZ-N with N files per series (same as kit_bib_file_ok). */
-export function bibFileOk(raw: string, perSeries: number): boolean {
-  const m = /^F[A-Z]-([1-9]\d?)$/.exec(normCode(raw));
-  return !!m && Number(m[1]) <= perSeries;
+/**
+ * A file of the event: FA-1 … with N files per series, series A up to the event's last (0069 file_series: tgcg-2026
+ * FA–FE; 26 = any). Same as kit_bib_file_ok.
+ */
+export function bibFileOk(raw: string, perSeries: number, series = 26): boolean {
+  const m = /^F([A-Z])-([1-9]\d?)$/.exec(normCode(raw));
+  return !!m && Number(m[2]) <= perSeries && m[1].charCodeAt(0) - 64 <= series;
 }
+
+/** The series letter of the event's last series: E for 5 (0069). */
+export const lastSeries = (series: number) => String.fromCharCode(64 + Math.min(26, Math.max(1, series)));
+
+/** "FA-1 to FE-12": the event's files, for messages (same as kit_file_range). */
+export const fileRange = (perSeries: number, series: number) => `FA-1 to F${lastSeries(series)}-${perSeries}`;
 
 /** Blank file labels for series from–to (letters), N each: FA-1 … FA-N, FB-1 … (choice H). */
 export function fileSeries(from: string, to: string, perSeries: number): string[] {

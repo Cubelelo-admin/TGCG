@@ -10,6 +10,7 @@ import {
   loadBibBoxes,
   loadBibFolderSize,
   loadBibFolders,
+  loadFileSeries,
   loadFilesPerSeries,
   loadInvItems,
   loadKitBuild,
@@ -25,7 +26,7 @@ import {
   loadZones,
 } from "@/lib/inventory";
 import { KIT_PART_MANY, type LabelData, type PrintKind } from "@/lib/inventory-shared";
-import { bibFileOk, codeKind, isKitBox, isOldCode, KIT_BOXES_ONLY, OLD_LABEL } from "@/lib/codes";
+import { bibFileOk, codeKind, fileRange, isKitBox, isOldCode, KIT_BOXES_ONLY, OLD_LABEL } from "@/lib/codes";
 
 export const runtime = "nodejs";
 
@@ -88,6 +89,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("location-rename"), eventId, code: z.string().trim().max(40), to: z.string().trim().max(40) }),
   z.object({ action: z.literal("folder-size"), eventId, size: int }),
   z.object({ action: z.literal("files-per-series"), eventId, count: int }),
+  z.object({ action: z.literal("file-series"), eventId, count: int }),
   // admin, 0050
   z.object({ action: z.literal("stock-retail"), eventId, box: code, retail: z.boolean() }),
   z.object({ action: z.literal("retail-spare"), eventId, pct: int }),
@@ -170,6 +172,7 @@ const ADMIN_ONLY = new Set<Action>([
   "zones-add",
   "folder-size",
   "files-per-series",
+  "file-series",
   "stock-retail",
   "stock-correct",
   "retail-spare",
@@ -221,6 +224,7 @@ const ACTION_PAGE: Record<Action, ActionRule> = {
   "zones-add": needEdit("inventory"),
   "folder-size": needEdit("inventory"),
   "files-per-series": needEdit("inventory"),
+  "file-series": needEdit("inventory"),
   "stock-retail": needEdit("inventory"),
   "retail-spare": needEdit("inventory"),
   "inbound-list": needEdit("inventory"), // its dry run is the first step of a write
@@ -411,6 +415,8 @@ export async function POST(request: Request) {
       case "folder-size":
         return rpc("kit_bib_folder_size_save", { p_event_id: body.eventId, p_size: body.size, p_admin: email });
 
+      case "file-series":
+        return rpc("kit_file_series_save", { p_event_id: body.eventId, p_n: body.count, p_admin: email });
       case "files-per-series":
         return rpc("kit_files_per_series_save", { p_event_id: body.eventId, p_n: body.count, p_admin: email });
 
@@ -469,17 +475,24 @@ export async function POST(request: Request) {
         const term = body.code.trim().toUpperCase();
         const kind = codeKind(term);
         if (kind === "bib_file") {
-          const [folders, perSeries] = await Promise.all([loadBibFolders(body.eventId), loadFilesPerSeries(body.eventId)]);
-          if (!bibFileOk(term, perSeries)) {
-            return NextResponse.json({ ok: false, message: `${term} isn't a BIB file of this event (${perSeries} files per series)` });
+          const [folders, perSeries, series, boxes] = await Promise.all([
+            loadBibFolders(body.eventId),
+            loadFilesPerSeries(body.eventId),
+            loadFileSeries(body.eventId),
+            loadBibBoxes(body.eventId),
+          ]);
+          if (!bibFileOk(term, perSeries, series)) {
+            return NextResponse.json({ ok: false, message: `${term} isn't a BIB file of this event: files are ${fileRange(perSeries, series)}` });
           }
-          // 0065: a file not filled yet is "empty"; a filled one says what it holds.
+          // 0065: a file not filled yet is "empty"; a filled one says what it holds. 0069: an empty file may already be
+          // in its BIB box (FA in BIB-1 …).
           const f = folders.find((x) => x.code === term);
+          const kept = boxes.find((b) => b.files.includes(term)) ?? null;
           return NextResponse.json({
             ok: true,
             folder: f
               ? { code: f.code, filled: true, holds: f.holds, race: f.race, hero: f.hero, count: f.filled, box: f.box, location: f.location }
-              : { code: term, filled: false, holds: "", race: "", hero: false, count: 0, box: null, location: null },
+              : { code: term, filled: false, holds: "", race: "", hero: false, count: 0, box: kept?.code ?? null, location: kept?.location ?? null },
           });
         }
         if (kind === "bib_box") {

@@ -263,6 +263,18 @@ export async function loadBibFolderSize(eventId: string): Promise<number> {
   return (data as { bib_folder_size?: number } | null)?.bib_folder_size ?? 100;
 }
 
+/** How many series of BIB files (0069, kit_stock_settings.file_series): 5 = FA–FE. 26 (any) with no row or before 0069. */
+export async function loadFileSeries(eventId: string): Promise<number> {
+  const { data, error } = await createServiceClient()
+    .from("kit_stock_settings")
+    .select("file_series")
+    .eq("event_id", eventId)
+    .maybeSingle();
+  // Before 0069 the column is missing: no limit, as then.
+  if (error) return 26;
+  return (data as { file_series?: number } | null)?.file_series ?? 26;
+}
+
 /** BIB files per series (0065, kit_stock_settings.files_per_series): FA-1 … FA-N. 10 with no row or before 0065. */
 export async function loadFilesPerSeries(eventId: string): Promise<number> {
   const { data, error } = await createServiceClient()
@@ -858,7 +870,7 @@ export async function labelFor(eventId: string, kind: PrintKind, ref: string): P
       return z ? zoneLabel({ code: z.code, sizeTag: z.size_tag }) : null;
     }
     case "bib_folder":
-      return bibFileOk(code, await loadFilesPerSeries(eventId)) ? folderLabel(code) : null;
+      return bibFileOk(code, await loadFilesPerSeries(eventId), await loadFileSeries(eventId)) ? folderLabel(code) : null;
     case "bib_box":
       return codeKind(code) === "bib_box" ? bibBoxLabel(code) : null;
     case "order_box":

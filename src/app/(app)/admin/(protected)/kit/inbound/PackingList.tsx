@@ -22,8 +22,8 @@ export default function PackingList({
   eventId: string;
   station: string | null;
   onMade: (jobs: Jobs) => void;
-  /** The boxes just made, for the Create step's made list. */
-  onCodes: (codes: { code: string; retail: boolean }[]) => void;
+  /** The boxes just made, for the Create step's made list (and, 0069, Put away next with what Make said). */
+  onCodes: (codes: { code: string; retail: boolean }[], note?: Alert) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -68,7 +68,7 @@ export default function PackingList({
     }
     onMade(res.print?.ok ? res.print.jobs : []);
     setBanner(madeAlert(res, station));
-    onCodes(res.codes ?? []);
+    onCodes(res.codes ?? [], madeAlert(res, station));
     setRows(null);
     setPreview(null);
     setFileName(null);

@@ -195,7 +195,7 @@ export const TEE_BOX: BoxInfo = {
   qtyLeft: 40,
   status: "stock",
   retail: true,
-  location: "TSHIRT",
+  location: "TSHIRT-M",
 };
 
 /** What the task says to take: T-M needs 57 to be full, T-M-4 holds 40 (0066). */
@@ -215,7 +215,7 @@ export function restockBoard(moment: "tee" | "bib" | "done", raisedAt: string): 
           reports: 1,
           resolvedAt: null,
           system: true,
-          sources: [{ code: PRETEND.teeBox, qty: TEE_BOX.qtyLeft, location: "TSHIRT", open: false, retail: true }],
+          sources: [{ code: PRETEND.teeBox, qty: TEE_BOX.qtyLeft, location: "TSHIRT-M", open: false, retail: true }],
           taken: false,
         },
       ],

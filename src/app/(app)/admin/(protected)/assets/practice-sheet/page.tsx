@@ -38,7 +38,7 @@ const PAGE: Record<SheetPage, { title: string; lead: string; tag: string; how: s
     title: "Practice sheet · Inbound",
     lead: SCAN,
     tag: "Inbound",
-    how: ["Inbound: Fill a file: FA-1 → BIB 42001 → BIB 42100 → BIB-1. Then the new box → TSHIRT.", LAY],
+    how: ["Inbound: Fill a file: FA-1 → BIB 42001 → BIB 42100 → BIB-1. Then the new box → TSHIRT-M.", LAY],
   },
   kits: {
     title: "Practice sheet · Kits",

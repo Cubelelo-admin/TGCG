@@ -12,7 +12,7 @@ import PracticeLabel from "./PracticeLabel";
 /*
  * The inbound practice (docs/v-practice-run-part2-design.md 2.5): eleven steps. Create 3 boxes of 50 T-shirts M (their
  * label drawn on screen); Fill a file (0065, docs/superhero-files-plan.md choice P): FA-1 gets BIBs 42001 to 42100,
- * then goes into BIB box BIB-1; put T-M-1 away at TSHIRT. The kit build moved to the Kits practice (0064, kits.tsx).
+ * then goes into BIB box BIB-1; put T-M-1 away at TSHIRT-M (0069). The kit build moved to the Kits practice (0064, kits.tsx).
  * The real views (InboundViews.tsx, FillView.tsx) with pretend answers: nothing is sent, nothing prints.
  * No print-station picker: choosing one would change this phone's saved station.
  */
@@ -23,7 +23,7 @@ const STATION = "P1";
 const IGNORE = () => undefined;
 
 const NEW_PRETEND: Pretend = { label: "new box T-M-1", code: "PRACTICE-SB-NEW", wrongCode: "PRACTICE-LOC-A" };
-const RACK_PRETEND: Pretend = { label: "TSHIRT", code: "PRACTICE-LOC-A", wrongCode: "TABLEX" };
+const RACK_PRETEND: Pretend = { label: "TSHIRT-M", code: "PRACTICE-LOC-A", wrongCode: "TABLEX" };
 const FILE_PRETEND: Pretend = { label: "file FA-1", code: "PRACTICE-FILE-FA1", wrongCode: "PRACTICE-SB-NEW" };
 const FIRST_PRETEND: Pretend = { label: "BIB 42001", code: "PRACTICE-BIB-42001", wrongCode: "PRACTICE-SB-NEW" };
 const LAST_PRETEND: Pretend = { label: "BIB 42100", code: "PRACTICE-BIB-42100", wrongCode: "PRACTICE-SB-NEW" };
@@ -199,10 +199,10 @@ function lookup(ctx: RunContext<InboundRun>, step: number, code: string): Lookup
 /** Put away's place (step 10). An unknown location keeps the box in hand, as on the real screen. */
 function place(ctx: RunContext<InboundRun>, step: number, box: string, location: string) {
   if (location === PRETEND.rack) {
-    if (step === 10) ctx.next({ banner: { tone: "done", title: `${box} put away at TSHIRT` } });
-    return { ok: true, message: `${box} put away at TSHIRT`, result: "placed" };
+    if (step === 10) ctx.next({ banner: { tone: "done", title: `${box} put away at TSHIRT-M` } });
+    return { ok: true, message: `${box} put away at TSHIRT-M`, result: "placed" };
   }
-  const text = `Unknown location ${location}. Scan the location label (TSHIRT, BIB…).`;
+  const text = `Unknown location ${location}. Scan the location label (TSHIRT-M, BIB…).`;
   ctx.coach(text);
   return { ok: false, message: text };
 }
@@ -297,7 +297,7 @@ export const INBOUND_SCRIPT: Script<InboundRun> = {
     },
     // 10
     {
-      say: () => "Put it at TSHIRT and scan the TSHIRT label",
+      say: () => "Put it at TSHIRT-M and scan the TSHIRT-M label",
       why: () => "…then where it goes. The same two scans move a box later.",
       render: placeScreen(10),
     },

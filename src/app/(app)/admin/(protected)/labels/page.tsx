@@ -7,6 +7,7 @@ import {
   bibBoxLabel,
   folderLabel,
   inventoryReady,
+  loadFileSeries,
   loadFilesPerSeries,
   loadLocations,
   loadWaitingStockBoxes,
@@ -16,7 +17,7 @@ import {
   zoneLabel,
 } from "@/lib/inventory";
 import { deskStackFace, floorBoxFace, pigeonholeFace, sampleLabels } from "@/lib/label-face";
-import { TEE_SIZES, fileSeries, floorTee } from "@/lib/codes";
+import { TEE_SIZES, fileSeries, floorTee, lastSeries } from "@/lib/codes";
 import { Card, EmptyState, Icon, PageHeader, buttonClass } from "@/components/ds";
 import PrintButton from "./PrintButton";
 import A6Label, { A6_LIST_CSS, type DrawnLabel } from "./A6Label";
@@ -38,12 +39,12 @@ const KINDS: { type: string; title: string; note: string; until?: string }[] = [
     title: "Test print",
     note: "One label of each kind with made-up codes (SAMPLE-…): print it on the label printer to check the sizes. Scanning one answers Unknown.",
   },
-  { type: "locations", title: "Locations", note: "Where boxes are kept (TSHIRT, BIB, KIT…)." },
+  { type: "locations", title: "Locations", note: "Where boxes are kept (TSHIRT-M, BIB, KIT…)." },
   { type: "zones", title: "Zones", note: "Where finished order boxes wait (ZA-1, ZB-1…)." },
   {
     type: "folders",
     title: "BIB files",
-    note: "Blank files by series, FA-1 on (series A to F; change them in the address: from=A&to=F). Fill a file on Inbound decides what each holds.",
+    note: "Blank files by series, FA-1 up to the event's last series (change them in the address: from=A&to=E). Fill a file on Inbound decides what each holds.",
   },
   { type: "bibboxes", title: "BIB boxes", note: "BIB-1 to BIB-20 (change the range in the address: from=…&to=…). BIB files go in them." },
   { type: "floorboxes", title: "Expo T-shirt boxes", note: "One per size on the expo floor (T-XS … T-XXXL): pickers take shirts from them." },
@@ -82,8 +83,10 @@ export default async function KitLabelsPage({
     for (const z of await loadZones(event.id)) labels.push(await zoneLabel(z, qr));
   } else if (kind.type === "folders") {
     const letter = (v: string | undefined, d: string) => (v && /^[A-Z]$/i.test(v) ? v.toUpperCase() : d);
+    // 0069: up to the event's last series (FE for tgcg-2026); F when the series are open (26).
+    const series = await loadFileSeries(event.id);
     const a = letter(from, "A");
-    const b = letter(to, "F");
+    const b = letter(to, series < 26 ? lastSeries(series) : "F");
     for (const code of fileSeries(a, b < a ? a : b, await loadFilesPerSeries(event.id))) labels.push(await folderLabel(code, qr));
   } else if (kind.type === "bibboxes") {
     const n = (v: string | undefined, d: number) => (v && /^\d{1,3}$/.test(v) ? Math.min(999, Math.max(1, Number(v))) : d);

@@ -6,6 +6,7 @@ import { Card, EmptyState, PageHeader } from "@/components/ds";
 import {
   inventoryReady,
   loadBibFolderSize,
+  loadFileSeries,
   loadFilesPerSeries,
   loadUnfiled,
   loadBibBoxes,
@@ -107,7 +108,7 @@ async function TabBody({ tab, list, eventId, readOnly }: { tab: TabKey; list: Li
       return <DesksTab eventId={eventId} settings={settings} stock={stock} stations={stations} holes={holes} readOnly={readOnly} />;
     }
     case "storage": {
-      const [ready, locations, zones, folders, bibBoxes, folderSize, perSeries, unfiled] = await Promise.all([
+      const [ready, locations, zones, folders, bibBoxes, folderSize, perSeries, series, unfiled] = await Promise.all([
         inventoryReady(),
         loadLocations(eventId),
         loadZones(eventId),
@@ -115,6 +116,7 @@ async function TabBody({ tab, list, eventId, readOnly }: { tab: TabKey; list: Li
         loadBibBoxes(eventId),
         loadBibFolderSize(eventId),
         loadFilesPerSeries(eventId),
+        loadFileSeries(eventId),
         loadUnfiled(eventId),
       ]);
       if (!ready) return <NotReady />;
@@ -129,6 +131,7 @@ async function TabBody({ tab, list, eventId, readOnly }: { tab: TabKey; list: Li
           bibBoxes={bibBoxes}
           folderSize={folderSize}
           perSeries={perSeries}
+          series={series}
           unfiled={unfiled}
         />
       );

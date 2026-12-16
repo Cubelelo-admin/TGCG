@@ -25,7 +25,8 @@ export type FillStep = "file" | "first" | "last" | "count" | "box";
 type Step = FillStep;
 
 /** The file in hand: its code and what it held when scanned ("empty", or "BIB 42001–42100 · 87"). */
-type Held = { code: string; was: string };
+/** The file in hand; box = the BIB box it is kept in (0069: FA in BIB-1 …), confirmed by the box scan. */
+type Held = { code: string; was: string; box?: string | null };
 
 export default function FillView({
   wide,
@@ -92,7 +93,7 @@ export default function FillView({
     }
     const f = res.folder;
     const was = f.filled ? `${f.holds} · ${f.count}` : "empty";
-    setHeld({ code: f.code, was });
+    setHeld({ code: f.code, was, box: f.box });
     setFirst(null);
     setHeroQr(null);
     setCount("");
@@ -142,16 +143,27 @@ export default function FillView({
     if (step === "box") {
       if (kind !== "bib_box") {
         buzzFor(false);
-        setBanner({ tone: "error", title: `${held.code} goes into a BIB box`, text: "Scan its BIB-… label, or tap Not now." });
+        setBanner({
+          tone: "error",
+          title: `${held.code} goes into ${held.box ?? "a BIB box"}`,
+          text: held.box ? `Scan the ${held.box} label, or tap Not now.` : "Scan its BIB-… label, or tap Not now.",
+        });
+        return false;
+      }
+      // 0069: a file kept in a box goes back into that box: another box is the wrong one.
+      if (held.box && v !== held.box) {
+        buzzFor(false);
+        setBanner({ tone: "error", title: `${held.code} belongs in ${held.box}, not ${v}`, text: `Put it back in ${held.box} and scan ${held.box}.` });
         return false;
       }
       setBusy(true);
       const res = await place(held.code, v);
       setBusy(false);
       buzzFor(res.ok);
-      setBanner(alertFrom(res.ok, res.message ?? (res.ok ? "Done" : "Try again")));
+      const back = res.ok && res.result === "same" && held.box ? `${held.code} is back in ${held.box}` : null;
+      setBanner(back ? { tone: "done", title: back } : alertFrom(res.ok, res.message ?? (res.ok ? "Done" : "Try again")));
       if (!res.ok) return false;
-      noteDone(res.message ?? `${held.code} put into ${v}`);
+      noteDone(back ?? res.message ?? `${held.code} put into ${v}`);
       if (res.result !== "same") onChanged();
       reset();
       return true;
@@ -224,6 +236,11 @@ export default function FillView({
       <>
         How many SUPERHERO BIBs went into <span className="whitespace-nowrap">{held?.code}</span>?
       </>
+    ) : held?.box ? (
+      <>
+        Put <span className="whitespace-nowrap">{held.code}</span> back in <span className="whitespace-nowrap">{held.box}</span>, scan{" "}
+        <span className="whitespace-nowrap">{held.box}</span>
+      </>
     ) : (
       <>
         Now scan the BIB box for <span className="whitespace-nowrap">{held?.code}</span>
@@ -268,7 +285,9 @@ export default function FillView({
                 ? "First BIB (or the SUPERHERO QR)"
                 : step === "last"
                   ? "Last BIB"
-                  : "BIB box label (BIB-…)"
+                  : held?.box
+                    ? `BIB box label (${held.box})`
+                    : "BIB box label (BIB-…)"
           }
           onScan={onScan}
           disabled={busy}

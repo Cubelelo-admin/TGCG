@@ -131,7 +131,7 @@ export const RESTOCK_SCRIPT: Script<RestockRun> = {
   steps: [
     // 1: the chime on entry (choice H)
     {
-      say: () => `Your task: refill ${TEE_FLOOR.code}. Fetch ${PRETEND.teeBox} from TSHIRT and scan it`,
+      say: () => `Your task: refill ${TEE_FLOOR.code}. Fetch ${PRETEND.teeBox} from TSHIRT-M and scan it`,
       why: () => "One task at a time. It names the box to take from: the newest in, or one already open.",
       chime: true,
       tick: true,

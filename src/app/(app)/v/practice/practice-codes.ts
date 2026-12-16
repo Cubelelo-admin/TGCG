@@ -28,11 +28,11 @@ export const PRETEND = {
   box1: "CB-901",
   box2: "CB-902",
   handoverCode: "482913",
-  /** Restock (Part 2): bin T-M is low; it is refilled from this stock box at TSHIRT. */
+  /** Restock (Part 2): bin T-M is low; it is refilled from this stock box at TSHIRT-M. */
   teeBox: "T-M-4",
-  /** Inbound (Part 2): the first new box and the TSHIRT location. */
+  /** Inbound (Part 2): the first new box and its location, TSHIRT-M (0069). */
   newBox: "T-M-1",
-  rack: "TSHIRT",
+  rack: "TSHIRT-M",
   /** Inbound (0065): Fill a file: file FA-1 gets BIBs 42001 to 42100, then goes into BIB box BIB-1. */
   file: "FA-1",
   fileFirst: "42001",
@@ -175,9 +175,9 @@ export const PRACTICE_CODES: readonly PracticeCode[] = [
     code: "PRACTICE-LOC-A",
     stands: PRETEND.rack,
     kind: "Location",
-    name: "TSHIRT",
+    name: "TSHIRT-M",
     use: "Inbound: scan it after the box.",
-    pretendLabel: "TSHIRT",
+    pretendLabel: "TSHIRT-M",
     wrong: "TABLEX",
     sheet: ["inbound"],
   },
