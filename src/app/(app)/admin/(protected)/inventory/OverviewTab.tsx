@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button, Card, EmptyState, Icon, KpiCard, StatusPill, TextField, buttonClass, type StatusTone } from "@/components/ds";
 import type { StockLine } from "@/lib/inventory";
 import { ITEM_NAME, fmt, retailState, type RetailBoard, type RetailStateKind } from "@/lib/inventory-shared";
 import { ResultBanner } from "../kit/ScanInput";
+import { usePoll } from "../kit/expo-client";
 import { inventoryHref, type TabKey } from "./tabs";
 import { int, useAction } from "./useAction";
 import { NEED_0046, NEED_0050, PlainTable, TD } from "./ui";
@@ -34,6 +36,9 @@ export default function OverviewTab({
   stock: StockLine[];
 }) {
   const { kits, low, waiting, learn } = figures;
+  // Volunteers make and put away boxes on their phones: the figures reload every 30 s while the tab is in front.
+  const router = useRouter();
+  usePoll(async () => router.refresh(), 30_000);
   const lowCodes = low.codes.slice(0, 6).join(", ") + (low.codes.length > 6 ? ` +${low.codes.length - 6}` : "");
   return (
     <div className="flex flex-col gap-4">

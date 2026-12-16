@@ -438,6 +438,17 @@ export async function loadBibBoxes(eventId: string): Promise<BibBox[]> {
 /* ------------------------------------------------------------ stock boxes */
 
 /** A put-away stock box at a location that isn't its own (0070): switched Retail ↔ Corporate after put away. */
+/** A stock box made and not put away yet, and the location it goes to (null: any). */
+export interface NotPutAway {
+  code: string;
+  home: string | null;
+}
+
+/** Every stock box not put away yet, made on any phone, in code order (Put away lists them so none is forgotten). */
+export async function loadNotPutAway(eventId: string): Promise<NotPutAway[]> {
+  return (await loadWaitingStockBoxes(eventId)).map((b) => ({ code: b.code, home: itemHome(b.item, b.size, b.retail) }));
+}
+
 export interface ToMove {
   code: string;
   /** Where it is now. */

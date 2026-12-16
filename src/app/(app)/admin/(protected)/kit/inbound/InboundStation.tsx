@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button, Card, EmptyState, Icon, SegmentedControl, StatusPill, TextField } from "@/components/ds";
-import type { InvItemSetup, InvLocation, StockBoxDetail, StockLine, ToMove } from "@/lib/inventory";
+import type { InvItemSetup, InvLocation, NotPutAway, StockBoxDetail, StockLine, ToMove } from "@/lib/inventory";
 import { ITEM_NAME, type InboundAnswer, type RetailBoard } from "@/lib/inventory-shared";
 import ScanInput, { ResultBanner, alertFrom, type Alert } from "../ScanInput";
 import PrintPicker from "../print/PrintPicker";
@@ -39,6 +39,8 @@ interface InboundBoard {
   retail: RetailBoard | null;
   /** 0070: put-away boxes at a location that isn't theirs any more (switched Retail ↔ Corporate). */
   toMove?: ToMove[];
+  /** Every stock box not put away yet, from any phone (Put away lists them, so none is forgotten). */
+  waiting?: NotPutAway[];
 }
 
 const MIGRATION_NOTE = "Run migration 0046 first: the inventory tables aren't in the database yet.";
@@ -217,6 +219,7 @@ export default function InboundStation({
           onPlaced={() => void refresh()}
           queue={queue}
           toMove={board.toMove ?? []}
+          waiting={board.waiting ?? []}
           startBanner={queueNote}
           onQueued={(code) => {
             setQueueNote(null);

@@ -16,6 +16,7 @@ import {
   loadKitBuild,
   loadKitCanMake,
   loadLocations,
+  loadNotPutAway,
   loadPrintJobs,
   loadPrintStations,
   loadRetailBoard,
@@ -422,15 +423,16 @@ export async function POST(request: Request) {
         return rpc("kit_files_per_series_save", { p_event_id: body.eventId, p_n: body.count, p_admin: email });
 
       case "inbound-board": {
-        const [ready, items, locations, stock, retail, toMove] = await Promise.all([
+        const [ready, items, locations, stock, retail, toMove, waiting] = await Promise.all([
           inventoryReady(),
           loadInvItems(body.eventId),
           loadLocations(body.eventId),
           loadStockSummary(body.eventId),
           loadRetailBoard(body.eventId),
           loadToMove(body.eventId),
+          loadNotPutAway(body.eventId),
         ]);
-        return NextResponse.json({ ok: true, board: { ready, items, locations, stock, retail, toMove } });
+        return NextResponse.json({ ok: true, board: { ready, items, locations, stock, retail, toMove, waiting } });
       }
 
       case "retail-board":

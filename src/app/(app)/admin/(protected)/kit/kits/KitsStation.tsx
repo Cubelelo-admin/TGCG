@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button, Card, EmptyState, Icon, SegmentedControl } from "@/components/ds";
-import type { InvItemSetup } from "@/lib/inventory";
+import type { InvItemSetup, NotPutAway } from "@/lib/inventory";
 import type { RetailBoard } from "@/lib/inventory-shared";
 import { alertFrom, type Alert } from "../ScanInput";
 import PrintPicker from "../print/PrintPicker";
@@ -17,6 +17,8 @@ interface KitsBoard {
   ready: boolean;
   items: InvItemSetup[];
   retail: RetailBoard | null;
+  /** Stock boxes not put away yet (Put away lists the kit boxes among them). */
+  waiting?: NotPutAway[];
 }
 
 type Step = "kits" | "place";
@@ -116,6 +118,7 @@ export default function KitsStation({ eventId, isAdmin = false }: { eventId: str
           key="place"
           kitsOnly
           wide={false}
+          waiting={board.waiting ?? []}
           station={station}
           ensureStation={ensure}
           onReprint={reprint}

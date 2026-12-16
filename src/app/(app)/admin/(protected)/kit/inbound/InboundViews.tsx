@@ -500,12 +500,15 @@ export function PlaceView({
   onFill,
   queue = [],
   toMove = [],
+  waiting = [],
   onQueued,
   onClearQueue,
   startBanner = null,
 }: {
   /** 0070: put-away boxes whose location changed (switched Retail ↔ Corporate): the same two scans move each. */
   toMove?: { code: string; at: string; home: string }[];
+  /** Every stock box not put away yet, made on any phone: listed so none is forgotten (a new Make boxes replaces the queue). */
+  waiting?: { code: string; home: string | null }[];
   /** 0069: what Make boxes said (made, labels printing or not), shown when Put away opens after it. */
   startBanner?: Alert | null;
   /** 0069: the boxes just made at Create, each with its location, put away one after another. */
@@ -541,6 +544,8 @@ export function PlaceView({
   const [unfilled, setUnfilled] = useState<string | null>(null);
   // Reprint a label: the scan reprints instead of putting away, until Back.
   const [reprinting, setReprinting] = useState(false);
+  // Boxes put away from here: off the Not put away list at once (the board catches up on its refresh).
+  const [placed, setPlaced] = useState<string[]>([]);
 
   /** The first scan of a put-away: true = the box or folder is in hand (beep). */
   async function hold(code: string): Promise<boolean> {
@@ -610,6 +615,7 @@ export function PlaceView({
     if (!res.ok && /^Unknown location|goes into a BIB box| goes to | belongs in /.test(msg)) return false;
     setHeld(null);
     if (res.ok && onQueued && queue.some((q) => q.code === box)) onQueued(box);
+    if (res.ok) setPlaced((p) => [...p, box]);
     if (res.ok) {
       setDone((d) => [{ key: Date.now(), text: msg }, ...d].slice(0, 8));
       if (res.result !== "same") onPlaced();
@@ -660,8 +666,12 @@ export function PlaceView({
   }
 
   // 0069: the next box just made, and how far the list is.
-  const next = queue.find((q) => !q.done) ?? null;
+  const queued = queue.find((q) => !q.done) ?? null;
   const queuedDone = queue.filter((q) => q.done).length;
+  // Boxes not put away yet that aren't in the list just made (made earlier, or on another phone): the next one when the
+  // list is done, so a box made and left is never forgotten.
+  const left = waiting.filter((w) => !placed.includes(w.code) && !queue.some((q) => q.code === w.code) && (!kitsOnly || isKitBox(w.code)));
+  const next = queued ?? left[0] ?? null;
 
   // The Now card (docs/volunteer-now-card-design.md 3, Inbound): the scan, and which of the two it is.
   const scan = (
@@ -669,7 +679,7 @@ export function PlaceView({
       label={
         reprinting
           ? "Reprint a label"
-          : `Put away · ${held ? 2 : 1} of 2${next ? ` · box ${queuedDone + 1} of ${queue.length}` : ""}`
+          : `Put away · ${held ? 2 : 1} of 2${queued ? ` · box ${queuedDone + 1} of ${queue.length}` : ""}`
       }
       title={
         reprinting ? (
@@ -821,6 +831,24 @@ export function PlaceView({
     </Card>
   );
 
+  // Every other box made and not put away yet, from any phone.
+  const waitingCard = left.length > 0 && (
+    <Card title={`Not put away · ${left.length}`}>
+      <p className="-mt-2 mb-3 text-14 text-ink-tertiary">
+        Made{queue.length > 0 ? " earlier" : ""} and not put away yet. Scan each box, then its location.
+      </p>
+      <ul className="divide-y divide-line-secondary">
+        {left.map((w) => (
+          <li key={w.code} className="flex items-center gap-3 py-2">
+            <span className="text-16 font-semibold text-ink">{w.code}</span>
+            <span className="text-14 text-ink-tertiary">→ {w.home ?? "any location"}</span>
+            <span className="ml-auto">{w.code === next?.code && <StatusPill tone="pending">Next</StatusPill>}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+
   // 0069: the boxes just made, each with its location, ticked as they are put away.
   const queueCard = queue.length > 0 && (
     <Card
@@ -828,13 +856,13 @@ export function PlaceView({
       actions={
         onClearQueue && (
           <Button size="sm" onClick={onClearQueue}>
-            {next ? "Clear list" : "Done"}
+            {queued ? "Clear list" : "Done"}
           </Button>
         )
       }
     >
       <p className="-mt-2 mb-3 text-14 text-ink-tertiary">
-        {next ? "Stick a label on each box, then put each one away at its location." : "All put away."}
+        {queued ? "Stick a label on each box, then put each one away at its location." : "All put away."}
       </p>
       <ul className="divide-y divide-line-secondary">
         {queue.map((q) => (
@@ -844,7 +872,7 @@ export function PlaceView({
             <span className="ml-auto">
               {q.done ? (
                 <StatusPill tone="active">Put away</StatusPill>
-              ) : q.code === next?.code ? (
+              ) : q.code === queued?.code ? (
                 <StatusPill tone="pending">Next</StatusPill>
               ) : null}
             </span>
@@ -865,6 +893,7 @@ export function PlaceView({
       <div className="flex flex-col gap-4">
         {main}
         {queueCard}
+        {waitingCard}
         {moveCard}
         {doneCard}
       </div>
@@ -875,6 +904,7 @@ export function PlaceView({
       {main}
       <div className="flex flex-col gap-4">
         {queueCard}
+        {waitingCard}
         {moveCard}
         {doneCard}
       </div>
