@@ -37,6 +37,8 @@ const nextConfig: NextConfig = {
       { source: "/race-information", destination: "/raipur/race-info", permanent: false },
       { source: "/gallery", destination: "/raipur/gallery", permanent: false },
       { source: "/faq", destination: "/raipur/rules#faq", permanent: false },
+      // A short link already shared with runners: the Raipur course map (16 Dec).
+      { source: "/p/108811b", destination: "/raipur/course-map", permanent: false },
     ];
   },
 };
