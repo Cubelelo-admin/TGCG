@@ -18,9 +18,11 @@ const CHROME_TARGET =
 
 /**
  * Chrome's print() waits while its print dialog is open; with --kiosk-printing it returns at once. A label whose
- * print() took longer than this was printed through the dialog (15 Dec): the station says so.
+ * print() took longer than this probably went through the dialog (15 Dec). A busy printer can hold one silent label
+ * that long too (16 Dec: 60 in a row), so the station says so only after DIALOG_RUN slow labels in a row.
  */
-const DIALOG_MS = 2500;
+const DIALOG_MS = 4000;
+const DIALOG_RUN = 2;
 
 /**
  * TGCG-Print.bat (15 Dec): starts Chrome for silent printing, wherever Chrome is installed, on this site's /v. Its
@@ -156,7 +158,12 @@ function Station({ eventId, name, onRename }: { eventId: string; name: string; o
   const [recent, setRecent] = useState<PrintJobInfo[]>([]);
   // The last label went through Chrome's print dialog: this Chrome wasn't started for silent printing.
   const [dialog, setDialog] = useState(false);
-  const seen = (ms: number) => setDialog(ms > DIALOG_MS);
+  // Slow labels in a row; a quick one resets it and clears the warning.
+  const slow = useRef(0);
+  const seen = (ms: number) => {
+    slow.current = ms > DIALOG_MS ? slow.current + 1 : 0;
+    setDialog(slow.current >= DIALOG_RUN);
+  };
 
   function keep(res: TakeReply) {
     if (typeof res.today === "number") setToday(res.today);
