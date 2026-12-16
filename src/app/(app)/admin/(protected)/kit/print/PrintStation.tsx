@@ -16,6 +16,37 @@ const BURST = 20;
 const CHROME_TARGET =
   '"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --kiosk-printing --user-data-dir=C:\\tgcg-print --app=https://www.tgcg.run/v';
 
+/**
+ * Chrome's print() waits while its print dialog is open; with --kiosk-printing it returns at once. A label whose
+ * print() took longer than this was printed through the dialog (15 Dec): the station says so.
+ */
+const DIALOG_MS = 2500;
+
+/**
+ * TGCG-Print.bat (15 Dec): starts Chrome for silent printing, wherever Chrome is installed, on this site's /v. Its
+ * own profile folder makes the flag work even with another Chrome open. Windows line ends.
+ */
+function launcherBat(origin: string): string {
+  return [
+    "@echo off",
+    "rem TGCG print station: Chrome prints every label straight to the default printer, with no dialog.",
+    'set "CH=%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe"',
+    'if not exist "%CH%" set "CH=%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe"',
+    'if not exist "%CH%" set "CH=%LocalAppData%\\Google\\Chrome\\Application\\chrome.exe"',
+    `start "" "%CH%" --kiosk-printing --user-data-dir="%SystemDrive%\\tgcg-print" --app=${origin}/v`,
+    "",
+  ].join("\r\n");
+}
+
+function downloadLauncher() {
+  const url = URL.createObjectURL(new Blob([launcherBat(window.location.origin)], { type: "application/octet-stream" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "TGCG-Print.bat";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 type TakeReply = {
   job?: { id: string; kind: string; ref: string } | null;
   label?: LabelData;
@@ -26,9 +57,9 @@ type TakeReply = {
 /**
  * Prints one label on the default printer: draws the A6 label into a hidden iframe whose page is 4 × 6 inches,
  * waits for its QR, then calls the iframe's print(). Chrome started with --kiosk-printing prints with no dialog;
- * without it the print dialog opens (Save as PDF works for a check).
+ * without it the print dialog opens (Save as PDF works for a check). Returns how long print() took, in ms.
  */
-async function printLabel(frame: HTMLIFrameElement, label: LabelData) {
+async function printLabel(frame: HTMLIFrameElement, label: LabelData): Promise<number> {
   const doc = frame.contentDocument;
   const win = frame.contentWindow;
   if (!doc || !win) throw new Error("No print frame");
@@ -48,7 +79,9 @@ async function printLabel(frame: HTMLIFrameElement, label: LabelData) {
       });
     }
     win.focus();
+    const start = performance.now();
     win.print();
+    return performance.now() - start;
   } finally {
     root.unmount();
   }
@@ -121,6 +154,9 @@ function Station({ eventId, name, onRename }: { eventId: string; name: string; o
   const [problem, setProblem] = useState<string | null>(null);
   const [today, setToday] = useState<number | null>(null);
   const [recent, setRecent] = useState<PrintJobInfo[]>([]);
+  // The last label went through Chrome's print dialog: this Chrome wasn't started for silent printing.
+  const [dialog, setDialog] = useState(false);
+  const seen = (ms: number) => setDialog(ms > DIALOG_MS);
 
   function keep(res: TakeReply) {
     if (typeof res.today === "number") setToday(res.today);
@@ -146,7 +182,7 @@ function Station({ eventId, name, onRename }: { eventId: string; name: string; o
         if (!res.job || !res.label) return;
         setPrinting(res.job.ref);
         try {
-          await printLabel(frame.current, res.label);
+          seen(await printLabel(frame.current, res.label));
         } catch (err) {
           // Not marked printed: after 60 s the job goes back to waiting and prints again.
           console.error("print failed", err);
@@ -178,13 +214,14 @@ function Station({ eventId, name, onRename }: { eventId: string; name: string; o
     try {
       const QRCode = (await import("qrcode")).default;
       const code = `TEST-${name}`;
-      await printLabel(frame.current, {
+      const ms = await printLabel(frame.current, {
         code,
         kind: "location",
         title: "Test print",
         lines: [`Print station ${name}`, new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })],
         qr: await QRCode.toDataURL(code, { margin: 1, width: 600, errorCorrectionLevel: "M" }),
       });
+      seen(ms);
     } catch (err) {
       console.error("test print failed", err);
       setProblem("Couldn't print the test label");
@@ -240,6 +277,25 @@ function Station({ eventId, name, onRename }: { eventId: string; name: string; o
         </p>
       </Card>
 
+      {dialog && (
+        <div role="alert" className="rounded-12 bg-tint-orange p-5 text-on-tint-orange">
+          <div className="flex items-start gap-3">
+            <Icon name="warning" size={28} className="shrink-0" />
+            <div className="min-w-0">
+              <p className="text-20 font-semibold leading-tight">Chrome is asking before every label</p>
+              <p className="mt-1 text-14">
+                This window wasn&apos;t started for silent printing, so each label waits for someone to press Print. Close every
+                window of this Chrome, then start it again with the TGCG Print launcher: labels then print by themselves.
+              </p>
+              <Button variant="dark" className="mt-3" onClick={downloadLauncher}>
+                <Icon name="download" size={16} />
+                Download TGCG Print launcher
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <Card title="Last printed">
         {recent.length === 0 ? (
           <EmptyState title="Nothing printed yet." />
@@ -277,14 +333,37 @@ function SetupHelp() {
       <ol className="mt-3 list-decimal space-y-2 pl-5 text-14 text-ink-secondary">
         <li>Make the A6 label printer the Windows default printer, with 4 × 6 inch paper.</li>
         <li>
-          Make a desktop shortcut whose target is:
+          <Button size="sm" variant="dark" onClick={downloadLauncher}>
+            <Icon name="download" size={16} />
+            Download TGCG Print launcher
+          </Button>
+          <span className="mt-1 block">
+            Save TGCG-Print.bat on the desktop and double-click it to start the station. If Chrome asks, keep the file. It
+            opens Chrome for silent printing wherever Chrome is installed.
+          </span>
+        </li>
+        <li>
+          Or make a desktop shortcut whose target is:
           <code className="mt-1 block break-all rounded-4 bg-surface-tertiary px-2 py-1.5 font-mono text-12 text-ink">{CHROME_TARGET}</code>
           Its own <span className="font-mono">--user-data-dir</span> makes the flag work even when another Chrome window is open.
         </li>
-        <li>Start Chrome from that shortcut and sign in once with the print volunteer&apos;s user ID and PIN.</li>
+        <li>
+          Using the installed TGCG Crew app instead (as the returns bench does)? Right-click its desktop shortcut, Properties,
+          and add <span className="font-semibold"> --kiosk-printing</span> at the end of Target, after the{" "}
+          <span className="font-semibold">--app-id=…</span> part. Start the app only from that shortcut.
+        </li>
+        <li>
+          Close every Chrome window started any other way: the first Chrome started decides whether the flag is on. Then start
+          it from the launcher (or the shortcut) and sign in once with the print volunteer&apos;s user ID and PIN.
+        </li>
+        <li>
+          To check: in that window press Ctrl+N and open <span className="font-semibold">chrome://version</span>; its Command Line
+          must show{" "}
+          <span className="font-semibold">--kiosk-printing</span>.
+        </li>
         <li>
           Press <span className="font-semibold">Test print</span>: it must print with no dialog. A dialog means Chrome wasn&apos;t started from the
-          shortcut.
+          launcher or the shortcut; the station then warns on every label.
         </li>
       </ol>
     </details>
