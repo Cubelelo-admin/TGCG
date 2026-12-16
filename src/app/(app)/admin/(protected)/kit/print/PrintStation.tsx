@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { Button, Card, EmptyState, Icon, StatusPill, TextField } from "@/components/ds";
 import type { PrintJobInfo } from "@/lib/inventory";
 import { PRINT_KIND_NAME, STATION_NAME, type LabelData } from "@/lib/inventory-shared";
-import A6Label, { A6_PAGE_CSS } from "../../labels/A6Label";
+import WideLabel, { LABEL_PAGE_CSS } from "../../labels/WideLabel";
 import { clock, postInventory, usePrintName } from "../inventory-client";
 import { usePoll } from "../expo-client";
 
@@ -57,7 +57,8 @@ type TakeReply = {
 };
 
 /**
- * Prints one label on the default printer: draws the A6 label into a hidden iframe whose page is 4 × 6 inches,
+ * Prints one label on the default printer: draws the landscape label (16 Dec) into a hidden iframe whose page is
+ * 4 × 6 inches, turned to fit it,
  * waits for its QR, then calls the iframe's print(). Chrome started with --kiosk-printing prints with no dialog;
  * without it the print dialog opens (Save as PDF works for a check). Returns how long print() took, in ms.
  */
@@ -66,11 +67,11 @@ async function printLabel(frame: HTMLIFrameElement, label: LabelData): Promise<n
   const win = frame.contentWindow;
   if (!doc || !win) throw new Error("No print frame");
   doc.open();
-  doc.write(`<!doctype html><html><head><title>${label.code}</title><style>${A6_PAGE_CSS}</style></head><body><div id="label"></div></body></html>`);
+  doc.write(`<!doctype html><html><head><title>${label.code}</title><style>${LABEL_PAGE_CSS}</style></head><body><div id="label"></div></body></html>`);
   doc.close();
   const root = createRoot(doc.getElementById("label")!);
   try {
-    flushSync(() => root.render(<A6Label label={label} />));
+    flushSync(() => root.render(<WideLabel label={label} />));
     const img = doc.querySelector("img");
     if (img && !img.complete) {
       await new Promise<void>((resolve) => {
@@ -338,7 +339,7 @@ function SetupHelp() {
     <details className="rounded-8 bg-white p-5 shadow-card">
       <summary className="cursor-pointer text-16 font-semibold text-ink">Set up this laptop (once)</summary>
       <ol className="mt-3 list-decimal space-y-2 pl-5 text-14 text-ink-secondary">
-        <li>Make the A6 label printer the Windows default printer, with 4 × 6 inch paper.</li>
+        <li>Make the 4 × 6 label printer the Windows default printer, with 4 × 6 inch paper (portrait: labels print turned, landscape).</li>
         <li>
           <Button size="sm" variant="dark" onClick={downloadLauncher}>
             <Icon name="download" size={16} />

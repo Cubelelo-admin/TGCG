@@ -60,7 +60,7 @@ export function InventoryPrintPicker() {
   return <PrintPicker eventId={eventId} jobs={print.jobs} now={print.now} compact />;
 }
 
-/** Print N labels (to the station) / A4 sheet / A6 labels, for one label kind. type: the Labels page's ?type=. */
+/** Print N labels (to the station) / A4 sheet / 4 × 6 labels (BIB files: the spine sheet), for one label kind. type: the Labels page's ?type=. */
 export function PrintActions({
   kind,
   type,
@@ -92,9 +92,15 @@ export function PrintActions({
       <Link href={`/admin/labels?type=${type}&format=a4`} className={buttonClass({ variant: "outline", size: "sm" })}>
         A4 sheet
       </Link>
-      <Link href={`/admin/labels?type=${type}&format=a6`} className={buttonClass({ variant: "outline", size: "sm" })}>
-        A6 labels
-      </Link>
+      {type === "folders" ? (
+        <a href="/api/admin/labels/spines" download className={buttonClass({ variant: "outline", size: "sm" })}>
+          Spine sheet (PDF)
+        </a>
+      ) : (
+        <Link href={`/admin/labels?type=${type}&format=qr`} className={buttonClass({ variant: "outline", size: "sm" })}>
+          4 × 6 labels
+        </Link>
+      )}
     </>
   );
 }

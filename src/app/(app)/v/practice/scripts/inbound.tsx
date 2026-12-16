@@ -106,7 +106,7 @@ function createScreen(step: 1 | 2 | 3) {
             <div className="flex flex-col items-center gap-3">
               <PracticeLabel
                 code={PRETEND.newBox}
-                face={stockBoxFace({ code: PRETEND.newBox, item: "tshirt", itemName: "T-shirt", size: "M", qty: 50, retail: true, supplierRef: null, buildCode: null })}
+                face={stockBoxFace({ code: PRETEND.newBox, item: "tshirt", itemName: "T-shirt", size: "M", retail: true, supplierRef: null, buildCode: null })}
                 qrText={NEW_PRETEND.code}
               />
               <p className="text-14 text-ink-tertiary">In the real app this prints on {STATION}.</p>

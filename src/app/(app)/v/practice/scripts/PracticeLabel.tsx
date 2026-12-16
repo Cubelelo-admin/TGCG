@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import type { LabelFace } from "@/lib/label-face";
-import A6Label from "../../../admin/(protected)/labels/A6Label";
+import WideLabel from "../../../admin/(protected)/labels/WideLabel";
 
 /**
- * Inbound step 2: a stock box label as the print station prints it (the real A6Label), drawn at 70 % on the phone.
+ * Inbound step 2: a stock box label as the print station prints it (the real WideLabel, landscape), drawn at 55 % on the phone.
  * Its QR carries the practice code, not the box code, so the screen can't be scanned at a real station (choice R).
  */
 export default function PracticeLabel({ code, face, qrText }: { code: string; face: LabelFace; qrText: string }) {
@@ -23,9 +23,9 @@ export default function PracticeLabel({ code, face, qrText }: { code: string; fa
     };
   }, [qrText]);
   return (
-    <div className="h-[403px] w-[269px] overflow-hidden rounded-8 border border-line bg-white">
-      <div className="origin-top-left scale-[0.7]">
-        {qr ? <A6Label label={{ code, title: face.hero.join(" "), lines: face.foot, face, qr }} /> : <div className="h-[6in] w-[4in]" />}
+    <div className="h-[211px] w-[317px] overflow-hidden rounded-8 border border-line bg-white">
+      <div className="origin-top-left scale-[0.55]">
+        {qr ? <WideLabel label={{ code, title: face.hero.join(" "), lines: face.foot, face, qr }} /> : <div className="h-[4in] w-[6in]" />}
       </div>
     </div>
   );

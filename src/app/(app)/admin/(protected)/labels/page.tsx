@@ -7,6 +7,7 @@ import {
   bibBoxLabel,
   folderLabel,
   inventoryReady,
+  loadBibBoxes,
   loadFileSeries,
   loadFilesPerSeries,
   loadLocations,
@@ -20,10 +21,14 @@ import { deskStackFace, floorBoxFace, pigeonholeFace, sampleLabels } from "@/lib
 import { TEE_SIZES, fileSeries, floorTee, lastSeries } from "@/lib/codes";
 import { Card, EmptyState, Icon, PageHeader, buttonClass } from "@/components/ds";
 import PrintButton from "./PrintButton";
-import A6Label, { A6_LIST_CSS, type DrawnLabel } from "./A6Label";
+import WideLabel, { LABEL_LIST_CSS, LABEL_PAGE_CSS, type DrawnLabel } from "./WideLabel";
 import { ViewTitle } from "../view-only";
 
-type Format = "a4" | "a6";
+/** a4: a sticker sheet. qr / code: 4 × 6 labels, landscape (16 Dec): the QR with its words, or the code alone. */
+type Format = "a4" | "qr" | "code";
+
+const FORMAT_NAME: Record<Format, string> = { a4: "A4 sheet", qr: "4 × 6, QR + code", code: "4 × 6, code only" };
+const ALL: Format[] = ["a4", "qr", "code"];
 
 /**
  * The label kinds (0046, plan Task 9). Part 1 removes the per-runner expo bag labels (choice C). Group boxes went in
@@ -31,31 +36,50 @@ type Format = "a4" | "a6";
  * size bins (pickers scan the shirt's QR) and cartons (refills come from stock boxes) go; desk kit stacks (BAG-A) print
  * one per desk. 0063: short codes (T-XS-1, FA-1, TSHIRT, ZA-1, A-1, A-0), BIB files, BIB boxes (BIB-1 on, a run from /
  * to) and the T-shirt boxes on the expo floor (T-XS …). 0065: BIB files print blank by series (from / to letters,
- * default A–F, files per series from Inventory → Storage); the desk SUPERHERO stacks (KID-A) go.
+ * default A–F, files per series from Inventory → Storage); the desk SUPERHERO stacks (KID-A) go. 16 Dec: 4 × 6 labels are
+ * landscape, with or without the QR (stock boxes: with it only); BIB files print as spine strips (a PDF) instead.
  */
-const KINDS: { type: string; title: string; note: string; until?: string }[] = [
+const KINDS: { type: string; title: string; note: string; formats: Format[]; until?: string }[] = [
   {
     type: "samples",
     title: "Test print",
     note: "One label of each kind with made-up codes (SAMPLE-…): print it on the label printer to check the sizes. Scanning one answers Unknown.",
+    formats: ALL,
   },
-  { type: "locations", title: "Locations", note: "Where boxes are kept (TSHIRT-M, BIB, KIT…)." },
-  { type: "zones", title: "Zones", note: "Where finished order boxes wait (ZA-1, ZB-1…)." },
+  { type: "locations", title: "Locations", note: "Where boxes are kept (TSHIRT-M, BIB, KIT…).", formats: ALL },
+  { type: "zones", title: "Zones", note: "Where finished order boxes wait (ZA-1, ZB-1…).", formats: ALL },
   {
     type: "folders",
     title: "BIB files",
-    note: "Blank files by series, FA-1 up to the event's last series (change them in the address: from=A&to=E). Fill a file on Inbound decides what each holds.",
+    note: "Blank files by series, FA-1 up to the event's last series (change them in the address: from=A&to=E). The spine sheet is a PDF for the print shop: 12 × 18 in, 6 strips a sheet, a colour per series. Fill a file on Inbound decides what each holds.",
+    formats: ["a4"],
   },
-  { type: "bibboxes", title: "BIB boxes", note: "BIB-1 to BIB-20 (change the range in the address: from=…&to=…). BIB files go in them." },
-  { type: "floorboxes", title: "Expo T-shirt boxes", note: "One per size on the expo floor (T-XS … T-XXXL): pickers take shirts from them." },
-  { type: "stockboxes", title: "Stock boxes", note: "The ones not put away yet (T-XS-1, BG-1…). New boxes print at the print station." },
-  { type: "crates", title: "Pigeonholes", note: "Per desk, as set up on Inventory → Desks (A-1, A-2…)." },
-  { type: "stacks", title: "Desk kit stacks", note: "One per desk (A-0): scanned per kit at handover and at restock." },
+  { type: "bibboxes", title: "BIB boxes", note: "BIB-1 to BIB-20 (change the range in the address: from=…&to=…). BIB files go in them.", formats: ALL },
+  {
+    type: "floorboxes",
+    title: "Expo T-shirt boxes",
+    note: "One per size on the expo floor (T-XS … T-XXXL): pickers take shirts from them.",
+    formats: ALL,
+  },
+  {
+    type: "stockboxes",
+    title: "Stock boxes",
+    note: "The ones not put away yet (T-XS-1, BG-1…). New boxes print at the print station.",
+    formats: ["a4", "qr"],
+  },
+  { type: "crates", title: "Pigeonholes", note: "Per desk, as set up on Inventory → Desks (A-1, A-2…).", formats: ALL },
+  { type: "stacks", title: "Desk kit stacks", note: "One per desk (A-0): scanned per kit at handover and at restock.", formats: ALL },
 ];
 
-/** QR size per format: 600 px is sharp at about 3 inches on A6; 220 px is enough for an A4 sticker. */
+/** QR size per format: 600 px is sharp at about 3 inches on a 4 × 6 label; 220 px is enough for an A4 sticker. */
 const qrFor = (format: Format) => (text: string) =>
-  QRCode.toDataURL(text, { margin: 1, width: format === "a6" ? 600 : 220, errorCorrectionLevel: "M" });
+  QRCode.toDataURL(text, { margin: 1, width: format === "a4" ? 220 : 600, errorCorrectionLevel: "M" });
+
+/** The spine sheet's address (BIB files), with the page's series range when it has one. */
+const spineHref = (from?: string, to?: string) => {
+  const q = new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString();
+  return `/api/admin/labels/spines${q ? `?${q}` : ""}`;
+};
 
 export default async function KitLabelsPage({
   searchParams,
@@ -71,7 +95,10 @@ export default async function KitLabelsPage({
   const kind = KINDS.find((k) => k.type === type);
   if (!kind) return <KindList readOnly={readOnly} />;
 
-  const format: Format = formatParam === "a6" ? "a6" : "a4";
+  // "a6" (the portrait labels before 16 Dec) is the landscape QR label now; a format the kind doesn't have: its first.
+  const asked = formatParam === "a6" ? "qr" : (formatParam as Format);
+  const format: Format = kind.formats.includes(asked) ? asked : kind.formats[0];
+  const wide = format !== "a4";
   const qr = qrFor(format);
   const labels: DrawnLabel[] = [];
   const inventory = ["locations", "zones", "folders", "stockboxes"].includes(kind.type);
@@ -92,7 +119,9 @@ export default async function KitLabelsPage({
     const n = (v: string | undefined, d: number) => (v && /^\d{1,3}$/.test(v) ? Math.min(999, Math.max(1, Number(v))) : d);
     const a = n(from, 1);
     const b = Math.min(n(to, Math.max(a, 20)), a + 199);
-    for (let i = a; i <= b; i++) labels.push(await bibBoxLabel(`BIB-${i}`, qr));
+    // 0069: a box's label names the files kept in it (FA-1 to FA-12).
+    const files = new Map((await loadBibBoxes(event.id)).map((x) => [x.code, x.files]));
+    for (let i = a; i <= b; i++) labels.push(await bibBoxLabel(`BIB-${i}`, qr, files.get(`BIB-${i}`) ?? []));
   } else if (kind.type === "floorboxes") {
     for (const size of TEE_SIZES) {
       const code = floorTee(size);
@@ -128,12 +157,14 @@ export default async function KitLabelsPage({
 
   // A4: every kind is scanned on the floor or in the store (bigger stickers, two to a row).
   const large = ["samples", "stacks", "crates", "locations", "zones", "folders", "bibboxes", "floorboxes", "stockboxes"].includes(kind.type);
-  const other = format === "a6" ? "a4" : "a6";
-  const keep = new URLSearchParams({ type: kind.type, format: other, ...(from ? { from } : {}), ...(to ? { to } : {}) });
+  const others = kind.formats.filter((f) => f !== format);
+  const switchHref = (f: Format) =>
+    `/admin/labels?${new URLSearchParams({ type: kind.type, format: f, ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()}`;
+  const linkClass = "text-link underline decoration-dashed underline-offset-4";
 
   return (
     <div>
-      {format === "a6" && <style>{`@page { size: 4in 6in; margin: 0 } ${A6_LIST_CSS}`}</style>}
+      {wide && <style>{`${LABEL_PAGE_CSS} ${LABEL_LIST_CSS}`}</style>}
       {/* On-screen chrome only: the shell and this header are hidden in print; the labels below are what prints. */}
       <div className="print:hidden">
         <PageHeader
@@ -141,15 +172,27 @@ export default async function KitLabelsPage({
           subtitle={
             <>
               {labels.length === 1 ? "1 label" : `${labels.length} labels`}.{" "}
-              {format === "a6"
-                ? "A6 (4 × 6 inch), one label per page: pick the label printer and 4 × 6 paper in the print dialog. "
+              {wide
+                ? "4 × 6 inch, landscape, one label per page: pick the label printer and 4 × 6 paper (portrait) in the print dialog; each label prints turned. "
                 : "Print on A4 sticker sheets (turn headers and footers off in the print dialog). "}
               {kind.note}{" "}
-              <Link href={`/admin/labels?${keep.toString()}`} className="text-link underline decoration-dashed underline-offset-4">
-                {other === "a6" ? "A6 labels instead" : "A4 sheet instead"}
-              </Link>
-              {" · "}
-              <Link href="/admin/labels" className="text-link underline decoration-dashed underline-offset-4">
+              {others.map((f) => (
+                <span key={f}>
+                  <Link href={switchHref(f)} className={linkClass}>
+                    {FORMAT_NAME[f]} instead
+                  </Link>
+                  {" · "}
+                </span>
+              ))}
+              {kind.type === "folders" && (
+                <>
+                  <a download href={spineHref(from, to)} className={linkClass}>
+                    Spine sheet (PDF)
+                  </a>
+                  {" · "}
+                </>
+              )}
+              <Link href="/admin/labels" className={linkClass}>
                 All labels
               </Link>
             </>
@@ -169,11 +212,11 @@ export default async function KitLabelsPage({
         )}
       </div>
 
-      {format === "a6" ? (
-        <div className="a6-list mt-6 flex flex-wrap gap-4 print:mt-0 print:block">
+      {wide ? (
+        <div className="label-list mt-6 flex flex-wrap gap-4 print:mt-0 print:block">
           {labels.map((l) => (
-            <div key={l.code} className="a6-item w-fit border border-[#999] print:border-0">
-              <A6Label label={l} />
+            <div key={l.code} className="label-item w-fit border border-[#999] print:border-0">
+              <WideLabel label={l} style={format === "code" ? "code" : "qr"} />
             </div>
           ))}
         </div>
@@ -213,7 +256,7 @@ export default async function KitLabelsPage({
   );
 }
 
-/** No type: the label kinds, each as an A4 sheet or A6 labels. */
+/** No type: the label kinds, each as an A4 sheet or 4 × 6 labels (BIB files: the spine sheet). */
 function KindList({ readOnly }: { readOnly: boolean }) {
   return (
     <div>
@@ -221,8 +264,8 @@ function KindList({ readOnly }: { readOnly: boolean }) {
         title={<ViewTitle title="Labels" readOnly={readOnly} />}
         subtitle={
           <>
-            A4 sheets print many stickers at once; A6 labels print one per page on the 4 × 6 label printer. New stock boxes, and labels sent
-            from the Inventory page, print at the print station.
+            A4 sheets print many stickers at once; 4 × 6 labels print one per page on the label printer, landscape, with the QR or the code
+            alone. New stock boxes, and labels sent from the Inventory page, print at the print station.
           </>
         }
       />
@@ -237,15 +280,19 @@ function KindList({ readOnly }: { readOnly: boolean }) {
                 </p>
                 <p className="text-14 text-ink-tertiary">{k.note}</p>
               </div>
-              <div className="flex gap-2">
-                <Link href={`/admin/labels?type=${k.type}&format=a4`} className={buttonClass({ variant: "outline", size: "sm" })}>
-                  <Icon name="print" size={14} />
-                  A4 sheet
-                </Link>
-                <Link href={`/admin/labels?type=${k.type}&format=a6`} className={buttonClass({ variant: "outline", size: "sm" })}>
-                  <Icon name="label" size={14} />
-                  A6 labels
-                </Link>
+              <div className="flex flex-wrap gap-2">
+                {k.formats.map((f) => (
+                  <Link key={f} href={`/admin/labels?type=${k.type}&format=${f}`} className={buttonClass({ variant: "outline", size: "sm" })}>
+                    <Icon name={f === "a4" ? "print" : "label"} size={14} />
+                    {FORMAT_NAME[f]}
+                  </Link>
+                ))}
+                {k.type === "folders" && (
+                  <a download href={spineHref()} className={buttonClass({ variant: "outline", size: "sm" })}>
+                    <Icon name="download" size={14} />
+                    Spine sheet (PDF)
+                  </a>
+                )}
               </div>
             </li>
           ))}

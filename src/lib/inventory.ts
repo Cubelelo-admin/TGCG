@@ -795,7 +795,7 @@ export async function loadStationJobs(eventId: string, station: string, limit = 
 
 /* ----------------------------------------------------------------- labels */
 
-/** 600 px: sharp at about 3 inches on the A6 label. */
+/** 600 px: sharp at about 3 inches on the 4 × 6 label. */
 export const labelQr = (text: string) => QRCode.toDataURL(text, { margin: 1, width: 600, errorCorrectionLevel: "M" });
 
 /** Makes a label's QR: labelQr for A6, a smaller one for an A4 sticker sheet. */
@@ -817,14 +817,15 @@ export async function folderLabel(code: string, qr: Qr = labelQr): Promise<Label
   return { code, kind: "bib_folder", title: code, lines: ["BIB file", "Fill it on Inbound"], face: folderFace(code), qr: await qr(code) };
 }
 
-/** A BIB box (0063): BIB-1 to BIB-999 print without a row. */
-export async function bibBoxLabel(code: string, qr: Qr = labelQr): Promise<LabelData> {
-  return { code, kind: "bib_box", title: code, lines: ["BIB box"], face: bibBoxFace(code), qr: await qr(code) };
+/** A BIB box (0063): BIB-1 to BIB-999 print without a row. `files`: the files kept in it (0069), in file order. */
+export async function bibBoxLabel(code: string, qr: Qr = labelQr, files: string[] = []): Promise<LabelData> {
+  const face = bibBoxFace(code, files);
+  return { code, kind: "bib_box", title: code, lines: ["BIB box", ...(files.length ? [face.sub ?? ""] : [])], face, qr: await qr(code) };
 }
 
 /**
- * A stock box (choice F): `50 × T-shirt M`, then RETAIL or CORPORATE (the volunteers shelve by it), then `Stock box`
- * and `Supplier box 17` when the packing list gave one. A kit box: `50 × Kit`, RETAIL, `Kit box · MK-0004`.
+ * A stock box (choice F): RETAIL or CORPORATE (the volunteers shelve by it), `T-shirt M` (no count since 16 Dec: it goes
+ * stale), then `Stock box` and `Supplier box 17` when the packing list gave one. A kit box: RETAIL, `Kits`, `Kit box · MK-0004`.
  */
 export async function stockBoxLabel(b: StockBoxLabelInfo, qr: Qr = labelQr): Promise<LabelData> {
   const lines =
@@ -842,7 +843,6 @@ export async function stockBoxLabel(b: StockBoxLabelInfo, qr: Qr = labelQr): Pro
       item: b.item,
       itemName: ITEM_NAME[b.item as InvItem] ?? b.item,
       size: b.size,
-      qty: b.qtyLeft,
       retail: b.retail,
       supplierRef: b.supplierRef,
       buildCode: b.buildCode,
@@ -871,8 +871,11 @@ export async function labelFor(eventId: string, kind: PrintKind, ref: string): P
     }
     case "bib_folder":
       return bibFileOk(code, await loadFilesPerSeries(eventId), await loadFileSeries(eventId)) ? folderLabel(code) : null;
-    case "bib_box":
-      return codeKind(code) === "bib_box" ? bibBoxLabel(code) : null;
+    case "bib_box": {
+      if (codeKind(code) !== "bib_box") return null;
+      const box = (await loadBibBoxes(eventId)).find((b) => b.code === code);
+      return bibBoxLabel(code, labelQr, box?.files ?? []);
+    }
     case "order_box":
     case "manifest": {
       // Corporate packing (0047). Loaded on demand: lib/corporate imports this file.
