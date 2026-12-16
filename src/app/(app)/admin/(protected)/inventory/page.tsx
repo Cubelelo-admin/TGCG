@@ -16,6 +16,7 @@ import {
   loadLocations,
   loadRetailBoard,
   loadStockSummary,
+  loadStoreBoxes,
   loadTshirtCodes,
   loadZones,
 } from "@/lib/inventory";
@@ -108,7 +109,7 @@ async function TabBody({ tab, list, eventId, readOnly }: { tab: TabKey; list: Li
       return <DesksTab eventId={eventId} settings={settings} stock={stock} stations={stations} holes={holes} readOnly={readOnly} />;
     }
     case "storage": {
-      const [ready, locations, zones, folders, bibBoxes, folderSize, perSeries, series, unfiled] = await Promise.all([
+      const [ready, locations, zones, folders, bibBoxes, folderSize, perSeries, series, unfiled, boxes] = await Promise.all([
         inventoryReady(),
         loadLocations(eventId),
         loadZones(eventId),
@@ -118,6 +119,7 @@ async function TabBody({ tab, list, eventId, readOnly }: { tab: TabKey; list: Li
         loadFilesPerSeries(eventId),
         loadFileSeries(eventId),
         loadUnfiled(eventId),
+        loadStoreBoxes(eventId),
       ]);
       if (!ready) return <NotReady />;
       return (
@@ -133,6 +135,7 @@ async function TabBody({ tab, list, eventId, readOnly }: { tab: TabKey; list: Li
           perSeries={perSeries}
           series={series}
           unfiled={unfiled}
+          boxes={boxes}
         />
       );
     }

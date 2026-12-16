@@ -1,10 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { Button, Card, Icon, Modal, SegmentedControl, Select, StatusPill, TextArea, TextField } from "@/components/ds";
-import type { BibBox, BibFolder, InvLocation, InvZone, Unfiled, ZoneSize } from "@/lib/inventory";
+import { useEffect, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { Button, Card, Icon, Modal, SearchInput, SegmentedControl, Select, StatusPill, TextArea, TextField } from "@/components/ds";
+import type { BibBox, BibFolder, BoxEvent, InvLocation, InvZone, StoreBox, Unfiled, ZoneSize } from "@/lib/inventory";
 import { codeSort, fileSeries, lastSeries, locationFixed } from "@/lib/codes";
-import type { PrintKind } from "@/lib/inventory-shared";
+import { ITEM_NAME, fmt, type PrintKind } from "@/lib/inventory-shared";
+import { postInventory } from "../kit/inventory-client";
+import { usePoll } from "../kit/expo-client";
 import { ResultBanner } from "../kit/ScanInput";
 import { inventoryHref, type ListKey } from "./tabs";
 import { int, useAction, type Action } from "./useAction";
@@ -31,6 +34,7 @@ export default function StorageTab({
   perSeries,
   series,
   unfiled,
+  boxes,
 }: {
   eventId: string;
   list: ListKey;
@@ -43,8 +47,13 @@ export default function StorageTab({
   /** 0069: how many series of files (5 = FA–FE); 26 = any. */
   series: number;
   unfiled: Unfiled[];
+  /** Every stock box with something in it: a location opens to its boxes. */
+  boxes: StoreBox[];
 }) {
   const [shown, setShown] = useState<ListKey>(list);
+  // Locations show running stock: reload every 30 s while it is in front (volunteers put boxes away on their phones).
+  const router = useRouter();
+  usePoll(async () => router.refresh(), 30_000, shown === "locations");
   const options: { value: ListKey; label: string }[] = [
     { value: "locations", label: `Locations ${locations.length}` },
     { value: "zones", label: `Zones ${zones.length}` },
@@ -63,7 +72,7 @@ export default function StorageTab({
         }}
         options={options}
       />
-      {shown === "locations" && <LocationsCard eventId={eventId} locations={locations} />}
+      {shown === "locations" && <LocationsCard eventId={eventId} locations={locations} boxes={boxes} bibBoxes={bibBoxes} folders={folders} />}
       {shown === "zones" && <ZonesCard eventId={eventId} zones={zones} />}
       {shown === "folders" && (
         <>
@@ -149,10 +158,32 @@ const holds = (l: InvLocation) => {
   return parts.length ? parts.join(" · ") : "Empty";
 };
 
-function LocationsCard({ eventId, locations }: { eventId: string; locations: InvLocation[] }) {
+function LocationsCard({
+  eventId,
+  locations,
+  boxes,
+  bibBoxes,
+  folders,
+}: {
+  eventId: string;
+  locations: InvLocation[];
+  boxes: StoreBox[];
+  bibBoxes: BibBox[];
+  folders: BibFolder[];
+}) {
   const action = useAction("inventory");
   const { readOnly } = useInventoryPrint();
   const [renaming, setRenaming] = useState<string | null>(null);
+  // Open locations (their boxes show under them; "" = Not put away), and the box search.
+  const [open, setOpen] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
+  const toggle = (code: string) => setOpen((o) => (o.includes(code) ? o.filter((c) => c !== code) : [...o, code]));
+  const at = (code: string | null) => boxes.filter((b) => b.location === code);
+  const waiting = at(null);
+  const bibWaiting = bibBoxes.filter((b) => !b.location);
+  const waitingCount = waiting.length + bibWaiting.length;
+  const q = query.trim().toUpperCase();
+  const fileHolds = new Map(folders.map((f) => [f.code, f.holds]));
   return (
     <ListCard
       title="Locations"
@@ -177,14 +208,40 @@ function LocationsCard({ eventId, locations }: { eventId: string; locations: Inv
       }
       renderAdd={(close) => <AddLocations eventId={eventId} action={action} close={close} />}
     >
-      {locations.length === 0 ? (
+      <SearchInput
+        className="mb-3 max-w-xs"
+        placeholder="Find a box (T-L-11, BG-4, BIB-2)"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        aria-label="Find a box"
+      />
+      {q ? (
+        <FoundBoxes eventId={eventId} q={q} boxes={boxes} bibBoxes={bibBoxes} fileHolds={fileHolds} />
+      ) : locations.length === 0 ? (
         <p className="text-14 text-ink-muted">No locations yet.</p>
       ) : (
         <PlainTable head={["Location", "Holds", ""]} right={[2]}>
-          {locations.map((l) => (
+          {locations.map((l) => {
+            const here = at(l.code);
+            const bibHere = bibBoxes.filter((b) => b.location === l.code);
+            const isOpen = open.includes(l.code);
+            const canOpen = here.length > 0 || bibHere.length > 0;
+            return [
             <tr key={l.code}>
-              <td className={`${TD} font-semibold text-ink`}>{l.code}</td>
-              <td className={`${TD} text-ink-secondary`}>{holds(l)}</td>
+              <td className={`${TD} font-semibold text-ink`}>
+                {canOpen ? (
+                  <button type="button" className="inline-flex items-center gap-1 text-left" aria-expanded={isOpen} onClick={() => toggle(l.code)}>
+                    <Icon name={isOpen ? "chevronDown" : "chevronRight"} size={16} className="text-ink-tertiary" />
+                    {l.code}
+                  </button>
+                ) : (
+                  <span className="pl-5">{l.code}</span>
+                )}
+              </td>
+              <td className={`${TD} text-ink-secondary`}>
+                {holds(l)}
+                {here.length > 0 && <span className="block text-12 text-ink-tertiary">{totals(here)}</span>}
+              </td>
               <td className={`${TD} text-right`}>
                 <span className="inline-flex items-center gap-2">
                   {!readOnly && !locationFixed(l.code) && (
@@ -201,14 +258,232 @@ function LocationsCard({ eventId, locations }: { eventId: string; locations: Inv
                   <RowPrint kind="location" code={l.code} setAlert={action.setAlert} />
                 </span>
               </td>
-            </tr>
-          ))}
+            </tr>,
+            isOpen && (
+              <tr key={`${l.code}-open`}>
+                <td colSpan={3} className="bg-surface-secondary px-3 py-3">
+                  {here.length > 0 && <BoxTable eventId={eventId} boxes={here} />}
+                  {bibHere.length > 0 && <BibBoxTable eventId={eventId} boxes={bibHere} fileHolds={fileHolds} />}
+                </td>
+              </tr>
+            ),
+            ];
+          })}
+          {waitingCount > 0 && [
+            <tr key="waiting">
+              <td className={`${TD} font-semibold text-ink`}>
+                <button type="button" className="inline-flex items-center gap-1 text-left" aria-expanded={open.includes("")} onClick={() => toggle("")}>
+                  <Icon name={open.includes("") ? "chevronDown" : "chevronRight"} size={16} className="text-ink-tertiary" />
+                  Not put away
+                </button>
+              </td>
+              <td className={`${TD} text-ink-secondary`}>
+                <StatusPill tone="warning">{waitingCount === 1 ? "1 box" : `${waitingCount} boxes`}</StatusPill>
+                <span className="block text-12 text-ink-tertiary">
+                  {[totals(waiting), bibWaiting.length > 0 ? `${bibWaiting.length} BIB ${bibWaiting.length === 1 ? "box" : "boxes"}` : ""]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </td>
+              <td className={TD} />
+            </tr>,
+            open.includes("") && (
+              <tr key="waiting-open">
+                <td colSpan={3} className="bg-surface-secondary px-3 py-3">
+                  {waiting.length > 0 && <BoxTable eventId={eventId} boxes={waiting} />}
+                  {bibWaiting.length > 0 && <BibBoxTable eventId={eventId} boxes={bibWaiting} fileHolds={fileHolds} />}
+                </td>
+              </tr>
+            ),
+          ]}
         </PlainTable>
       )}
       {renaming && !readOnly && (
         <RenameLocation eventId={eventId} code={renaming} action={action} close={() => setRenaming(null)} />
       )}
     </ListCard>
+  );
+}
+
+/* ---------------------------------------------------- What is in a location */
+
+/** "16 Dec, 15:52", India time. */
+const when = (iso: string) =>
+  new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+
+/** "1,716 Bag · 970 T-shirt L": what the boxes hold now, per item and size. */
+function totals(boxes: StoreBox[]): string {
+  const by = new Map<string, number>();
+  for (const b of boxes) {
+    const k = `${ITEM_NAME[b.item] ?? b.item}${b.size ? ` ${b.size}` : ""}`;
+    by.set(k, (by.get(k) ?? 0) + b.qtyLeft);
+  }
+  return [...by].map(([k, n]) => `${fmt(n)} ${k}`).join(" · ");
+}
+
+const ACTION_WORD: Record<string, string> = {
+  "stock-create": "Made",
+  "put-away": "Put away",
+  move: "Moved",
+  "stock-correct": "Count corrected",
+  "stock-retail": "Retail / Corporate",
+  "file-fill": "Filled",
+};
+
+/** A box's history, read when it is opened. */
+function BoxHistory({ eventId, code }: { eventId: string; code: string }) {
+  const [events, setEvents] = useState<BoxEvent[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void postInventory<{ events?: BoxEvent[] }>({ action: "box-history", eventId, code }).then((res) => {
+      if (!live) return;
+      if (res.ok && res.events) setEvents(res.events);
+      else setFailed(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [eventId, code]);
+  if (failed) return <p className="text-12 text-ink-muted">Couldn&apos;t read its history.</p>;
+  if (!events) return <p className="text-12 text-ink-muted">Loading history…</p>;
+  if (events.length === 0) return <p className="text-12 text-ink-muted">No history.</p>;
+  return (
+    <ul className="flex flex-col gap-1">
+      {events.map((e, i) => (
+        <li key={i} className="text-12 text-ink-secondary">
+          <span className="tabular-nums text-ink-tertiary">{when(e.at)}</span> ·{" "}
+          <span className="font-medium text-ink">{ACTION_WORD[e.action] ?? e.action}</span>
+          {e.detail ? ` · ${e.detail}` : ""}
+          {e.by ? <span className="text-ink-tertiary"> · {e.by}</span> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Stock boxes: what is in each now; a box opens to its history. */
+function BoxTable({ eventId, boxes, showWhere = false }: { eventId: string; boxes: StoreBox[]; showWhere?: boolean }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[480px] text-left text-14">
+        <thead>
+          <tr className="border-b border-line text-12 text-ink-tertiary">
+            <th className="py-1.5 pr-3 font-medium">Box</th>
+            <th className="py-1.5 pr-3 font-medium">Holds</th>
+            <th className="py-1.5 pr-3 text-right font-medium">Left</th>
+            <th className="py-1.5 pr-3 font-medium">{showWhere ? "Where" : "Put away"}</th>
+            <th className="py-1.5 font-medium">Type</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line-secondary">
+          {boxes.map((b) => [
+            <tr key={b.code}>
+              <td className="py-2 pr-3">
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 font-semibold text-ink"
+                  aria-expanded={open === b.code}
+                  onClick={() => setOpen(open === b.code ? null : b.code)}
+                >
+                  <Icon name={open === b.code ? "chevronDown" : "chevronRight"} size={14} className="text-ink-tertiary" />
+                  {b.code}
+                </button>
+              </td>
+              <td className="py-2 pr-3 text-ink-secondary">
+                {ITEM_NAME[b.item] ?? b.item}
+                {b.size ? ` ${b.size}` : ""}
+              </td>
+              <td className="py-2 pr-3 text-right tabular-nums text-ink">
+                {fmt(b.qtyLeft)}
+                {/* Something taken: "40 of 100". A count corrected up has no "of". */}
+                {b.qtyLeft < b.qtyIn && <span className="text-ink-tertiary"> of {fmt(b.qtyIn)}</span>}
+              </td>
+              <td className="py-2 pr-3 text-ink-secondary">
+                {showWhere ? (b.location ?? <StatusPill tone="warning">Not put away</StatusPill>) : b.putAwayAt ? when(b.putAwayAt) : "—"}
+              </td>
+              <td className="py-2 text-ink-tertiary">{b.item === "kit" ? "Kits" : b.retail ? "Retail" : "Corporate"}</td>
+            </tr>,
+            open === b.code && (
+              <tr key={`${b.code}-history`}>
+                <td colSpan={5} className="pb-3 pl-5">
+                  <BoxHistory eventId={eventId} code={b.code} />
+                </td>
+              </tr>
+            ),
+          ])}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** BIB boxes: the files in each, and the BIBs in each file. */
+function BibBoxTable({ eventId, boxes, fileHolds }: { eventId: string; boxes: BibBox[]; fileHolds: Map<string, string> }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <ul className="divide-y divide-line-secondary">
+      {[...boxes]
+        .sort((a, b) => codeSort(a.code, b.code))
+        .map((b) => (
+          <li key={b.code} className="py-2">
+            <button
+              type="button"
+              className="inline-flex flex-wrap items-center gap-1 text-left text-14"
+              aria-expanded={open === b.code}
+              onClick={() => setOpen(open === b.code ? null : b.code)}
+            >
+              <Icon name={open === b.code ? "chevronDown" : "chevronRight"} size={14} className="text-ink-tertiary" />
+              <span className="font-semibold text-ink">{b.code}</span>
+              <span className="text-ink-tertiary">
+                · {b.files.length === 1 ? "1 file" : `${b.files.length} files`}
+                {b.files.length > 0 ? ` (${b.files[0]} to ${b.files[b.files.length - 1]})` : ""}
+                {b.location ? "" : " · not put away"}
+              </span>
+            </button>
+            {open === b.code && (
+              <div className="mt-2 flex flex-col gap-2 pl-5">
+                {b.files.length > 0 && (
+                  <ul className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
+                    {b.files.map((f) => (
+                      <li key={f} className="text-12 text-ink-secondary">
+                        <span className="font-semibold text-ink">{f}</span> · {fileHolds.get(f) ?? "not filled yet"}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <BoxHistory eventId={eventId} code={b.code} />
+              </div>
+            )}
+          </li>
+        ))}
+    </ul>
+  );
+}
+
+/** Find a box: the stock and BIB boxes whose code has the text (a BIB box also by a file in it), wherever they are. */
+function FoundBoxes({
+  eventId,
+  q,
+  boxes,
+  bibBoxes,
+  fileHolds,
+}: {
+  eventId: string;
+  q: string;
+  boxes: StoreBox[];
+  bibBoxes: BibBox[];
+  fileHolds: Map<string, string>;
+}) {
+  const stock = boxes.filter((b) => b.code.includes(q)).slice(0, 100);
+  const bib = bibBoxes.filter((b) => b.code.includes(q) || b.files.includes(q)).slice(0, 50);
+  if (stock.length === 0 && bib.length === 0) return <p className="text-14 text-ink-muted">No box has {q} in its code.</p>;
+  return (
+    <div className="flex flex-col gap-4">
+      {stock.length > 0 && <BoxTable eventId={eventId} boxes={stock} showWhere />}
+      {bib.length > 0 && <BibBoxTable eventId={eventId} boxes={bib} fileHolds={fileHolds} />}
+    </div>
   );
 }
 

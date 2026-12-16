@@ -438,6 +438,88 @@ export async function loadBibBoxes(eventId: string): Promise<BibBox[]> {
 /* ------------------------------------------------------------ stock boxes */
 
 /** A put-away stock box at a location that isn't its own (0070): switched Retail ↔ Corporate after put away. */
+/** A stock box in store or waiting to be put away: what is in it now (Storage → Locations opens a location's boxes). */
+export interface StoreBox {
+  code: string;
+  item: StockItem;
+  size: string | null;
+  qtyIn: number;
+  qtyLeft: number;
+  retail: boolean;
+  /** Its location's code; null = not put away yet. */
+  location: string | null;
+  madeAt: string;
+  putAwayAt: string | null;
+}
+
+/** Every stock box with something in it (status stock), in code order. */
+export async function loadStoreBoxes(eventId: string): Promise<StoreBox[]> {
+  const supabase = createServiceClient();
+  type Row = {
+    code: string;
+    item: StockItem;
+    size: string | null;
+    qty_in: number;
+    qty_left: number;
+    for_expo: boolean;
+    location_id: string | null;
+    created_at: string;
+    put_away_at: string | null;
+  };
+  const [rows, locs] = await Promise.all([
+    allRows<Row>("loadStoreBoxes", (from, to) =>
+      supabase
+        .from("kit_stock_boxes")
+        .select("code, item, size, qty_in, qty_left, for_expo, location_id, created_at, put_away_at")
+        .eq("event_id", eventId)
+        .eq("status", "stock")
+        .order("code")
+        .order("id")
+        .range(from, to)
+    ),
+    locationRows(eventId),
+  ]);
+  const loc = new Map(locs.map((l) => [l.id, l.code]));
+  return rows
+    .map((r) => ({
+      code: r.code,
+      item: r.item,
+      size: r.size,
+      qtyIn: r.qty_in,
+      qtyLeft: r.qty_left,
+      retail: r.for_expo,
+      location: r.location_id ? (loc.get(r.location_id) ?? null) : null,
+      madeAt: r.created_at,
+      putAwayAt: r.put_away_at,
+    }))
+    .sort((a, b) => codeSort(a.code, b.code));
+}
+
+/** One line of a box's history (kit_log): made, put away, moved, corrected… */
+export interface BoxEvent {
+  at: string;
+  action: string;
+  detail: string | null;
+  /** Who, without the mail domain. */
+  by: string;
+}
+
+/** A box's history, oldest first (the last 50 lines). */
+export async function loadBoxHistory(eventId: string, code: string): Promise<BoxEvent[]> {
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from("kit_log")
+    .select("created_at, action, detail, actor")
+    .eq("event_id", eventId)
+    .eq("box_code", code.trim().toUpperCase())
+    .order("created_at", { ascending: false })
+    .limit(50);
+  quiet(error, "loadBoxHistory");
+  return ((data ?? []) as { created_at: string; action: string; detail: string | null; actor: string | null }[])
+    .map((r) => ({ at: r.created_at, action: r.action, detail: r.detail, by: (r.actor ?? "").split("@")[0] }))
+    .reverse();
+}
+
 /** A stock box made and not put away yet, and the location it goes to (null: any). */
 export interface NotPutAway {
   code: string;

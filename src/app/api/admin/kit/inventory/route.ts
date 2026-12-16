@@ -14,6 +14,7 @@ import {
   loadFilesPerSeries,
   loadInvItems,
   loadKitBuild,
+  loadBoxHistory,
   loadKitCanMake,
   loadLocations,
   loadNotPutAway,
@@ -118,6 +119,8 @@ const bodySchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("stock-place"), eventId, box: code, location: code }),
   z.object({ action: z.literal("stock-lookup"), eventId, code }),
+  // A box's history for Storage → Locations (read only).
+  z.object({ action: z.literal("box-history"), eventId, code }),
   // 0065: kit_bib_file_fill checks every value in its own words (a scanned QR can be anything up to 200 characters).
   z.object({
     action: z.literal("file-fill"),
@@ -215,6 +218,7 @@ const PRINT = new Set<Action>(["print-take", "print-done"]);
 const ACTION_PAGE: Record<Action, ActionRule> = {
   "inbound-board": needView("inventory"),
   "stock-lookup": needView("inventory"),
+  "box-history": needView("inventory"),
   "kit-build": needView("inventory"),
   "print-stations": needView("inventory"),
   "print-status": needView("inventory"),
@@ -434,6 +438,9 @@ export async function POST(request: Request) {
         ]);
         return NextResponse.json({ ok: true, board: { ready, items, locations, stock, retail, toMove, waiting } });
       }
+
+      case "box-history":
+        return NextResponse.json({ ok: true, events: await loadBoxHistory(body.eventId, body.code) });
 
       case "retail-board":
         return NextResponse.json({ ok: true, retail: await loadRetailBoard(body.eventId) });
