@@ -57,6 +57,8 @@ export type EventProfile = {
   aisensyKitCollectedCampaignEnv: string;
   /** Corporate order fully handed over (gap 6): "collected by HR", to each runner of the order. */
   aisensyCorpCollectedCampaignEnv: string;
+  /** BIB collection reminder (Configuration -> WA Group): sent once to each expo runner with a phone, by an admin. */
+  aisensyBibReminderCampaignEnv: string;
   /**
    * GST added on top of ticket + add-on prices at checkout (0 = the category prices are charged as-is).
    * Applied server-side in /api/register; the stored amount_inr is the GST-inclusive amount actually charged.
@@ -102,6 +104,7 @@ const PROFILES: Record<string, EventProfile> = {
     aisensyBookingSummaryCampaignEnv: "AISENSY_BOOKING_SUMMARY_CAMPAIGN",
     aisensyKitCollectedCampaignEnv: "AISENSY_KIT_COLLECTED_CAMPAIGN",
     aisensyCorpCollectedCampaignEnv: "AISENSY_CORP_COLLECTED_CAMPAIGN",
+    aisensyBibReminderCampaignEnv: "AISENSY_BIB_REMINDER_CAMPAIGN",
     gstPercent: 0, // live pricing (₹1,750 / ₹1,450) is charged as-is — don't change without the organiser's say-so
     priceNote: "Prices are excluding GST and Booking Fees",
     registrationHalt: RAIPUR_REGISTRATION_HALT,
@@ -126,6 +129,7 @@ const PROFILES: Record<string, EventProfile> = {
     aisensyBookingSummaryCampaignEnv: "AISENSY_BOOKING_SUMMARY_CAMPAIGN_RAIGARH",
     aisensyKitCollectedCampaignEnv: "AISENSY_KIT_COLLECTED_CAMPAIGN_RAIGARH",
     aisensyCorpCollectedCampaignEnv: "AISENSY_CORP_COLLECTED_CAMPAIGN_RAIGARH",
+    aisensyBibReminderCampaignEnv: "AISENSY_BIB_REMINDER_CAMPAIGN_RAIGARH",
     gstPercent: 0, // flat ₹500 per race, no tax line (organiser, 2 Dec 2026)
     priceNote: null,
     registrationHalt: null,

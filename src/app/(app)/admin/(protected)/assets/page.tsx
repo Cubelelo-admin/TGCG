@@ -5,6 +5,8 @@ import { getWaGroupSettings } from "@/lib/app-settings";
 import { Banner, EmptyState, Icon, PageHeader } from "@/components/ds";
 import UploadAssetCard from "./UploadAssetCard";
 import WhatsAppGroupsCard from "./WhatsAppGroupsCard";
+import BibReminderCard from "./BibReminderCard";
+import { reminderStatus } from "@/lib/bib-reminder";
 import VolunteersCard, { type Volunteer } from "./VolunteersCard";
 import PickerRingCard from "./PickerRingCard";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -82,7 +84,7 @@ export default async function AdminConfigurationPage({
         ) : activeTab === "race-categories" ? (
           <RaceCategoriesTab readOnly={readOnly} />
         ) : activeTab === "wa-group" ? (
-          <WaGroupTab readOnly={readOnly} />
+          <WaGroupTab readOnly={readOnly} isAdmin={session.authorized} />
         ) : activeTab === "access" ? (
           <AccessTab view={view === "levels" ? "levels" : "users"} me={session.email.toLowerCase()} />
         ) : (
@@ -148,9 +150,22 @@ async function RaceCategoriesTab({ readOnly }: { readOnly: boolean }) {
   );
 }
 
-async function WaGroupTab({ readOnly }: { readOnly: boolean }) {
-  const waGroupSettings = await getWaGroupSettings();
-  return <WhatsAppGroupsCard settings={waGroupSettings} readOnly={readOnly} />;
+async function WaGroupTab({ readOnly, isAdmin }: { readOnly: boolean; isAdmin: boolean }) {
+  const [waGroupSettings, { event }] = await Promise.all([getWaGroupSettings(), getAdminEvent()]);
+  // The BIB collection reminder's counts; a failed read shows the card's error line.
+  const reminder = event ? await reminderStatus({ id: event.id, slug: event.slug }) : null;
+  return (
+    <div className="flex flex-col gap-4">
+      {event && (
+        <BibReminderCard
+          eventId={event.id}
+          initial={reminder && !("error" in reminder) ? reminder : null}
+          canSend={isAdmin && !readOnly}
+        />
+      )}
+      <WhatsAppGroupsCard settings={waGroupSettings} readOnly={readOnly} />
+    </div>
+  );
 }
 
 async function VolunteersTab({ isAdmin, readOnly }: { isAdmin: boolean; readOnly: boolean }) {
