@@ -159,3 +159,19 @@ export function CloseLink({ href }: { href: string }) {
     </Link>
   );
 }
+
+/** The order's handover summary PDF (17 Dec): open it, or download it. The link needs no sign-in (it is signed). */
+export function SummaryLink({ url }: { url: string }) {
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-14">
+      <Icon name="file" size={16} className="text-ink-tertiary" />
+      <a href={url} target="_blank" rel="noreferrer" className="text-link underline decoration-dashed underline-offset-4">
+        Handover summary (PDF)
+      </a>
+      <a href={`${url}?download=1`} className={buttonClass({ size: "sm", className: "ml-auto" })}>
+        <Icon name="download" size={14} />
+        Download
+      </a>
+    </p>
+  );
+}

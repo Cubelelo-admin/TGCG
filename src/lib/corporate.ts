@@ -3,6 +3,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { SIZES, type LabelData } from "@/lib/inventory-shared";
 import { allRows, labelQr, quiet } from "@/lib/inventory";
 import { manifestFace, orderBoxFace } from "@/lib/label-face";
+import { summaryUrl } from "@/lib/handover-summary-link";
 import {
   CORP_ITEM_NAME,
   CORP_ITEM_ORDER,
@@ -453,6 +454,14 @@ export async function loadCorpOrders(eventId: string): Promise<CorpOrder[]> {
       byKey.set(k(l.item, l.size), row);
     }
 
+    // 17 Dec: BIBs handed over outside the app: the item's task is done and none of it went in a box.
+    const handedApart = (item: string) =>
+      (item === "bib" || item === "superhero") &&
+      tasks.some((t) => t.order_id === o.id && t.kind === item && t.status === "done") &&
+      tasks.every((t) => t.order_id !== o.id || t.kind !== item || t.status === "done" || t.status === "cancelled") &&
+      [...byKey.values()].every((r) => r.item !== item || r.packed === 0);
+    for (const r of byKey.values()) if (handedApart(r.item)) r.separately = true;
+
     const myBoxes = boxes.filter((b) => b.order_id === o.id);
     // Zones: those its boxes wait in, then the ones it holds, oldest first.
     const held = zones
@@ -470,7 +479,7 @@ export async function loadCorpOrders(eventId: string): Promise<CorpOrder[]> {
         const item = t.kind as CorpItem;
         const base = { id: t.id, item, status: t.status, topup: orderShorts.some((s) => s.taskId === t.id) };
         const p = t.picker_id ? pickerById.get(t.picker_id) : undefined;
-        if (t.status === "done") return { ...base, state: "Done", stuck: false };
+        if (t.status === "done") return { ...base, state: handedApart(item) ? "Handed over separately" : "Done", stuck: false };
         if (t.status === "offered") return { ...base, state: `Offered to ${nameOf(p)}`, stuck: false };
         if (t.status === "accepted") return { ...base, state: `Packing: ${nameOf(p)}`, stuck: false };
         if (noStock.has(t.id)) return { ...base, state: `Waiting: no ${CORP_ITEM_NAME[item]} stock put away`, stuck: true };
@@ -495,6 +504,7 @@ export async function loadCorpOrders(eventId: string): Promise<CorpOrder[]> {
         dropped: myBoxes.filter((b) => b.status === "staged" || b.status === "handed_over").length,
         handedOver: myBoxes.filter((b) => b.status === "handed_over").length,
       },
+      summaryUrl: myBoxes.some((b) => b.status === "handed_over") ? summaryUrl(o.id) : null,
       lines: [...byKey.values()].sort((a, b) => itemRank(a.item) - itemRank(b.item) || sizeRank(a.size) - sizeRank(b.size)),
       tasks: orderTasks,
       late: regs.filter((r) => r.poc_name === o.kit_group && !inOrder.has(r.id) && !r.checked_in).length,

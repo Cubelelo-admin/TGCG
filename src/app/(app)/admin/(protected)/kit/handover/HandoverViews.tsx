@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { Button, Card, EmptyState, Icon, StatusPill } from "@/components/ds";
+import { useEffect, useState, type ReactNode } from "react";
+import { Button, Card, EmptyState, Icon, StatusPill, buttonClass } from "@/components/ds";
 import {
   CORP_ITEM_LABEL,
   corpItemText,
@@ -138,6 +138,76 @@ export function HandoverList({
   );
 }
 
+/**
+ * The handover summary (17 Dec): the QR of its link for the receiver to scan (no sign-in: the link is signed), and
+ * Download PDF for the desk. The PDF lists every box of the order handed over so far.
+ */
+export function SummaryQr({ url, final }: { url: string; final: boolean }) {
+  const [qr, setQr] = useState<{ url: string; src: string } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void import("qrcode").then(({ default: QRCode }) =>
+      QRCode.toDataURL(url, { margin: 1, width: 560, errorCorrectionLevel: "M" }).then((src) => {
+        if (live) setQr({ url, src });
+      })
+    );
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-8 border border-line bg-white p-4 text-center">
+      <p className="text-16 font-semibold text-ink">{final ? "Handover summary (PDF)" : "Handed over so far (PDF)"}</p>
+      <p className="text-14 text-ink-secondary">Receiver: scan this with your phone camera to download every box handed over.</p>
+      {qr?.url === url ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a data: URL made here
+        <img src={qr.src} alt="QR code: the handover summary PDF" width={240} height={240} className="h-60 w-60" />
+      ) : (
+        <div className="flex h-60 w-60 items-center justify-center rounded-8 bg-surface-tertiary text-14 text-ink-tertiary">Making the QR...</div>
+      )}
+      <a href={`${url}?download=1`} className={buttonClass({ className: "h-12! w-full max-w-xs" })}>
+        <Icon name="download" size={18} />
+        Download PDF
+      </a>
+    </div>
+  );
+}
+
+/** A sign-off just went through: what was handed over, and the summary to scan. */
+export function HandoverDone({
+  company,
+  code,
+  message,
+  final,
+  summaryUrl,
+  onClose,
+}: {
+  company: string;
+  code: string;
+  message: string;
+  /** The order is complete (fulfilled). */
+  final: boolean;
+  summaryUrl: string | null;
+  onClose: () => void;
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="min-w-0">
+        <p className="truncate text-20 font-semibold text-ink">{company}</p>
+        <p className="font-mono text-14 text-ink-tertiary">{code}</p>
+      </div>
+      <NowCard tone="done" label={final ? "Handover complete" : "Part handed over"} title={message} />
+      {summaryUrl && <SummaryQr url={summaryUrl} final={final} />}
+      <StickyActions>
+        <Button variant="dark" onClick={onClose} className="h-12! w-full text-16!">
+          <Icon name="list" size={16} />
+          All orders
+        </Button>
+      </StickyActions>
+    </div>
+  );
+}
+
 /** The handover's steps, in order (15 Dec): one screen each, the timeline on top. */
 const STEPS = ["Boxes", "Receiver", "Count & sign"] as const;
 type StepNo = 0 | 1 | 2;
@@ -222,6 +292,7 @@ export function HandoverOrderCard({
   busy,
   scanned,
   onScan,
+  onSkipScan,
   onBack,
   shortOpen,
   shortError,
@@ -245,6 +316,8 @@ export function HandoverOrderCard({
   scanned: string[];
   /** True = counted (beep), false = refused (low tone): see ScanVerdict. */
   onScan: (code: string) => ScanVerdict | Promise<ScanVerdict>;
+  /** Admins only (17 Dec): the boxes have already gone to the company: count them all as scanned out. */
+  onSkipScan?: () => void;
   onBack: () => void;
   shortOpen: boolean;
   shortError: string | null;
@@ -316,6 +389,7 @@ export function HandoverOrderCard({
               title={row.status === "fulfilled" ? `Every box of ${row.company} is handed over.` : `No box of ${row.company} is in a zone yet.`}
             >
               {row.status !== "fulfilled" && <p className="text-16 text-ink-secondary">This screen updates by itself.</p>}
+              {order.summaryUrl && <SummaryQr url={order.summaryUrl} final={row.status === "fulfilled"} />}
             </NowCard>
           ) : (
             at === 0 && (
@@ -368,6 +442,14 @@ export function HandoverOrderCard({
                       );
                     })}
                   </ul>
+                  {onSkipScan && !allScanned && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-secondary pt-3">
+                      <p className="text-14 text-ink-tertiary">Admin: have the boxes already gone to the company?</p>
+                      <Button onClick={onSkipScan} disabled={busy} className="h-11! shrink-0">
+                        Skip scanning: go to the receiver
+                      </Button>
+                    </div>
+                  )}
                 </NowCard>
               </>
             )
@@ -388,11 +470,15 @@ export function HandoverOrderCard({
                   {order.totals.map((t) => (
                     <li key={`${t.item}-${t.size ?? ""}`} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2 text-16">
                       <span className="font-semibold text-ink">{corpItemText(t.item, t.size)}</span>
-                      <span className="tabular-nums text-ink-secondary">
-                        <span className="font-semibold text-ink">{fmt(t.inPart)} now</span>
-                        {t.handedBefore > 0 && <> · {fmt(t.handedBefore)} before</>} · {fmt(t.due)} due
-                        {t.toCome > 0 && <span className="font-medium text-on-tint-orange"> · {fmt(t.toCome)} to come</span>}
-                      </span>
+                      {t.separately ? (
+                        <span className="text-ink-secondary">{fmt(t.due)} handed over separately</span>
+                      ) : (
+                        <span className="tabular-nums text-ink-secondary">
+                          <span className="font-semibold text-ink">{fmt(t.inPart)} now</span>
+                          {t.handedBefore > 0 && <> · {fmt(t.handedBefore)} before</>} · {fmt(t.due)} due
+                          {t.toCome > 0 && <span className="font-medium text-on-tint-orange"> · {fmt(t.toCome)} to come</span>}
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>

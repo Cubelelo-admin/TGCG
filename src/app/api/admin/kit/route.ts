@@ -43,6 +43,8 @@ const bodySchema = z.discriminatedUnion("action", [
     boxCodes: z.array(code).min(1, "Scan every box out").max(500),
     // 0048 (choice B): hand over the boxes in a zone although items are still to come.
     confirmPart: z.boolean().optional(),
+    // 17 Dec: an admin skipped scanning the boxes out (they had already gone to the company): logged.
+    scanSkipped: z.boolean().optional(),
   }),
   // 0048 (choice J): the rep counted fewer than the list. kit_corp_short_report checks item, size and how many.
   z.object({
@@ -253,6 +255,9 @@ export async function POST(request: Request) {
       if (!(await loadHandoverOrder(body.eventId, body.orderId))) {
         return NextResponse.json({ ok: false, message: "Order not found" });
       }
+      if (body.scanSkipped && !session.authorized) {
+        return NextResponse.json({ ok: false, message: "Only an admin can skip scanning the boxes out" });
+      }
       // kit_corp_handover checks the path's shape and that no other handover used it; this checks it was uploaded.
       const { data: uploaded } = await supabase.storage.from(HANDOVER_PHOTO_BUCKET).exists(body.photoPath);
       if (!uploaded) {
@@ -274,6 +279,19 @@ export async function POST(request: Request) {
         (data) => {
           // Gap 6: the order is complete, so its runners get "collected by HR", after this answer (the desk never waits).
           if (data.ok && data.fulfilled === true) after(() => notifyCorpCollected(body.orderId));
+          // 17 Dec: the boxes weren't scanned out at the desk: say so in the log.
+          if (data.ok && body.scanSkipped) {
+            after(async () => {
+              const { data: o } = await supabase.from("kit_orders").select("code, kit_group").eq("id", body.orderId).maybeSingle();
+              const { error } = await supabase.from("kit_log").insert({
+                event_id: body.eventId,
+                action: "handover-note",
+                detail: `${o?.code ?? "?"} ${o?.kit_group ?? ""}: ${body.boxCodes.length} boxes not scanned out at the desk (an admin skipped the scan: the boxes had already gone)`,
+                actor: session.email,
+              });
+              if (error) console.error("handover-note log failed", error);
+            });
+          }
         }
       );
     }

@@ -5,7 +5,7 @@ import { postKit, type Banner } from "../ScanInput";
 import { chime, useLatestReply, usePoll, type ScanVerdict } from "../expo-client";
 import type { HandoverOrderRow, HandoverOrderView } from "@/lib/corporate-shared";
 import { handoverApi } from "./handover-api";
-import { HandoverList, HandoverOrderCard, partProgress, type PartAsk } from "./HandoverViews";
+import { HandoverDone, HandoverList, HandoverOrderCard, partProgress, type PartAsk } from "./HandoverViews";
 import ReceiverCheck, { type ReceiverCheckState } from "./ReceiverCheck";
 import type { ShortInput } from "./ShortForm";
 
@@ -19,6 +19,25 @@ import type { ShortInput } from "./ShortForm";
 const POLL_MS = 5000;
 const FLASH_MS = 10_000;
 
+/** 17 Dec: the boxes scanned out, kept on this phone per order, so leaving the order or a reload doesn't lose them. */
+const scansKey = (orderId: string) => `tgcg-handover-scans:${orderId}`;
+function readScans(orderId: string): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(scansKey(orderId)) ?? "[]");
+    return Array.isArray(v) ? v.filter((c): c is string => typeof c === "string") : [];
+  } catch {
+    return [];
+  }
+}
+function writeScans(orderId: string, codes: string[] | null) {
+  try {
+    if (codes && codes.length > 0) localStorage.setItem(scansKey(orderId), JSON.stringify(codes));
+    else localStorage.removeItem(scansKey(orderId));
+  } catch {
+    // Private mode or full storage: the scans live in memory only, as before.
+  }
+}
+
 type HandoverAnswer = {
   result?: "part" | "part_done" | "done" | "fulfilled";
   staged?: number;
@@ -26,7 +45,7 @@ type HandoverAnswer = {
   order?: HandoverOrderView | null;
 };
 
-export default function HandoverStation({ eventId }: { eventId: string }) {
+export default function HandoverStation({ eventId, canSkipScan = false }: { eventId: string; canSkipScan?: boolean }) {
   const [orders, setOrders] = useState<HandoverOrderRow[] | null>(null);
   const [flash, setFlash] = useState<string[]>([]);
   const [banner, setBanner] = useState<Banner>(null);
@@ -35,6 +54,8 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [order, setOrder] = useState<HandoverOrderView | null>(null);
   const [scanned, setScanned] = useState<string[]>([]);
+  // 17 Dec: an admin skipped scanning the boxes out (they had already gone to the company).
+  const [scanSkipped, setScanSkipped] = useState(false);
   // 0042: receiver picked, code verified, photo uploaded (null until all three are done).
   const [check, setCheck] = useState<ReceiverCheckState | null>(null);
   const [codeRejected, setCodeRejected] = useState(0);
@@ -43,6 +64,14 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
   const [part, setPart] = useState<PartAsk | null>(null);
   const [shortOpen, setShortOpen] = useState(false);
   const [shortError, setShortError] = useState<string | null>(null);
+  // 17 Dec: a sign-off just went through: the done screen, with the summary QR for the receiver.
+  const [done, setDone] = useState<{
+    company: string;
+    code: string;
+    message: string;
+    final: boolean;
+    summaryUrl: string | null;
+  } | null>(null);
 
   const listReply = useLatestReply();
   const orderReply = useLatestReply();
@@ -53,7 +82,10 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
 
   async function refreshList() {
     const ticket = listReply.begin();
-    const res = await postKit<{ orders?: HandoverOrderRow[] }>({ action: "handover-orders", eventId });
+    const res = await postKit<{ orders?: HandoverOrderRow[] }>({
+      action: "handover-orders",
+      eventId,
+    });
     if (!res.ok || !res.orders || listReply.isStale(ticket)) return;
     const ready = res.orders.filter((o) => o.status === "ready").map((o) => o.id);
     const fresh = readySeen.current ? ready.filter((id) => !readySeen.current!.has(id)) : [];
@@ -83,7 +115,11 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
     const id = openRef.current;
     if (!id) return;
     const ticket = orderReply.begin();
-    const res = await postKit<{ order?: HandoverOrderView }>({ action: "handover-order", eventId, orderId: id });
+    const res = await postKit<{ order?: HandoverOrderView }>({
+      action: "handover-order",
+      eventId,
+      orderId: id,
+    });
     showOrder(id, ticket, res.ok ? res.order : res.message === "Order not found" ? null : undefined);
   }
 
@@ -92,6 +128,7 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
 
   function resetOrderSteps() {
     setScanned([]);
+    setScanSkipped(false);
     setCheck(null);
     setPart(null);
     setShortOpen(false);
@@ -99,12 +136,14 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
   }
 
   function open(id: string) {
+    setDone(null);
     orderReply.drop();
     openRef.current = id;
     setOpenId(id);
     setOrder(null);
     setBanner(null);
     resetOrderSteps();
+    setScanned(readScans(id));
   }
 
   function backToList() {
@@ -133,8 +172,23 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
     }
     const next = [...scannedNow, code];
     setScanned(next);
-    setBanner({ ok: true, text: `${next.length} of ${partCodes.length} boxes scanned out` });
+    if (openRef.current) writeScans(openRef.current, next);
+    setBanner({
+      ok: true,
+      text: `${next.length} of ${partCodes.length} boxes scanned out`,
+    });
     return true;
+  }
+
+  /** Admin only: the boxes had already gone to the company, so every box of the part counts as scanned out. */
+  function skipScan() {
+    if (!order || partCodes.length === 0) return;
+    setScanned(partCodes);
+    setScanSkipped(true);
+    setBanner({
+      ok: true,
+      text: `Scan skipped: ${partCodes.length} boxes counted as handed over`,
+    });
   }
 
   async function recordShort(s: ShortInput) {
@@ -170,6 +224,7 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
       photoPath: check.photoPath,
       boxCodes: scannedNow,
       confirmPart,
+      scanSkipped: scanSkipped || undefined,
     });
     setBusy(false);
     // Items are still to come: the volunteer confirms handing over the boxes in the zones now.
@@ -189,9 +244,36 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
       if (/photo/i.test(res.message ?? "")) setPhotoRejected((n) => n + 1);
       return setBanner({ ok: false, text: res.message ?? "Handover failed" });
     }
+    writeScans(id, null);
     const company = order.row.company;
+    const code = order.row.code;
+    const summaryUrl = res.order?.summaryUrl ?? null;
+    const message = `${res.message ?? "Handed over"} (${company} to ${res.receiverName ?? check.receiverName})`;
     backToList();
-    setBanner({ ok: true, text: `${res.message ?? "Handed over"} (${company} to ${res.receiverName ?? check.receiverName})` });
+    setBanner({ ok: true, text: message });
+    setDone({
+      company,
+      code,
+      message,
+      final: res.result === "fulfilled",
+      summaryUrl,
+    });
+  }
+
+  if (done) {
+    return (
+      <HandoverDone
+        company={done.company}
+        code={done.code}
+        message={done.message}
+        final={done.final}
+        summaryUrl={done.summaryUrl}
+        onClose={() => {
+          setDone(null);
+          setBanner(null);
+        }}
+      />
+    );
   }
 
   if (!openId) return <HandoverList orders={orders} flash={flash} banner={banner} onOpen={open} />;
@@ -203,6 +285,7 @@ export default function HandoverStation({ eventId }: { eventId: string }) {
       busy={busy}
       scanned={scanned}
       onScan={scanOut}
+      onSkipScan={canSkipScan ? skipScan : undefined}
       onBack={backToList}
       shortOpen={shortOpen}
       shortError={shortError}

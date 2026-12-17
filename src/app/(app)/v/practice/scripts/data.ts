@@ -180,6 +180,7 @@ export const ACME_ORDER: HandoverOrderView = {
   itemsToCome: ["tshirt"],
   shorts: [],
   parts: [],
+  summaryUrl: null,
 };
 
 /* ------------------------------------------------- Restock (Part 2 spec 2.4) */

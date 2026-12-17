@@ -15,7 +15,7 @@ import { SIZES } from "@/lib/inventory-shared";
 import { postExpo } from "../kit/expo-client";
 import ShortForm, { type ShortInput } from "../kit/handover/ShortForm";
 import { ORDER_PILL } from "./tabs";
-import { Bar, CloseLink, IST, Section, boxesText, orderStatusText, plural } from "./ui";
+import { Bar, CloseLink, IST, Section, SummaryLink, boxesText, orderStatusText, plural } from "./ui";
 
 export type Answer = { ok: boolean; message?: string };
 type Run = (body: Record<string, unknown>) => Promise<Answer>;
@@ -87,6 +87,8 @@ export default function OrderPanel({
           </p>
         )}
 
+        {o.summaryUrl && <SummaryLink url={o.summaryUrl} />}
+
         <Section title="Items · grey = packed, green = dropped in the zone">
           <div className="grid grid-cols-[minmax(74px,max-content)_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 text-14">
             {/* One block per item. After a top-up an item has a done task and the top-up's task: a pill each. */}
@@ -108,10 +110,21 @@ export default function OrderPanel({
                   .map((l) => (
                     <Fragment key={`${l.item}|${l.size ?? ""}`}>
                       <span className="text-12 text-ink-secondary">{lineName(l)}</span>
-                      <Bar due={l.due} packed={l.packed} dropped={l.dropped} />
-                      <span className="whitespace-nowrap text-right text-12 tabular-nums text-ink-tertiary">
-                        <span className="text-ink">{fmt(l.packed)}</span> of {fmt(l.due)} packed · {fmt(l.dropped)} dropped
-                      </span>
+                      {l.separately ? (
+                        <>
+                          <Bar due={l.due} packed={l.due} dropped={l.due} />
+                          <span className="whitespace-nowrap text-right text-12 tabular-nums text-ink-tertiary">
+                            <span className="text-ink">{fmt(l.due)}</span> handed over separately
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Bar due={l.due} packed={l.packed} dropped={l.dropped} />
+                          <span className="whitespace-nowrap text-right text-12 tabular-nums text-ink-tertiary">
+                            <span className="text-ink">{fmt(l.packed)}</span> of {fmt(l.due)} packed · {fmt(l.dropped)} dropped
+                          </span>
+                        </>
+                      )}
                     </Fragment>
                   ))}
               </Fragment>

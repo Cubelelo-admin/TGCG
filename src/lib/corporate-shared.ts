@@ -235,6 +235,8 @@ export interface CorpOrderLine {
   packed: number;
   /** In boxes dropped in a zone. */
   dropped: number;
+  /** 17 Dec: BIBs (or SUPERHERO BIBs) handed over outside the app: the task is done and none was packed. */
+  separately?: boolean;
 }
 
 export interface CorpOrderTask {
@@ -262,6 +264,8 @@ export interface CorpOrder {
   zones: string[];
   /** dropped counts boxes in a zone or handed over; handedOver (0048) those handed over only. */
   boxes: { total: number; dropped: number; handedOver: number };
+  /** The handover summary PDF's link, once a box is handed over; else null. */
+  summaryUrl: string | null;
   lines: CorpOrderLine[];
   tasks: CorpOrderTask[];
   /** Paid runners of the company who are not in the order (registered or paid later, or made expo). */
@@ -341,12 +345,14 @@ export interface HandoverOrderView {
   /** The boxes of this part: every box waiting in a zone. */
   part: { code: string; no: number; zone: string | null; lines: HandoverLine[] }[];
   /** A row per item, and per size for T-shirts. toCome = due − handed over before − in this part, never below 0. */
-  totals: { item: CorpItem; size: string | null; due: number; handedBefore: number; inPart: number; toCome: number }[];
+  totals: { item: CorpItem; size: string | null; due: number; handedBefore: number; inPart: number; toCome: number; separately?: boolean }[];
   /** Items of tasks not done yet, in item order. */
   itemsToCome: CorpItem[];
   shorts: CorpShort[];
   /** Parts handed over before, oldest first. at is IST. */
   parts: { receiverName: string; at: string; boxes: number; verifiedBy: "otp" | "override" | null }[];
+  /** The handover summary PDF's link (no sign-in; the QR the receiver scans), once a box is handed over; else null. */
+  summaryUrl: string | null;
 }
 
 /** Where a corporate runner's kit is, for the exceptions desk card (choice R). */

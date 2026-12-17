@@ -5,7 +5,7 @@ import HandoverStation from "./HandoverStation";
 
 export default async function KitHandoverPage() {
   // The desk writes handovers: Edit on Corporate (0058); at View the page sends the user back to Corporate.
-  await requirePage("corporate", { need: "edit" });
+  const { session } = await requirePage("corporate", { need: "edit" });
   const { event } = await getAdminEvent();
   if (!event) return <EmptyState title="No event found." />;
 
@@ -15,7 +15,7 @@ export default async function KitHandoverPage() {
         title="Corporate handover"
         subtitle="Hand each company its boxes from its zones. The rep counts against the list before signing."
       />
-      <HandoverStation eventId={event.id} />
+      <HandoverStation eventId={event.id} canSkipScan={session.authorized} />
     </div>
   );
 }

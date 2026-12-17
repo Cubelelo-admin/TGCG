@@ -1,4 +1,5 @@
 import "server-only";
+import { summaryUrl } from "@/lib/handover-summary-link";
 import { createServiceClient } from "@/lib/supabase/server";
 import { allRows, quiet } from "@/lib/inventory";
 import { loadCorpOrders, loadCorpShorts } from "@/lib/corporate";
@@ -461,6 +462,8 @@ export interface HandoverDetail extends HandoverRow {
   hasPhoto: boolean;
   list: { code: string; what: string; zone: string | null }[];
   shorts: CorpShort[];
+  /** The order's handover summary PDF (every box handed over so far). */
+  summaryUrl: string;
 }
 export interface HandoversPage {
   rows: HandoverRow[];
@@ -664,5 +667,6 @@ async function loadHandoverDetail(
         zone: b.zone_id ? (zoneCode.get(b.zone_id) ?? null) : null,
       })),
     shorts: shorts.get(p.order_id) ?? [],
+    summaryUrl: summaryUrl(p.order_id),
   };
 }

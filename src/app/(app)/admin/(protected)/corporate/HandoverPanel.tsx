@@ -8,6 +8,7 @@ import { corporateHref } from "./tabs";
 import { CloseLink, IST, Section, plural } from "./ui";
 import { shortWhat } from "./OrderPanel";
 import { HandoverPhotoInline } from "./HandoverPhoto";
+import { SummaryLink } from "./ui";
 
 function ShortState({ s }: { s: CorpShort }) {
   if (s.status === "open") return <StatusPill tone="warning">Open</StatusPill>;
@@ -71,6 +72,8 @@ export default function HandoverPanel({ h, closeHref }: { h: HandoverDetail; clo
             </>
           )}
         </dl>
+
+        <SummaryLink url={h.summaryUrl} />
 
         <Section title="Boxes in this part">
           {h.list.length === 0 ? (

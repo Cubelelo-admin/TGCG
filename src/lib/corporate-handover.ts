@@ -3,6 +3,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { SIZES } from "@/lib/inventory-shared";
 import { allRows, quiet } from "@/lib/inventory";
 import { loadCorpShorts } from "@/lib/corporate";
+import { summaryUrl } from "@/lib/handover-summary-link";
 import {
   CORP_ITEM_ORDER,
   isCorpItem,
@@ -223,7 +224,15 @@ export async function loadHandoverOrder(eventId: string, orderId: string): Promi
     })),
     part,
     totals: [...totals.values()]
-      .map((t) => ({ ...t, toCome: Math.max(t.due - t.handedBefore - t.inPart, 0) }))
+      .map((t) => {
+        // 17 Dec: BIBs handed over outside the app: the task is done and none of the item went in a box.
+        const apart =
+          (t.item === "bib" || t.item === "superhero") &&
+          data.tasks.some((k) => k.order_id === order.id && k.kind === t.item && k.status === "done") &&
+          data.tasks.every((k) => k.order_id !== order.id || k.kind !== t.item || k.status === "done" || k.status === "cancelled") &&
+          !lines.some((l) => l.item === t.item);
+        return { ...t, toCome: apart ? 0 : Math.max(t.due - t.handedBefore - t.inPart, 0), ...(apart ? { separately: true } : {}) };
+      })
       .sort((a, b) => itemRank(a.item) - itemRank(b.item) || sizeRank(a.size) - sizeRank(b.size)),
     itemsToCome: toCome,
     shorts: shorts.get(order.id) ?? [],
@@ -233,6 +242,7 @@ export async function loadHandoverOrder(eventId: string, orderId: string): Promi
       boxes: Number(h.box_count),
       verifiedBy: h.verified_by ?? null,
     })),
+    summaryUrl: boxes.some((b) => b.status === "handed_over") ? summaryUrl(order.id) : null,
   };
 }
 
