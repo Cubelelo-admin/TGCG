@@ -27,6 +27,8 @@ export default function ScanInput({
   practice = false,
   pretend = null,
   big = false,
+  answer = null,
+  onCamera,
 }: {
   label: string;
   /** Its answer sets the sound: true = accepted (beep), false = refused (low tone), nothing = no sound. */
@@ -42,6 +44,10 @@ export default function ScanInput({
   pretend?: Pretend | null;
   /** Inside a Now card (docs/volunteer-now-card-design.md 2): a 56 px field and camera button, a 16 px label. */
   big?: boolean;
+  /** The last scan's answer, shown on the camera while it is open (the packing screen, 17 Dec). */
+  answer?: Alert | null;
+  /** Told when the camera opens and closes (and closed when the field goes): the screen moves its answer onto it. */
+  onCamera?: (open: boolean) => void;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
@@ -49,9 +55,15 @@ export default function ScanInput({
   const [refused, setRefused] = useState(false);
   const id = useId();
   const disabledRef = useRef(disabled);
+  const onCameraRef = useRef(onCamera);
   useEffect(() => {
     disabledRef.current = disabled;
+    onCameraRef.current = onCamera;
   });
+  useEffect(() => {
+    onCameraRef.current?.(camera);
+  }, [camera]);
+  useEffect(() => () => onCameraRef.current?.(false), []);
 
   useEffect(() => {
     if (!disabled && !isTouchFirst()) ref.current?.focus();
@@ -130,6 +142,7 @@ export default function ScanInput({
             if (!disabledRef.current) await submit(v);
           }}
           onClose={() => setCamera(false)}
+          answer={answer ? <ResultBanner banner={answer} className="py-2! shadow-card" /> : null}
         />
       )}
       {practice && pretend && <PretendScan pretend={pretend} disabled={disabled} onScan={(code) => void submit(code)} />}

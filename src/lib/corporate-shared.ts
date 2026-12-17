@@ -74,6 +74,9 @@ export function itemNoun(item: CorpItem, n: number): string {
   return `${fmt(n)} ${NOUN[item][n === 1 ? 0 : 1]}`;
 }
 
+/** "bags", "T-shirts": "Add your bags to box 1". */
+export const itemPlural = (item: CorpItem) => NOUN[item][1];
+
 /** Order the items are listed in (the order kit_corp_order_create makes the tasks; 0049 choice H). */
 export const CORP_ITEM_ORDER: CorpItem[] = ["tshirt", "bib", "superhero", "bottle", "bag", "napkin", "clip"];
 

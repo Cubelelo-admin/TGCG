@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Icon } from "@/components/ds";
 import { useBarcodeCamera } from "./useBarcodeCamera";
 
@@ -15,12 +15,15 @@ export default function CameraScanner({
   title,
   onDetect,
   onClose,
+  answer = null,
 }: {
   /** The scan field's label: names the camera for screen readers. */
   title: string;
   /** Called with each code read; the next is read once it has finished. */
   onDetect: (value: string) => void | Promise<void>;
   onClose: () => void;
+  /** The last scan's answer, on the camera's bottom edge (the packing screen: it stays in view with the camera). */
+  answer?: ReactNode;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -44,7 +47,8 @@ export default function CameraScanner({
       ref={boxRef}
       role="region"
       aria-label={`${title}: camera`}
-      className="relative mt-2 h-[30dvh] max-h-[300px] min-h-[180px] overflow-hidden rounded-12 bg-black text-white"
+      // 17 Dec: low enough that the screen around it fits a phone with the camera open (a code needs no taller view).
+      className="relative mt-2 h-[22dvh] max-h-[240px] min-h-[160px] overflow-hidden rounded-12 bg-black text-white"
     >
       <video ref={videoRef} playsInline muted className="absolute inset-0 h-full w-full object-cover" />
       {!error && (
@@ -74,6 +78,7 @@ export default function CameraScanner({
           Close
         </button>
       </div>
+      {answer && !error && <div className="absolute inset-x-2 bottom-2">{answer}</div>}
       {error && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black p-4 text-center">
           <Icon name="warning" size={28} className="text-[#FDB022]" />
