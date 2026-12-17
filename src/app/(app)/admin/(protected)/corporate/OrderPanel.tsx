@@ -81,6 +81,7 @@ export default function OrderPanel({
             <span className="text-12 text-ink-tertiary">Pack first orders are offered to pickers before the rest.</span>
           </div>
         )}
+        {open && !readOnly && <BibPacket order={o} run={run} />}
         {open && readOnly && o.packFirst !== null && (
           <p>
             <StatusPill tone="info">Pack first · {o.packFirst}</StatusPill>
@@ -176,6 +177,64 @@ export default function OrderPanel({
  * Pack first (0050, choice I) for an order not handed over: Pack first (outline), or, once marked, the pill
  * "Pack first · 1" (its place among the marked orders) and Unmark.
  */
+/**
+ * 0077: the order's BIBs, grouped by hand, as one packet: the label prints at the station and the packet goes straight
+ * to the handover (no picker, no zone). The BIBs still to pack: its runners' BIB numbers and the SUPERHERO BIBs.
+ */
+function BibPacket({ order, run }: { order: CorpOrder; run: Run }) {
+  const [station, setStation] = useState("P1");
+  const [busy, setBusy] = useState(false);
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const left = (item: "bib" | "superhero") =>
+    order.lines.filter((l) => l.item === item && !l.separately).reduce((n, l) => n + Math.max(l.due - l.packed, 0), 0);
+  const bibs = left("bib");
+  const heroes = left("superhero");
+  if (bibs === 0 && heroes === 0 && !answer) return null;
+  const what = [bibs ? plural(bibs, "BIB") : "", heroes ? plural(heroes, "SUPERHERO BIB") : ""].filter(Boolean).join(" + ");
+
+  async function print() {
+    setBusy(true);
+    setAnswer(null);
+    const res = await run({ action: "bib-packet", orderId: order.id, station: station.trim().toUpperCase() });
+    setBusy(false);
+    setAnswer(res);
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-8 border border-line bg-surface-secondary p-3">
+      {what && (
+        <>
+          <p className="text-14 text-ink">
+            <span className="font-semibold">BIB packet</span> · {what} still to pack. Grouped by hand? Print its label: the packet
+            goes straight to the handover.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 text-12 text-ink-tertiary">
+              Printer
+              <input
+                value={station}
+                onChange={(e) => setStation(e.target.value)}
+                maxLength={20}
+                className="h-8 w-16 rounded-6 border border-line bg-white px-2 text-14 uppercase text-ink"
+                aria-label="Print station"
+              />
+            </label>
+            <Button size="sm" variant="dark" disabled={busy || !station.trim()} onClick={() => void print()}>
+              <Icon name="print" size={14} />
+              Print BIB packet label
+            </Button>
+          </div>
+        </>
+      )}
+      {answer && (
+        <p role={answer.ok ? "status" : "alert"}>
+          <StatusPill tone={answer.ok ? "active" : "warning"}>{answer.message ?? (answer.ok ? "Done" : "Try again")}</StatusPill>
+        </p>
+      )}
+    </div>
+  );
+}
+
 function PackFirst({ order, run }: { order: CorpOrder; run: Run }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

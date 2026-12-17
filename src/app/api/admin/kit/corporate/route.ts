@@ -54,6 +54,8 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("topup"), eventId, shortId: uuid }),
   // admin, 0050 (choice I)
   z.object({ action: z.literal("pack-first"), eventId, orderId: uuid, on: z.boolean() }),
+  // admin, 0077: the order's BIBs (grouped by hand) as one packet: its label printed, straight to the handover.
+  z.object({ action: z.literal("bib-packet"), eventId, orderId: uuid, station }),
   z.object({
     action: z.literal("short-close"),
     eventId,
@@ -102,7 +104,7 @@ const bodySchema = z.discriminatedUnion("action", [
 type Body = z.infer<typeof bodySchema>;
 type Action = Body["action"];
 
-const ADMIN_ONLY = new Set<Action>(["orders", "corp-board", "preview", "create", "short", "topup", "short-close", "pack-first"]);
+const ADMIN_ONLY = new Set<Action>(["orders", "corp-board", "preview", "create", "short", "topup", "short-close", "pack-first", "bib-packet"]);
 
 /** What each action needs from a staff level (0058; docs/access-management-plan.md Task 10). */
 const ACTION_PAGE: Record<Action, ActionRule> = {
@@ -114,6 +116,7 @@ const ACTION_PAGE: Record<Action, ActionRule> = {
   short: needEdit("corporate"),
   topup: needEdit("corporate"),
   "pack-first": needEdit("corporate"),
+  "bib-packet": needEdit("corporate"),
   "short-close": needEdit("corporate"),
   // Packing: pickers (and admins) only.
   task: null,
@@ -225,6 +228,13 @@ export async function POST(request: Request) {
           p_source: "admin",
           p_actor: email,
         });
+        return res ? NextResponse.json({ ...res, orders: await loadCorpOrders(body.eventId) }) : SERVER_ERROR();
+      }
+
+      case "bib-packet": {
+        const { data: o } = await supabase.from("kit_orders").select("id").eq("id", body.orderId).eq("event_id", body.eventId).maybeSingle();
+        if (!o) return NextResponse.json({ ok: false, message: "Order not found" });
+        const res = await call("kit_corp_bib_packet", { p_order: body.orderId, p_station: body.station, p_admin: email });
         return res ? NextResponse.json({ ...res, orders: await loadCorpOrders(body.eventId) }) : SERVER_ERROR();
       }
 

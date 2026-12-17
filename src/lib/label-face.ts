@@ -144,13 +144,22 @@ export function floorBoxFace(size: string): LabelFace {
   return { kicker: "EXPO FLOOR", hero: [`T-${size}`], heroMax: 150, sub: `T-shirt ${size}`, foot: ["Refilled from T-shirt stock boxes"] };
 }
 
-export function orderBoxFace(b: { code: string; company: string; boxNo: number; item: string; orderCode: string }): LabelFace {
+export function orderBoxFace(b: {
+  code: string;
+  company: string;
+  boxNo: number;
+  item: string;
+  orderCode: string;
+  /** 0077: a BIB packet's counts ("227 BIBs + 11 SUPERHERO"). */
+  counts?: string;
+}): LabelFace {
+  const note = [b.orderCode ? `Order ${b.orderCode}` : "", b.counts ?? ""].filter(Boolean).join(" · ");
   return {
     band: { text: b.company, solid: true },
     hero: [b.code],
     heroMax: 130,
     sub: `BOX ${b.boxNo} · ${b.item}`,
-    ...(b.orderCode ? { note: `Order ${b.orderCode}` } : {}),
+    ...(note ? { note } : {}),
     foot: [],
   };
 }

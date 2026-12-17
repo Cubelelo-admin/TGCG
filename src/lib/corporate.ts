@@ -544,19 +544,28 @@ export async function orderBoxLabel(eventId: string, code: string, qr: Qr = labe
   const [{ data: order }, { data: task }, { data: inBox }] = await Promise.all([
     supabase.from("kit_orders").select("code").eq("id", b.order_id).maybeSingle(),
     b.task_id ? supabase.from("kit_tasks").select("kind").eq("id", b.task_id).maybeSingle() : Promise.resolve({ data: null }),
-    supabase.from("kit_box_lines").select("item").eq("box_id", b.id),
+    supabase.from("kit_box_lines").select("item, qty").eq("box_id", b.id),
   ]);
   // 0072: a box can hold several items (kit_corp_box_take). One item: its name; more: "Mixed"; none yet: the task's.
-  const items = [...new Set(((inBox ?? []) as { item: string }[]).map((l) => l.item))];
+  const rows = (inBox ?? []) as { item: string; qty: number }[];
+  const items = [...new Set(rows.map((l) => l.item))];
   const kind = items.length === 1 ? items[0] : (task as { kind: string } | null)?.kind;
-  const item = items.length > 1 ? "Mixed" : kind && isCorpItem(kind) ? CORP_ITEM_NAME[kind] : "Order box";
+  // 0077: a BIB packet (BIBs and SUPERHERO BIBs only): "BIB packet" and how many of each.
+  const packet = items.length > 0 && items.every((i) => i === "bib" || i === "superhero");
+  const sum = (i: string) => rows.filter((l) => l.item === i).reduce((n, l) => n + Number(l.qty), 0);
+  const counts = packet
+    ? [sum("bib") ? `${sum("bib")} BIB${sum("bib") === 1 ? "" : "s"}` : "", sum("superhero") ? `${sum("superhero")} SUPERHERO` : ""]
+        .filter(Boolean)
+        .join(" + ")
+    : "";
+  const item = packet ? "BIB packet" : items.length > 1 ? "Mixed" : kind && isCorpItem(kind) ? CORP_ITEM_NAME[kind] : "Order box";
   const orderCode = (order as { code: string } | null)?.code ?? "";
   return {
     code: b.code,
     kind: "order_box",
     title: b.kit_group ?? "Order box",
-    lines: [`Box ${b.box_no}`, `${orderCode} · ${item}`],
-    face: orderBoxFace({ code: b.code, company: b.kit_group ?? "Order box", boxNo: b.box_no, item, orderCode }),
+    lines: [`Box ${b.box_no}`, `${orderCode} · ${item}${counts ? ` · ${counts}` : ""}`],
+    face: orderBoxFace({ code: b.code, company: b.kit_group ?? "Order box", boxNo: b.box_no, item, orderCode, counts }),
     qr: await qr(b.code),
   };
 }
