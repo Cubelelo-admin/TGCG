@@ -409,13 +409,18 @@ export async function loadCorpOrders(eventId: string): Promise<CorpOrder[]> {
   ]);
 
   const boxIds = boxes.map((b) => b.id);
-  const [lines, shorts] = await Promise.all([
+  const [lines, shorts, noStock] = await Promise.all([
     boxIds.length === 0
       ? Promise.resolve([])
       : allRows<{ box_id: string; item: CorpItem; size: string | null; qty: number }>("loadCorpOrders lines", (from, to) =>
           supabase.from("kit_box_lines").select("box_id, item, size, qty").in("box_id", boxIds).order("id").range(from, to)
         ),
     loadCorpShorts(ids),
+    // 0076: queued tasks with no stock to take from are offered to no one (kit_dispatch). Before 0076: none.
+    supabase.rpc("kit_corp_no_stock_tasks", { p_event_id: eventId }).then(({ data, error }) => {
+      quiet(error, "loadCorpOrders no stock");
+      return new Set((data ?? []) as string[]);
+    }),
   ]);
 
   const boxById = new Map(boxes.map((b) => [b.id, b]));
@@ -468,6 +473,7 @@ export async function loadCorpOrders(eventId: string): Promise<CorpOrder[]> {
         if (t.status === "done") return { ...base, state: "Done", stuck: false };
         if (t.status === "offered") return { ...base, state: `Offered to ${nameOf(p)}`, stuck: false };
         if (t.status === "accepted") return { ...base, state: `Packing: ${nameOf(p)}`, stuck: false };
+        if (noStock.has(t.id)) return { ...base, state: `Waiting: no ${CORP_ITEM_NAME[item]} stock put away`, stuck: true };
         const able = pickers.some((x) => x.active && (x.specialties ?? []).includes(PICKER_FOR[item]));
         return able
           ? { ...base, state: "Waiting for a free picker", stuck: false }
