@@ -95,6 +95,8 @@ export interface CorpSource {
   location: string;
   /** 0050 (choice H), on the part only: true = a box already opened, false = an unopened one. */
   open?: boolean;
+  /** 0075, T-shirts: the sponsor printed on the shirts in it; null = not mapped yet (the picker reads the print). */
+  sponsor?: string | null;
 }
 
 /** Where to take one size from (one group for an item with no sizes). */
@@ -155,8 +157,8 @@ export interface CorpBox {
 /** The task's unfinished box (open, closed or ready), with its contents. */
 export interface CorpOpenBox extends CorpBox {
   labelChecked: boolean;
-  /** The stock box being counted from. */
-  source: { code: string; size: string | null; qtyLeft: number } | null;
+  /** The stock box being counted from; sponsor (0075): printed on its shirts, null = not mapped yet. */
+  source: { code: string; size: string | null; qtyLeft: number; sponsor: string | null } | null;
   lines: CorpLine[];
   /** The current manifest's code once closed. */
   manifest: string | null;
@@ -187,6 +189,8 @@ export interface CorpTaskView {
   item: CorpItem;
   orderCode: string;
   company: string;
+  /** 0075, T-shirt task: the order takes shirts printed with this sponsor only; null = any shirts. */
+  sponsor: string | null;
   /** A row per size for T-shirts, one row otherwise. */
   due: CorpDue[];
   total: { due: number; packed: number; left: number };

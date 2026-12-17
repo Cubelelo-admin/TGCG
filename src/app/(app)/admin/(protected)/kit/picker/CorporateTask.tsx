@@ -13,6 +13,7 @@ import {
   type CorpHeroFile,
   type CorpLine,
   type CorpShareBox,
+  type CorpSource,
   type CorpSizeSources,
   type CorpTaskView,
 } from "@/lib/corporate-shared";
@@ -718,6 +719,12 @@ function TaskStrip({
               {task.orderCode} · {CORP_ITEM_LABEL[task.item]}
               {station ? ` · prints at ${station}` : ""}
             </span>
+            {/* 0075: the order takes shirts printed with its sponsor only. */}
+            {task.sponsor && (
+              <span className="shrink-0">
+                <StatusPill tone="warning">{task.sponsor} shirts only</StatusPill>
+              </span>
+            )}
             {/* 0048 (choice N): a short's top-up went into this task. */}
             {task.topup && (
               <span className="shrink-0">
@@ -1014,6 +1021,8 @@ function CountTop({
           sub: (
             <>
               From <span className="font-mono font-semibold text-ink">{src.code}</span> · {fmt(src.qtyLeft)} left in it
+              {/* 0075: a box not mapped to a sponsor yet: the picker reads the print. */}
+              {task.sponsor && !src.sponsor && <> · {amber(`check it says ${task.sponsor}`)}</>}
             </>
           ),
         })}
@@ -1332,6 +1341,8 @@ function Sources({ task, except }: { task: CorpTaskView; except: string | null }
   const groups: CorpSizeSources[] = task.sources.sizes.filter((s) => s.left > 0 && !(except !== null && s.size === except));
   if (groups.length === 0) return null;
   const sized = task.item === "tshirt";
+  // 0075: a sponsor's order may take a box not mapped yet: the picker reads the print first.
+  const unmapped = (s: CorpSource) => (task.sponsor && !s.sponsor ? <> · {amber("check the print")}</> : null);
   return (
     <SourceCard
       title={`Where to take from · ${fmt(task.total.left)} left`}
@@ -1351,6 +1362,7 @@ function Sources({ task, except }: { task: CorpTaskView; except: string | null }
                     whole · {fmt(whole.qtyLeft)}
                     {g.whole.length > 1 ? ` · +${g.whole.length - 1} whole` : ""}
                   </span>
+                  {unmapped(whole)}
                 </>
               }
               where={whole.location}
@@ -1368,6 +1380,7 @@ function Sources({ task, except }: { task: CorpTaskView; except: string | null }
                   <span className="text-ink-tertiary">
                     {g.part.open === false ? "open this box" : "open box"} · {fmt(g.part.qtyLeft)} in it
                   </span>
+                  {unmapped(g.part)}
                 </>
               }
               where={g.part.location}

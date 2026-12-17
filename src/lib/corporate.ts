@@ -248,12 +248,12 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
   const zoneIds = [...new Set([...boxes, ...orderBoxes].map((b) => b.zone_id).filter((x): x is string => !!x))];
   const [stock, zones, manifest] = await Promise.all([
     stockIds.length
-      ? supabase.from("kit_stock_boxes").select("id, code, size, qty_left").in("id", stockIds)
+      ? supabase.from("kit_stock_boxes").select("id, code, size, qty_left, sponsor").in("id", stockIds)
       : Promise.resolve({ data: [] as unknown[] }),
     zoneIds.length ? supabase.from("kit_zones").select("id, code").in("id", zoneIds) : Promise.resolve({ data: [] as unknown[] }),
     open ? supabase.from("kit_manifests").select("code").eq("box_id", open.id).eq("current", true).maybeSingle() : Promise.resolve({ data: null }),
   ]);
-  type StockRow = { id: string; code: string; size: string | null; qty_left: number };
+  type StockRow = { id: string; code: string; size: string | null; qty_left: number; sponsor: string | null };
   const stockById = new Map(((stock.data ?? []) as StockRow[]).map((s) => [s.id, s]));
   const zoneById = new Map(((zones.data ?? []) as { id: string; code: string }[]).map((z) => [z.id, z.code]));
 
@@ -290,7 +290,7 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
     openBox = {
       ...toBox(open),
       labelChecked: open.label_checked_at !== null,
-      source: src ? { code: src.code, size: src.size, qtyLeft: src.qty_left } : null,
+      source: src ? { code: src.code, size: src.size, qtyLeft: src.qty_left, sponsor: src.sponsor ?? null } : null,
       lines: lines
         .filter((l) => l.box_id === open.id)
         .map(
@@ -311,7 +311,12 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
     };
   }
 
-  const src = (sources.data ?? {}) as { sizes?: CorpSizeSources[]; bib?: CorpBibRun[]; files?: CorpHeroFile[] };
+  const src = (sources.data ?? {}) as {
+    sizes?: CorpSizeSources[];
+    bib?: CorpBibRun[];
+    files?: CorpHeroFile[];
+    sponsor?: string | null;
+  };
   const w = inv.data as { weigh: boolean; unit_g: number | string | null; tolerance_pct: number | string } | null;
   return {
     id: task.id,
@@ -319,6 +324,8 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
     item,
     orderCode: order.code,
     company: order.kit_group ?? "",
+    // 0075: kit_corp_sources says whose shirts the order takes (T-shirt task only).
+    sponsor: src.sponsor ?? null,
     due: dueRows,
     total,
     sources: { sizes: src.sizes ?? [], bib: src.bib ?? [], files: src.files ?? [] },
