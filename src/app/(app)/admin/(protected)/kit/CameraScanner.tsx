@@ -5,9 +5,10 @@ import { Button, Icon } from "@/components/ds";
 import { useBarcodeCamera } from "./useBarcodeCamera";
 
 /*
- * Full-screen phone-camera scanner: reads one code, hands it to the screen, then closes. Opened by
- * the camera button of a scan field (ScanInput). The detection lives in useBarcodeCamera, shared
- * with the picker's inline task camera.
+ * The phone camera, under the scan field that opened it (ScanInput's camera button). It was full screen until 17 Dec,
+ * which hid the very screen it scans for: now the step's words, its list and each scan's answer stay in view. It keeps
+ * reading until Close, so a run of scans (a zone, then each box) needs no tap between them; a code held in view counts
+ * once (holdRepeats). The detection lives in useBarcodeCamera, shared with the picker's task camera.
  */
 
 export default function CameraScanner({
@@ -15,11 +16,13 @@ export default function CameraScanner({
   onDetect,
   onClose,
 }: {
+  /** The scan field's label: names the camera for screen readers. */
   title: string;
-  /** Called with the code read. The scanner closes once it has finished. */
+  /** Called with each code read; the next is read once it has finished. */
   onDetect: (value: string) => void | Promise<void>;
   onClose: () => void;
 }) {
+  const boxRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [last, setLast] = useState<string | null>(null);
   const { starting, error } = useBarcodeCamera(
@@ -27,67 +30,59 @@ export default function CameraScanner({
     async (value) => {
       setLast(value);
       await onDetect(value);
-      onClose();
     },
-    { once: true }
+    { holdRepeats: true }
   );
-  const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  });
 
+  // A field near the bottom of the screen: bring the camera into view.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCloseRef.current();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    boxRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, []);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[300] flex flex-col bg-black">
-      <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
-        <p className="min-w-0 truncate text-16 font-semibold">{title}</p>
+    <div
+      ref={boxRef}
+      role="region"
+      aria-label={`${title}: camera`}
+      className="relative mt-2 h-[30dvh] max-h-[300px] min-h-[180px] overflow-hidden rounded-12 bg-black text-white"
+    >
+      <video ref={videoRef} playsInline muted className="absolute inset-0 h-full w-full object-cover" />
+      {!error && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center pt-10">
+          <div className="h-[58%] w-[72%] max-w-[300px] rounded-12 border-4 border-white/90" />
+        </div>
+      )}
+      {starting && !error && (
+        <p className="absolute inset-x-0 top-1/2 -translate-y-1/2 pt-10 text-center text-16">Starting camera…</p>
+      )}
+      <div className="absolute inset-x-0 top-0 flex items-center gap-3 bg-black/60 py-1.5 pl-3 pr-1.5">
+        <p className="min-w-0 flex-1 truncate text-14">
+          {last ? (
+            <>
+              Scanned <span className="font-mono font-semibold">{last}</span>
+            </>
+          ) : (
+            "Hold the code inside the frame"
+          )}
+        </p>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close camera"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"
+          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-8 bg-white/20 px-3 text-14 font-medium hover:bg-white/30"
         >
-          <Icon name="close" size={22} />
+          <Icon name="close" size={18} />
+          Close
         </button>
       </div>
-
-      <div className="relative min-h-0 flex-1 overflow-hidden">
-        <video ref={videoRef} playsInline muted className="h-full w-full object-cover" />
-        {!error && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="h-[58vmin] w-[78vmin] max-w-[420px] rounded-12 border-4 border-white/90 shadow-[0_0_0_100vmax_rgba(0,0,0,0.45)]" />
-          </div>
-        )}
-        {starting && !error && (
-          <p className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-16 text-white">Starting camera…</p>
-        )}
-        {error && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
-            <Icon name="warning" size={32} className="text-[#FDB022]" />
-            <p className="max-w-sm text-16 text-white">{error}</p>
-            <Button variant="outline" onClick={onClose} className="h-12! px-6!">
-              Type it instead
-            </Button>
-          </div>
-        )}
-      </div>
-
-      <div className="px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 text-center text-white">
-        {last ? (
-          <p className="text-14">
-            Scanned <span className="font-mono font-semibold">{last}</span>
-          </p>
-        ) : (
-          <p className="text-14 text-white/80">Hold the code inside the frame</p>
-        )}
-      </div>
+      {error && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black p-4 text-center">
+          <Icon name="warning" size={28} className="text-[#FDB022]" />
+          <p className="max-w-sm text-14">{error}</p>
+          <Button variant="outline" onClick={onClose} className="h-11! px-5!">
+            Type it instead
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

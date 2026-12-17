@@ -13,7 +13,9 @@ export function isTouchFirst() {
 
 /**
  * One-line scan field. USB / Bluetooth scanners type the code and press Enter, so this works
- * with a ₹1–2k scanner or by typing; the camera button scans one code with the phone camera.
+ * with a ₹1–2k scanner or by typing; the camera button opens the phone camera under the field (17 Dec: it was full
+ * screen and hid the screen), which keeps reading until it is closed. A code the camera reads while the field is
+ * disabled is ignored, as typing would be.
  * On a laptop it re-focuses itself after every scan so the volunteer never has to click it;
  * on a phone it doesn't (that would keep popping the keyboard up).
  */
@@ -46,6 +48,10 @@ export default function ScanInput({
   const [camera, setCamera] = useState(false);
   const [refused, setRefused] = useState(false);
   const id = useId();
+  const disabledRef = useRef(disabled);
+  useEffect(() => {
+    disabledRef.current = disabled;
+  });
 
   useEffect(() => {
     if (!disabled && !isTouchFirst()) ref.current?.focus();
@@ -106,19 +112,28 @@ export default function ScanInput({
           </div>
           <button
             type="button"
-            onClick={() => setCamera(true)}
-            disabled={disabled}
-            aria-label={`${label}: scan with camera`}
-            title="Scan with camera"
+            onClick={() => setCamera((c) => !c)}
+            disabled={disabled && !camera}
+            aria-label={camera ? `${label}: close the camera` : `${label}: scan with camera`}
+            aria-pressed={camera}
+            title={camera ? "Close the camera" : "Scan with camera"}
             className={`flex ${big ? "h-14 w-14" : "h-12 w-12"} shrink-0 items-center justify-center rounded-6 border border-dark bg-dark text-white hover:bg-ink disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-tertiary disabled:text-ink-disabled`}
           >
-            <Icon name="qr" size={22} />
+            <Icon name={camera ? "close" : "qr"} size={22} />
           </button>
         </div>
       </form>
+      {camera && (
+        <CameraScanner
+          title={label}
+          onDetect={async (v) => {
+            if (!disabledRef.current) await submit(v);
+          }}
+          onClose={() => setCamera(false)}
+        />
+      )}
       {practice && pretend && <PretendScan pretend={pretend} disabled={disabled} onScan={(code) => void submit(code)} />}
       {refused && <ResultBanner className="mt-2" banner={REFUSED_ALERT} />}
-      {camera &&<CameraScanner title={label} onDetect={(v) => submit(v)} onClose={() => setCamera(false)} />}
     </>
   );
 }
