@@ -9,9 +9,14 @@ import { fitPx, type LabelFace } from "@/lib/label-face";
  * it inside an iframe with no Tailwind; the Labels page and the practice screens draw the same thing.
  */
 
-/** The page rule: one 4 × 6 in page per label, no margin; in print the 6 × 4 drawing turns to fit it. */
+/**
+ * The page rule: one 4 × 6 in page per label, no margin; in print the 6 × 4 drawing turns to fit it. Backgrounds print
+ * (17 Dec): Chrome leaves them out by default, so a solid band (an order box's company, CORPORATE) printed as white
+ * text on white paper, nothing to see.
+ */
 export const LABEL_PAGE_CSS =
   "@page { size: 4in 6in; margin: 0 } html, body { margin: 0; padding: 0; background: #fff } " +
+  "* { -webkit-print-color-adjust: exact; print-color-adjust: exact } " +
   "@media print { .label-sheet { width: 4in !important; height: 6in !important } " +
   ".label-face { transform: translate(4in, 0) rotate(90deg) !important } }";
 /** Wrap each label in .label-item inside .label-list: a new page before every label but the first. */
