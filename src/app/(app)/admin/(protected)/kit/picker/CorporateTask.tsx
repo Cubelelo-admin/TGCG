@@ -100,7 +100,6 @@ export default function CorporateTask({
 
   // What the current step has collected so far; cleared whenever the step changes.
   const [mode, setMode] = useState<"whole" | "count" | null>(null);
-  const [typing, setTyping] = useState(false);
   const [qty, setQty] = useState("");
   const [grams, setGrams] = useState("");
   const [bib, setBib] = useState<BibDraft>(NO_BIB);
@@ -125,7 +124,6 @@ export default function CorporateTask({
   if (seenKey !== stepKey) {
     setSeenKey(stepKey);
     setMode(null);
-    setTyping(false);
     setQty("");
     setGrams("");
     setBib((b) => ({ ...NO_BIB, folder: b.folder }));
@@ -293,8 +291,13 @@ export default function CorporateTask({
       case "count":
         if (hasWhole) return say(false, "The box holds a whole stock box: close it");
         if (codeKind(v) === "stock_box") return (await act({ action: "source", code: v })).ok;
-        if (task!.item === "tshirt") return (await act({ action: "shirt", code: v })).ok;
-        return say(false, "Scan a stock box (T-M-1, WB-1…): type the quantity below");
+        // 17 Dec: T-shirts too are one scan of the stock box, then the count typed (no scan per shirt).
+        return say(
+          false,
+          task!.item === "tshirt"
+            ? "Scan the stock box (T-M-1…), not a shirt: then type how many shirts"
+            : "Scan a stock box (T-M-1, WB-1…): type the quantity below"
+        );
       case "bib":
         return scanBib(v);
       case "hero":
@@ -360,8 +363,12 @@ export default function CorporateTask({
             ? "Scan the stock box you take from"
             : "Choose above, then scan the stock box"
         : step === "count"
-          ? task.item === "tshirt" && box?.source
-            ? "Scan each shirt"
+          ? task.item === "tshirt"
+            ? box?.source
+              ? "Another size in this box? Scan its stock box"
+              : box?.lines.length
+                ? "Scan the next size's stock box"
+                : "Scan the stock box you take from"
             : box?.source
               ? "Another stock box? Scan it to switch"
               : "Scan the stock box you take from"
@@ -384,13 +391,10 @@ export default function CorporateTask({
   // The scan field sits inside the step's card, under what the step asks for; with the camera open, the answer is on it.
   const scanField = <ScanInput big label={scanLabel} onScan={onScan} disabled={busy} answer={alert} onCamera={setCamOpen} />;
 
-  // The ⋯ menu: what is needed now and then (reprints, reopen, typing shirts), so the card shows only the step.
+  // The ⋯ menu: what is needed now and then (reprints, reopen), so the card shows only the step.
   const boxMenu = box && step !== "new-box" && step !== "done" && !taking ? box : null;
   const closedMenu = boxMenu && (step === "check" || step === "packed") ? boxMenu : null;
   const moreItems: MoreItem[] = [
-    ...(step === "count" && task.item === "tshirt" && box?.source && !hasWhole
-      ? [{ label: typing ? "Scan shirts instead" : "Type a quantity", icon: typing ? "scan" : "pencil", onClick: () => setTyping(!typing) } as const]
-      : []),
     ...(boxMenu
       ? [{ label: `Reprint label ${boxMenu.code}`, icon: "print", onClick: () => void reprint("order_box", boxMenu.code), disabled: busy || !canPrint } as const]
       : []),
@@ -514,8 +518,12 @@ export default function CorporateTask({
           {mode === "whole"
             ? "It goes in sealed: nothing else fits after it."
             : mode === "count"
-              ? "Scan the stock box, then count from it."
-              : "Whole only when it holds no more than is left."}
+              ? task.item === "tshirt"
+                ? "Scan the stock box, type how many. Other sizes can go in after."
+                : "Scan the stock box, then count from it."
+              : task.item === "tshirt"
+                ? "Count to put several sizes in this box. Whole: nothing else goes in."
+                : "Whole only when it holds no more than is left."}
         </p>
       </>
     );
@@ -531,7 +539,6 @@ export default function CorporateTask({
       <CountTop
         task={task}
         hasWhole={hasWhole}
-        typing={typing}
         qty={qty}
         setQty={setQty}
         grams={grams}
@@ -822,7 +829,7 @@ function Head({ kicker, title, sub, more }: { kicker?: ReactNode; title?: ReactN
 
 type MoreItem = { label: string; icon: IconName; onClick: () => void; disabled?: boolean };
 
-/** ⋯ on the step's card: reprints, Reopen, typing shirts, and how to give the task back (a supervisor releases it). */
+/** ⋯ on the step's card: reprints, Reopen, and how to give the task back (a supervisor releases it). */
 function MoreMenu({ items }: { items: MoreItem[] }) {
   return (
     <Popover
@@ -984,7 +991,6 @@ function WeighField({ unitG, grams, setGrams }: { unitG: number; grams: string; 
 function CountTop({
   task,
   hasWhole,
-  typing,
   qty,
   setQty,
   grams,
@@ -995,7 +1001,6 @@ function CountTop({
 }: {
   task: CorpTaskView;
   hasWhole: boolean;
-  typing: boolean;
   qty: string;
   setQty: (v: string) => void;
   grams: string;
@@ -1011,10 +1016,18 @@ function CountTop({
     const whole = box.lines.find((l) => l.how === "whole")!;
     return head({ title: `${whole.stock} went in whole`, sub: `${lineText(whole)}. Nothing else goes in: close the box.` });
   }
-  if (!src) return head({ title: "Scan a stock box", sub: "The one you take from: T-M-1, WB-1…" });
+  if (!src) {
+    // 17 Dec: a T-shirt box takes several sizes, one stock box after another.
+    if (task.item === "tshirt" && box.lines.length > 0)
+      return task.total.left > 0
+        ? head({ title: "Next size: scan its stock box", sub: "It goes in this box too. Or close the box." })
+        : head({ title: "Every size is in", sub: "Close the box." });
+    return head({ title: "Scan a stock box", sub: "The one you take from: T-M-1, WB-1…" });
+  }
   const weigh = task.weigh && <WeighField unitG={task.weigh.unitG} grams={grams} setGrams={setGrams} />;
   if (task.item === "tshirt") {
     const row = task.due.find((d) => (d.size ?? null) === (src.size ?? null));
+    // 17 Dec: one scan of the stock box, then the count typed; the scan field asks for the next size's stock box.
     return (
       <>
         {head({
@@ -1029,14 +1042,18 @@ function CountTop({
         {row && (
           <p className="-mt-2 flex items-baseline justify-center gap-2.5" aria-label={`Size ${row.size}: ${row.packed} of ${row.due}`}>
             <span className="text-24 font-semibold text-ink-tertiary">{row.size}</span>
-            {/* One exception to the type scale: read at arm's length while scanning shirts. */}
+            {/* One exception to the type scale: read at arm's length while counting shirts. */}
             <span className="font-mono text-[56px] font-bold leading-[60px] tabular-nums text-ink">
               {fmt(row.packed)}
               <span className="text-24 text-ink-tertiary"> of {fmt(row.due)}</span>
             </span>
           </p>
         )}
-        {typing && <QtyForm label="How many" qty={qty} setQty={setQty} busy={busy} onAdd={onAdd} extra={weigh} />}
+        {row && row.left === 0 ? (
+          <p className="text-center text-16 font-semibold text-on-tint-green">Size {row.size} is all packed</p>
+        ) : (
+          <QtyForm label={`How many ${src.size ?? ""}`.trim()} qty={qty} setQty={setQty} busy={busy} onAdd={onAdd} extra={weigh} />
+        )}
       </>
     );
   }
