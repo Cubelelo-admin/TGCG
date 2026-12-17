@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/ds";
 import CameraScanner from "./CameraScanner";
 import { buzz, scanRefused, scanSound, type ScanVerdict } from "./sound";
@@ -13,9 +13,10 @@ export function isTouchFirst() {
 
 /**
  * One-line scan field. USB / Bluetooth scanners type the code and press Enter, so this works
- * with a ₹1–2k scanner or by typing; the camera button opens the phone camera under the field (17 Dec: it was full
- * screen and hid the screen), which keeps reading until it is closed. A code the camera reads while the field is
- * disabled is ignored, as typing would be.
+ * with a ₹1–2k scanner or by typing; the camera button opens the phone camera full screen, with the label (what to
+ * scan) across its top. It closes once a scan is answered, so the screen shows what follows; with cameraRun it keeps
+ * reading for a run of scans (a zone, then each box), each scan's answer on it. A code the camera reads while the field
+ * is disabled is ignored, as typing would be.
  * On a laptop it re-focuses itself after every scan so the volunteer never has to click it;
  * on a phone it doesn't (that would keep popping the keyboard up).
  */
@@ -28,7 +29,9 @@ export default function ScanInput({
   pretend = null,
   big = false,
   answer = null,
-  onCamera,
+  cameraRun = false,
+  cameraInfo = null,
+  closeCameraOn = null,
 }: {
   label: string;
   /** Its answer sets the sound: true = accepted (beep), false = refused (low tone), nothing = no sound. */
@@ -44,10 +47,17 @@ export default function ScanInput({
   pretend?: Pretend | null;
   /** Inside a Now card (docs/volunteer-now-card-design.md 2): a 56 px field and camera button, a 16 px label. */
   big?: boolean;
-  /** The last scan's answer, shown on the camera while it is open (the packing screen, 17 Dec). */
-  answer?: Alert | null;
-  /** Told when the camera opens and closes (and closed when the field goes): the screen moves its answer onto it. */
-  onCamera?: (open: boolean) => void;
+  /** The screen's answer to the last scan, shown on the camera while it is open. */
+  answer?: Banner | Alert | null;
+  /** The camera keeps reading after each scan (a run of scans) instead of closing once one is answered. */
+  cameraRun?: boolean;
+  /** What the scan is for, over the label on the camera: the order, how many are left. */
+  cameraInfo?: ReactNode;
+  /**
+   * The camera closes whenever this changes to a value: the step now wants a tap or typing (a run of scans that stops
+   * for a count). The camera button opens it again.
+   */
+  closeCameraOn?: string | null;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
@@ -55,21 +65,22 @@ export default function ScanInput({
   const [refused, setRefused] = useState(false);
   const id = useId();
   const disabledRef = useRef(disabled);
-  const onCameraRef = useRef(onCamera);
+  const runRef = useRef(cameraRun);
   useEffect(() => {
     disabledRef.current = disabled;
-    onCameraRef.current = onCamera;
+    runRef.current = cameraRun;
   });
-  useEffect(() => {
-    onCameraRef.current?.(camera);
-  }, [camera]);
-  useEffect(() => () => onCameraRef.current?.(false), []);
+  const [closedFor, setClosedFor] = useState(closeCameraOn);
+  if (closedFor !== closeCameraOn) {
+    setClosedFor(closeCameraOn);
+    if (closeCameraOn !== null) setCamera(false);
+  }
 
   useEffect(() => {
     if (!disabled && !isTouchFirst()) ref.current?.focus();
   }, [disabled]);
 
-  async function submit(raw: string) {
+  async function submit(raw: string): Promise<ScanVerdict> {
     let v = raw.trim();
     if (!v) return;
     setValue("");
@@ -80,13 +91,15 @@ export default function ScanInput({
         buzz();
         scanRefused();
         if (!isTouchFirst()) ref.current?.focus();
-        return;
+        return false;
       }
       v = fromPractice(v);
     }
     setRefused(false);
-    scanSound(await onScan(v));
+    const verdict = await onScan(v);
+    scanSound(verdict);
     if (!isTouchFirst()) ref.current?.focus();
+    return verdict;
   }
 
   return (
@@ -138,8 +151,12 @@ export default function ScanInput({
       {camera && (
         <CameraScanner
           title={label}
+          info={cameraInfo}
           onDetect={async (v) => {
-            if (!disabledRef.current) await submit(v);
+            if (disabledRef.current) return null;
+            const verdict = await submit(v);
+            if (!runRef.current) setCamera(false);
+            return verdict;
           }}
           onClose={() => setCamera(false)}
           answer={answer ? <ResultBanner banner={answer} className="py-2! shadow-card" /> : null}

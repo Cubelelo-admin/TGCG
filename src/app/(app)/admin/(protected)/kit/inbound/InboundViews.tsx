@@ -738,6 +738,8 @@ export function PlaceView({
           <ScanInput
             key="place"
             big
+            cameraRun
+            answer={banner}
             label={
               held
                 ? held.into === "bibbox"

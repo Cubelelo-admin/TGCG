@@ -4,8 +4,8 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 
 /*
  * Reads QR codes (passes, pigeonhole and bin labels) and 1D barcodes (BIBs) from the phone camera
- * into a <video>. Shared by CameraScanner (under the desk, handover, restock and the other scan
- * fields; full screen until 17 Dec) and the picker's inline TaskCamera. Uses the browser's built-in BarcodeDetector
+ * into a <video>. Shared by CameraScanner (the scan fields' full-screen camera: desk, handover,
+ * restock, corporate packing…) and the picker's inline TaskCamera. Uses the browser's built-in BarcodeDetector
  * where it exists (Android Chrome) and otherwise the barcode-detector ponyfill (zxing
  * WebAssembly), which is what iPhones need. The .wasm file is served from /vendor (no CDN), named
  * by its version so a library upgrade that forgets to copy it fails loudly instead of loading a

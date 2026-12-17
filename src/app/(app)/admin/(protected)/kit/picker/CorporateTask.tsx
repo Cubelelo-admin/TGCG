@@ -108,8 +108,6 @@ export default function CorporateTask({
   const [zoneScanned, setZoneScanned] = useState<string | null>(null);
   // 0072: adding this item to a box of the same order (its label is scanned next).
   const [taking, setTaking] = useState(false);
-  // 17 Dec: the scan field's camera is open: each scan's answer shows on it, and Where to take from steps aside.
-  const [camOpen, setCamOpen] = useState(false);
   // The task finished (a drop, or another picker took its last box): onDone once.
   const doneRef = useRef(false);
   function finished(message: string) {
@@ -388,8 +386,31 @@ export default function CorporateTask({
                 : "Scan the manifest that just printed"
               : "Scan";
 
+  /**
+   * 17 Dec: the camera is full screen and keeps reading from step to step; it closes when the step wants a tap (Whole or
+   * Count) or a typed count, and the camera button opens it again. A new value closes it.
+   */
+  const handsKey =
+    showDrop || taking || !box
+      ? null
+      : step === "choose" && !mode
+        ? `choose:${box.code}`
+        : step === "count" && box.source && !hasWhole
+          ? `count:${box.code}:${box.source.code}`
+          : step === "bib" && bib.count !== null
+            ? `bib:${box.code}:${bib.first}-${bib.last}`
+            : null;
+  // On the camera, over what to scan: the order, the item and how many are left.
+  const camInfo = (
+    <>
+      {task.orderCode} · {task.company} · {CORP_ITEM_LABEL[task.item]} · {showDrop ? "drop the boxes" : `${fmt(task.total.left)} left`}
+      {task.sponsor && <span className="font-semibold text-[#FDB022]"> · {task.sponsor} shirts only</span>}
+    </>
+  );
   // The scan field sits inside the step's card, under what the step asks for; with the camera open, the answer is on it.
-  const scanField = <ScanInput big label={scanLabel} onScan={onScan} disabled={busy} answer={alert} onCamera={setCamOpen} />;
+  const scanField = (
+    <ScanInput big label={scanLabel} onScan={onScan} disabled={busy} answer={alert} cameraRun cameraInfo={camInfo} closeCameraOn={handsKey} />
+  );
 
   // The ⋯ menu: what is needed now and then (reprints, reopen), so the card shows only the step.
   const boxMenu = box && step !== "new-box" && step !== "done" && !taking ? box : null;
@@ -688,11 +709,10 @@ export default function CorporateTask({
       </section>
 
       {/* A green alert hides itself after 3 s. No slot is kept for it any more (it was, so a button below didn't jump
-          up under the picker's thumb, 5 Dec): every button is in the card above it now. With the camera open the
-          answer shows on the camera instead. */}
-      {alert && !camOpen && <ResultBanner banner={alert} />}
+          up under the picker's thumb, 5 Dec): every button is in the card above it now. The camera shows it too. */}
+      {alert && <ResultBanner banner={alert} />}
 
-      {task.total.left > 0 && !showDrop && !taking && !camOpen && <Sources task={task} except={activeSize} />}
+      {task.total.left > 0 && !showDrop && !taking && <Sources task={task} except={activeSize} />}
 
       {!printer.managed && <PrintPicker eventId={eventId} jobs={print.jobs} now={print.now} />}
     </div>
