@@ -10,8 +10,8 @@
 --   - the last item: Leave open refused, its own drop can't finish the task while a box is left open (take_left), it
 --     takes that box, closes it, and the order is ready with 2 boxes (bags, napkins and clips in one);
 --   - the order box label reads "Mixed" in the app (not checked here); rights.
--- Test rows use names starting "Test 0072" and pickers test0072-…@test.local; other pickers of the event are paused for
--- the run. Then it RAISES AN ERROR ON PURPOSE: the error message is the report, and raising it rolls back every change
+-- Test rows use names starting "Test 0072" and pickers test0072-…@test.local; other pickers of the event are paused, and
+-- its orders being picked set aside (so dispatch offers the test pickers only test tasks), for the run. Then it RAISES AN ERROR ON PURPOSE: the error message is the report, and raising it rolls back every change
 -- (box, stock box, location, zone and registration codes skip a few numbers).
 --
 -- Expected output: an error that starts with "TEST REPORT: 0 failed".
@@ -76,6 +76,7 @@ begin
   if cat is null then raise exception 'TEST REPORT: cannot run, no category'; end if;
 
   update kit_pickers set active = false where event_id = ev;          -- only the test pickers take offers
+  update kit_orders set status = 'cancelled' where event_id = ev and status = 'picking';   -- and only test tasks
 
   -- -------------------------------------------------------------------------------------------- Setup
   res := kit_location_create(ev, array['SHELF72'], who);
