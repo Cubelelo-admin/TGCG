@@ -20,6 +20,7 @@ import {
   type CorpOrder,
   type CorpOrderLine,
   type CorpOrderTask,
+  type CorpShareBox,
   type CorpShort,
   type CorpSizeSources,
   type CorpTaskView,
@@ -138,6 +139,24 @@ type LineRow = {
   folder: string | null;
 };
 
+type OrderBoxRow = Pick<BoxRow, "id" | "code" | "box_no" | "status" | "zone_id"> & { task_id: string | null };
+type OrderLineRow = { id: number; box_id: string; item: CorpItem; size: string | null; qty: number; how: CorpLineHow };
+
+/** What a box holds, a quantity per item and size in the usual order: "24 × Bag, 11 × T-shirt M". Empty = nothing. */
+function boxContents(lines: OrderLineRow[]): string {
+  const sum = new Map<string, { item: CorpItem; size: string | null; qty: number }>();
+  for (const l of lines) {
+    const k = `${l.item}|${l.size ?? ""}`;
+    const row = sum.get(k) ?? { item: l.item, size: l.size, qty: 0 };
+    row.qty += l.qty;
+    sum.set(k, row);
+  }
+  return [...sum.values()]
+    .sort((a, b) => itemRank(a.item) - itemRank(b.item) || sizeRank(a.size) - sizeRank(b.size))
+    .map((r) => `${r.qty.toLocaleString("en-IN")} × ${CORP_ITEM_NAME[r.item] ?? r.item}${r.size ? ` ${r.size}` : ""}`)
+    .join(", ");
+}
+
 /**
  * One corporate task as the packing screen draws it: due, packed and left per size, where to take from, the
  * unfinished box with its contents, the task's boxes and the order's zone. null = no such task, or not corporate.
@@ -155,7 +174,7 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
   if (!order || order.kind !== "corporate") return null;
   const item = task.kind as CorpItem;
 
-  const [needs, boxes, orderBoxes, zone, inv, sources, topup] = await Promise.all([
+  const [needs, boxes, orderBoxes, orderTasks, zone, inv, sources, topup] = await Promise.all([
     supabase.from("kit_order_needs").select("size, qty").eq("order_id", order.id).eq("item", item),
     allRows<BoxRow>("loadCorpTask boxes", (from, to) =>
       supabase
@@ -166,10 +185,12 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
         .range(from, to)
     ),
     // Every box of the order, for packed (kit_corp_packed's rule): a top-up task (0048) packs against the order's
-    // boxes of this item, including those of the item's first task and those already handed over.
-    allRows<{ id: string }>("loadCorpTask order boxes", (from, to) =>
-      supabase.from("kit_boxes").select("id").eq("order_id", order.id).order("id").range(from, to)
+    // boxes of this item, including those of the item's first task and those already handed over. 0072: also the
+    // boxes this task can add its item to (shareable).
+    allRows<OrderBoxRow>("loadCorpTask order boxes", (from, to) =>
+      supabase.from("kit_boxes").select("id, code, box_no, status, task_id, zone_id").eq("order_id", order.id).order("id").range(from, to)
     ),
+    supabase.from("kit_tasks").select("id, kind, status").eq("order_id", order.id),
     supabase
       .from("kit_zones")
       .select("code")
@@ -183,6 +204,7 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
     supabase.from("kit_order_shorts").select("id", { count: "exact", head: true }).eq("task_id", taskId),
   ]);
   quiet(needs.error, "loadCorpTask needs");
+  quiet(orderTasks.error, "loadCorpTask order tasks");
   quiet(topup.error, "loadCorpTask topup");
   quiet(sources.error, "kit_corp_sources");
 
@@ -200,16 +222,37 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
             .range(from, to)
         ),
     orderBoxIds.length === 0
-      ? Promise.resolve([] as { id: string; size: string | null; qty: number }[])
-      : allRows<{ id: string; size: string | null; qty: number }>("loadCorpTask order lines", (from, to) =>
-          supabase.from("kit_box_lines").select("id, size, qty").in("box_id", orderBoxIds).eq("item", item).order("id").range(from, to)
+      ? Promise.resolve([] as OrderLineRow[])
+      : allRows<OrderLineRow>("loadCorpTask order lines", (from, to) =>
+          supabase.from("kit_box_lines").select("id, box_id, item, size, qty, how").in("box_id", orderBoxIds).order("id").range(from, to)
         ),
   ]);
 
+  // The task's unfinished box: open or closed first (0072: a box taken from another task can have a lower number than
+  // a packed box of this one), else the newest packed one waiting to be dropped.
+  const newestFirst = [...boxes].reverse();
+  const open =
+    newestFirst.find((b) => b.status === "open" || b.status === "closed") ?? newestFirst.find((b) => b.status === "ready") ?? null;
+
+  // 0072: the order's other boxes this task can add its item to (kit_corp_box_take's rule), with what is in them.
+  const taskRows = (orderTasks.data ?? []) as { id: string; kind: string; status: string }[];
+  const itemOfTask = new Map(taskRows.map((t) => [t.id, t.kind]));
+  const othersOpen = taskRows.filter((t) => t.id !== taskId && t.status !== "done" && t.status !== "cancelled").length;
+  const linesByBox = new Map<string, OrderLineRow[]>();
+  for (const l of orderLines) linesByBox.set(l.box_id, [...(linesByBox.get(l.box_id) ?? []), l]);
+  const shareRows = orderBoxes
+    .filter(
+      (b) =>
+        (b.status === "open" || b.status === "closed" || b.status === "ready" || b.status === "staged") &&
+        !(b.task_id === taskId && b.status !== "staged") &&
+        !(linesByBox.get(b.id) ?? []).some((l) => l.how === "whole")
+    )
+    // A box left open for the next item (no task) first: the next picker adds to it before a new box (0072).
+    .sort((a, b) => Number(a.task_id !== null) - Number(b.task_id !== null) || a.box_no - b.box_no);
+
   // The stock boxes the lines came from and the one being counted from; the zones the boxes were dropped in.
-  const open = [...boxes].reverse().find((b) => b.status === "open" || b.status === "closed" || b.status === "ready") ?? null;
   const stockIds = [...new Set([...lines.map((l) => l.stock_box_id), open?.source_id].filter((x): x is string => !!x))];
-  const zoneIds = [...new Set(boxes.map((b) => b.zone_id).filter((x): x is string => !!x))];
+  const zoneIds = [...new Set([...boxes, ...shareRows].map((b) => b.zone_id).filter((x): x is string => !!x))];
   const [stock, zones, manifest] = await Promise.all([
     stockIds.length
       ? supabase.from("kit_stock_boxes").select("id, code, size, qty_left").in("id", stockIds)
@@ -231,6 +274,7 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
     due.set(key(n.size), row);
   }
   for (const l of orderLines) {
+    if (l.item !== item) continue;
     const row = due.get(key(l.size)) ?? { size: l.size, due: 0, packed: 0, left: 0 };
     row.packed += l.qty;
     due.set(key(l.size), row);
@@ -238,7 +282,15 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
   const dueRows = [...due.values()].map((r) => ({ ...r, left: Math.max(r.due - r.packed, 0) })).sort((a, b) => sizeRank(a.size) - sizeRank(b.size));
   const total = dueRows.reduce((t, r) => ({ due: t.due + r.due, packed: t.packed + r.packed, left: t.left + r.left }), { due: 0, packed: 0, left: 0 });
 
-  const toBox = (b: BoxRow): CorpBox => ({ code: b.code, no: b.box_no, status: b.status, zone: b.zone_id ? (zoneById.get(b.zone_id) ?? null) : null });
+  const toBox = (b: Pick<BoxRow, "code" | "box_no" | "status" | "zone_id">): CorpBox => ({ code: b.code, no: b.box_no, status: b.status, zone: b.zone_id ? (zoneById.get(b.zone_id) ?? null) : null });
+  const shareable = shareRows.map((b): CorpShareBox => {
+    const withKind = b.task_id ? itemOfTask.get(b.task_id) : undefined;
+    return {
+      ...toBox(b),
+      contents: boxContents(linesByBox.get(b.id) ?? []),
+      withItem: withKind && isCorpItem(withKind) ? withKind : null,
+    };
+  });
   let openBox: CorpOpenBox | null = null;
   if (open) {
     const src = open.source_id ? stockById.get(open.source_id) : undefined;
@@ -279,6 +331,8 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
     sources: { sizes: src.sizes ?? [], bib: src.bib ?? [], files: src.files ?? [] },
     open: openBox,
     boxes: boxes.map(toBox),
+    shareable,
+    othersOpen,
     zone: (zone.data as { code: string } | null)?.code ?? null,
     weigh: w?.weigh && w.unit_g != null ? { unitG: Number(w.unit_g), tolerancePct: Number(w.tolerance_pct) } : null,
     topup: (topup.count ?? 0) > 0,
@@ -449,19 +503,22 @@ export async function orderBoxLabel(eventId: string, code: string, qr: Qr = labe
   const supabase = createServiceClient();
   const { data } = await supabase
     .from("kit_boxes")
-    .select("code, box_no, kit_group, order_id, task_id")
+    .select("id, code, box_no, kit_group, order_id, task_id")
     .eq("event_id", eventId)
     .eq("code", code.trim().toUpperCase())
     .eq("kind", "order_box")
     .maybeSingle();
-  const b = data as { code: string; box_no: number; kit_group: string | null; order_id: string; task_id: string | null } | null;
+  const b = data as { id: string; code: string; box_no: number; kit_group: string | null; order_id: string; task_id: string | null } | null;
   if (!b) return null;
-  const [{ data: order }, { data: task }] = await Promise.all([
+  const [{ data: order }, { data: task }, { data: inBox }] = await Promise.all([
     supabase.from("kit_orders").select("code").eq("id", b.order_id).maybeSingle(),
     b.task_id ? supabase.from("kit_tasks").select("kind").eq("id", b.task_id).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from("kit_box_lines").select("item").eq("box_id", b.id),
   ]);
-  const kind = (task as { kind: string } | null)?.kind;
-  const item = kind && isCorpItem(kind) ? CORP_ITEM_NAME[kind] : "Order box";
+  // 0072: a box can hold several items (kit_corp_box_take). One item: its name; more: "Mixed"; none yet: the task's.
+  const items = [...new Set(((inBox ?? []) as { item: string }[]).map((l) => l.item))];
+  const kind = items.length === 1 ? items[0] : (task as { kind: string } | null)?.kind;
+  const item = items.length > 1 ? "Mixed" : kind && isCorpItem(kind) ? CORP_ITEM_NAME[kind] : "Order box";
   const orderCode = (order as { code: string } | null)?.code ?? "";
   return {
     code: b.code,

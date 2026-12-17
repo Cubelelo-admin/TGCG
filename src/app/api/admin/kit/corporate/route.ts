@@ -21,6 +21,8 @@ export const runtime = "nodejs";
  * again". Every answer that changes a task carries the fresh task (loadCorpTask), so the screen redraws from one source.
  * No runner data leaves here: companies, codes, items, sizes, quantities, BIB numbers and locations only.
  * 0058: staff by their level's page (ACTION_PAGE); packing stays with pickers and admins.
+ * 0072: take adds the task's item to another box of the same order (kit_corp_box_take), so a small order isn't one
+ * half-empty box per item; leave finishes a task whose item is all packed and leaves its box open for the next item.
  */
 
 const uuid = z.string().uuid();
@@ -59,6 +61,10 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("task"), taskId }),
   z.object({ action: z.literal("box-new"), taskId, station }),
   z.object({ action: z.literal("box-label"), taskId, code }),
+  // 0072: add this task's item to a box of the same order (the box's label scanned).
+  z.object({ action: z.literal("take"), taskId, box: code }),
+  // 0072: the item is all packed: leave the open box for the next item and finish the task.
+  z.object({ action: z.literal("leave"), taskId }),
   z.object({ action: z.literal("whole"), taskId, code }),
   z.object({ action: z.literal("source"), taskId, code }),
   z.object({
@@ -108,6 +114,8 @@ const ACTION_PAGE: Record<Action, ActionRule> = {
   task: null,
   "box-new": null,
   "box-label": null,
+  take: null,
+  leave: null,
   whole: null,
   source: null,
   add: null,
@@ -248,6 +256,12 @@ export async function POST(request: Request) {
 
       case "box-label":
         return step("kit_corp_box_label", { p_task: body.taskId, p_code: body.code, p_email: email });
+
+      case "take":
+        return step("kit_corp_box_take", { p_task: body.taskId, p_box: body.box, p_email: email });
+
+      case "leave":
+        return step("kit_corp_box_leave", { p_task: body.taskId, p_email: email });
 
       case "whole":
         return step("kit_corp_take_whole", { p_task: body.taskId, p_stock: body.code, p_email: email });

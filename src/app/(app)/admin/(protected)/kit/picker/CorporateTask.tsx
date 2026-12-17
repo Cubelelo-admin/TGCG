@@ -11,6 +11,7 @@ import {
   type CorpBibRun,
   type CorpHeroFile,
   type CorpLine,
+  type CorpShareBox,
   type CorpSizeSources,
   type CorpTaskView,
 } from "@/lib/corporate-shared";
@@ -99,6 +100,15 @@ export default function CorporateTask({
   const [manifest, setManifest] = useState<string | null>(null);
   const [dropping, setDropping] = useState(false);
   const [zoneScanned, setZoneScanned] = useState<string | null>(null);
+  // 0072: adding this item to a box of the same order (its label is scanned next).
+  const [taking, setTaking] = useState(false);
+  // The task finished (a drop, or another picker took its last box): onDone once.
+  const doneRef = useRef(false);
+  function finished(message: string) {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    onDone(message);
+  }
 
   const step = task ? corpStep(task) : null;
   const stepKey = task ? `${task.open?.code ?? ""}|${task.open?.status ?? ""}|${step}` : "";
@@ -111,6 +121,7 @@ export default function CorporateTask({
     setGrams("");
     setBib((b) => ({ ...NO_BIB, folder: b.folder }));
     setManifest(null);
+    setTaking(false);
   }
 
   async function load() {
@@ -124,6 +135,8 @@ export default function CorporateTask({
     }
     setLoadError(null);
     setTask(res.task);
+    // 0072: another picker took this task's last box (kit_corp_box_take) and that finished the task.
+    if (res.task.status === "done") finished(`Task done: ${CORP_ITEM_LABEL[res.task.item]} for ${res.task.company}`);
   }
   // Now, then every 15 s: other pickers take stock from the same boxes.
   usePoll(load, 15_000);
@@ -150,7 +163,7 @@ export default function CorporateTask({
     if (res.ok && res.result === "task_done") {
       const msg = res.message ?? "Task done";
       const at = msg.indexOf("Task done");
-      onDone(at >= 0 ? msg.slice(at) : msg);
+      finished(at >= 0 ? msg.slice(at) : msg);
     }
     return res;
   }
@@ -165,9 +178,20 @@ export default function CorporateTask({
 
   const box = task.open;
   const hasWhole = !!box?.lines.some((l) => l.how === "whole");
-  const lastLine = box?.lines[box.lines.length - 1] ?? null;
+  // 0072: a box can hold other tasks' items; Undo takes back only this task's last line.
+  const lastLine = box?.lines.filter((l) => l.item === task.item).at(-1) ?? null;
+  /** This task's open box is still empty: taking another box cancels it. */
+  const emptyBox = !!box && box.status === "open" && box.lines.length === 0;
+  const canTake = task.shareable.length > 0;
+  /** 0072: a box of the order left open for the next item (no task): it is added to before any new box. */
+  const firstLeft = task.shareable.find((b) => b.status === "open" && b.withItem === null) ?? null;
+  /** This task is the order's last item: its box can't be left open, and a box left open is its to close. */
+  const lastItem = task.othersOpen === 0;
+  const mustTake = lastItem && firstLeft !== null && task.total.left === 0;
   const toDrop = task.boxes.filter((b) => b.status === "ready");
-  const showDrop = dropping || (task.total.left === 0 && (step === "packed" || step === "done") && task.zone !== null);
+  const showDrop =
+    dropping ||
+    (task.total.left === 0 && (step === "packed" || step === "done") && task.zone !== null && !(mustTake && toDrop.length === 0));
   const itemName = CORP_ITEM_LABEL[task.item];
 
   async function startDrop() {
@@ -185,6 +209,8 @@ export default function CorporateTask({
     }
     if (!zoneScanned) return say(false, `Scan the zone label first (${task!.zone ?? "ZA-…"}), then each box`);
     const res = await act({ action: "drop", zone: zoneScanned, box: v });
+    // 0072: the last item, with a box of the order left open: back to the step, which says to take it and close it.
+    if (res.ok && res.result === "take_left") setDropping(false);
     if (!res.ok && /^Wrong zone/.test(res.message ?? "")) setZoneScanned(null);
     return res.ok;
   }
@@ -227,6 +253,12 @@ export default function CorporateTask({
     const v = raw.trim().toUpperCase();
     if (!v) return;
     if (showDrop) return scanDrop(v);
+    if (taking) {
+      if (codeKind(v) !== "order_box") return say(false, "Scan the box label (CB-…)");
+      const res = await act({ action: "take", box: v });
+      if (res.ok) setTaking(false);
+      return res.ok;
+    }
     switch (step) {
       case "new-box":
         return say(false, "Tap New box first: its label prints, then scan it");
@@ -293,6 +325,8 @@ export default function CorporateTask({
     ? zoneScanned
       ? `Scan each packed box into ${zoneScanned}`
       : `Scan the zone label (${task.zone ?? "Z-…"})`
+    : taking
+      ? "Scan the label of the box you add to"
     : step === "label"
       ? `Scan the label of box ${box?.no ?? ""}`
       : step === "choose"
@@ -353,7 +387,30 @@ export default function CorporateTask({
         />
       ) : (
         <section className="rounded-12 border-2 border-dark bg-white px-4 py-3.5">
-          {step === "new-box" && (
+          {taking ? (
+            <TakePanel task={task} cancels={emptyBox ? box : null} busy={busy} onCancel={() => setTaking(false)} scan={scanField} />
+          ) : (
+          <>
+          {step === "new-box" && firstLeft && (
+            <>
+              <p className="text-24 font-semibold text-ink">Add to box {firstLeft.no} first</p>
+              <p className="mt-1 text-14 text-ink-secondary">
+                Box {firstLeft.no} ({firstLeft.code}) is left open for the next item{firstLeft.contents ? ` (${firstLeft.contents})` : ""}.
+                Get it and add your {CORP_ITEM_LABEL[task.item]}; a new box only once it is closed.
+              </p>
+              <Button variant="dark" className="mt-3 h-12! w-full text-16!" disabled={busy} onClick={() => setTaking(true)}>
+                <Icon name="box" size={18} />
+                Add to box {firstLeft.no} ({firstLeft.code})
+              </Button>
+              {toDrop.length > 0 && (
+                <Button className="mt-2 h-11! w-full" disabled={busy} onClick={() => void startDrop()}>
+                  Drop {toDrop.length === 1 ? "1 packed box" : `${toDrop.length} packed boxes`} first
+                </Button>
+              )}
+            </>
+          )}
+
+          {step === "new-box" && !firstLeft && (
             <>
               <p className="text-24 font-semibold text-ink">
                 {task.boxes.length === 0 ? "Start the first box" : "Start the next box"}
@@ -368,6 +425,11 @@ export default function CorporateTask({
                 <Icon name="box" size={18} />
                 {canPrint ? "New box" : "Pick a print station first"}
               </Button>
+              {canTake && (
+                <Button className="mt-2 h-11! w-full" disabled={busy} onClick={() => setTaking(true)}>
+                  Add to a box of this order
+                </Button>
+              )}
               {toDrop.length > 0 && (
                 <Button className="mt-2 h-11! w-full" disabled={busy} onClick={() => void startDrop()}>
                   Drop {toDrop.length === 1 ? "1 packed box" : `${toDrop.length} packed boxes`} first
@@ -381,6 +443,16 @@ export default function CorporateTask({
               <p className="text-14 font-semibold text-ink-tertiary">Box {box.no}</p>
               <p className="font-mono text-24 font-bold text-ink">{box.code}</p>
               <p className="mt-2 text-14 text-ink-secondary">Stick the label that just printed on the box, then scan it.</p>
+              {canTake && (
+                <Button
+                  variant={firstLeft ? "dark" : "outline"}
+                  className="mt-2 h-11! w-full"
+                  disabled={busy}
+                  onClick={() => setTaking(true)}
+                >
+                  {firstLeft ? `Use box ${firstLeft.no} (${firstLeft.code}), left open, instead` : "Use a box of this order instead"}
+                </Button>
+              )}
             </>
           )}
 
@@ -405,6 +477,16 @@ export default function CorporateTask({
                     ? "Scan the stock box, then count from it."
                     : "A whole box only when it holds no more than is left to pack."}
               </p>
+              {canTake && (
+                <Button
+                  variant={firstLeft ? "dark" : "outline"}
+                  className="mt-2 h-11! w-full"
+                  disabled={busy}
+                  onClick={() => setTaking(true)}
+                >
+                  {firstLeft ? `Use box ${firstLeft.no} (${firstLeft.code}), left open, instead` : "Use a box of this order instead"}
+                </Button>
+              )}
             </>
           )}
 
@@ -505,10 +587,15 @@ export default function CorporateTask({
                 {task.total.left > 0 ? `${itemNoun(task.item, task.total.left)} still to pack` : "Everything is packed"}
               </p>
               <div className="mt-3 grid gap-2">
-                {task.total.left > 0 && (
+                {task.total.left > 0 && !firstLeft && (
                   <Button variant="dark" className="h-12! text-16!" disabled={busy || !canPrint} onClick={() => void withPrinter({ action: "box-new" })}>
                     <Icon name="box" size={18} />
                     {canPrint ? "New box" : "Pick a print station first"}
+                  </Button>
+                )}
+                {task.total.left > 0 && canTake && (
+                  <Button variant={firstLeft ? "dark" : "outline"} className="h-12! text-16!" disabled={busy} onClick={() => setTaking(true)}>
+                    {firstLeft ? `Add to box ${firstLeft.no} (${firstLeft.code}), left open` : "Add to a box of this order"}
                   </Button>
                 )}
                 <Button variant={task.total.left > 0 ? "outline" : "dark"} className="h-12! text-16!" disabled={busy} onClick={() => void startDrop()}>
@@ -518,7 +605,19 @@ export default function CorporateTask({
             </>
           )}
 
-          {step === "done" && (
+          {step === "done" && mustTake && firstLeft && (
+            <>
+              <p className="text-24 font-semibold text-ink">Close box {firstLeft.no}</p>
+              <p className="mt-1 text-14 text-ink-secondary">
+                Box {firstLeft.no} ({firstLeft.code}) is left open and yours is the last item of this order: take it, close it and
+                drop it.
+              </p>
+              <Button variant="dark" className="mt-3 h-12! w-full text-16!" disabled={busy} onClick={() => setTaking(true)}>
+                Take box {firstLeft.no} ({firstLeft.code})
+              </Button>
+            </>
+          )}
+          {step === "done" && !mustTake && (
             <p className="text-16 font-semibold text-ink">Everything is packed and dropped.</p>
           )}
 
@@ -537,9 +636,9 @@ export default function CorporateTask({
                 ))}
               </ul>
               <div className="mt-3 grid grid-cols-2 gap-2">
-                <Button className="h-11!" disabled={busy} onClick={() => void act({ action: "undo" })}>
+                <Button className="h-11!" disabled={busy || !lastLine} onClick={() => void act({ action: "undo" })}>
                   <Icon name="undo" size={16} />
-                  Undo {lastLine ? lineText(lastLine) : "last"}
+                  {lastLine ? `Undo ${lineText(lastLine)}` : "Nothing of yours to undo"}
                 </Button>
                 <Button
                   variant="dark"
@@ -550,6 +649,21 @@ export default function CorporateTask({
                   {canPrint ? "Close box" : "Pick a print station"}
                 </Button>
               </div>
+              {/* 0072: this item is all packed. Room left: leave the box for the next item; the last item closes it. */}
+              {task.total.left === 0 && !hasWhole && !lastItem && (
+                <>
+                  <Button className="mt-2 h-11! w-full" disabled={busy} onClick={() => void act({ action: "leave" })}>
+                    Leave open for the next item
+                  </Button>
+                  <p className="mt-1 text-14 text-ink-muted">
+                    Room left in the box? Your {CORP_ITEM_LABEL[task.item]} is all packed: leave it open, the next picker adds to it,
+                    and your task is done.
+                  </p>
+                </>
+              )}
+              {task.total.left === 0 && !hasWhole && lastItem && (
+                <p className="mt-2 text-14 font-semibold text-ink">Yours is the last item of this order: close the box.</p>
+              )}
             </div>
           )}
           {box && step !== "new-box" && step !== "done" && (
@@ -570,6 +684,8 @@ export default function CorporateTask({
                 </Button>
               )}
             </div>
+          )}
+          </>
           )}
         </section>
       )}
@@ -727,6 +843,71 @@ function CountStep({
         </form>
       )}
       {task.weigh && src && <p className="mt-1 text-14 text-ink-muted">Weigh them too: the scale checks your count.</p>}
+    </>
+  );
+}
+
+/** Where a box of the order is now, for the take list. */
+function shareWhere(b: CorpShareBox, item: CorpTaskView["item"]): { tone: "info" | "pending" | "active" | "warning"; text: string } {
+  if (b.status === "staged") return { tone: "active", text: `In ${b.zone ?? "the zone"}` };
+  if (b.status === "open" && !b.withItem) return { tone: "warning", text: "Left open for the next item" };
+  const who = b.withItem ? (b.withItem === item ? "you" : `the ${CORP_ITEM_LABEL[b.withItem]} picker`) : "a picker";
+  if (b.status === "open") return { tone: "info", text: `Open with ${who}` };
+  if (b.status === "closed") return { tone: "pending", text: `Closed by ${who}` };
+  return { tone: "pending", text: `Packed by ${who}, not dropped` };
+}
+
+/**
+ * 0072: add this task's item to a box of the same order instead of a new half-empty one. The picker takes the box
+ * (from another picker, the packing table or the zone) and scans its label; it becomes this task's open box with what
+ * is already in it. An empty box of this task is cancelled; the task the box came from finishes if that was all.
+ */
+function TakePanel({
+  task,
+  cancels,
+  busy,
+  onCancel,
+  scan,
+}: {
+  task: CorpTaskView;
+  /** This task's open box that is still empty: it is cancelled. */
+  cancels: CorpTaskView["open"];
+  busy: boolean;
+  onCancel: () => void;
+  scan: ReactNode;
+}) {
+  return (
+    <>
+      <p className="text-24 font-semibold text-ink">Add to a box of this order</p>
+      <p className="mt-1 text-14 text-ink-secondary">
+        Get the box and scan its label. Your {CORP_ITEM_LABEL[task.item]} goes in with what is already there; close it when it is
+        full, or leave it open for the next item.
+      </p>
+      {cancels && (
+        <p className="mt-1 text-14 font-semibold text-[#B54708]">
+          Box {cancels.no} ({cancels.code}) is still empty: it is cancelled. Throw its label away.
+        </p>
+      )}
+      <ul className="mt-2 divide-y divide-line-secondary">
+        {task.shareable.map((b) => {
+          const where = shareWhere(b, task.item);
+          return (
+            <li key={b.code} className="py-2">
+              <p className="flex flex-wrap items-center justify-between gap-2 text-16">
+                <span>
+                  Box {b.no} · <span className="font-mono font-semibold">{b.code}</span>
+                </span>
+                <StatusPill tone={where.tone}>{where.text}</StatusPill>
+              </p>
+              <p className="text-14 text-ink-secondary">{b.contents || "Nothing in it yet"}</p>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-3">{scan}</div>
+      <Button className="mt-2 h-11! w-full" disabled={busy} onClick={onCancel}>
+        Cancel
+      </Button>
     </>
   );
 }

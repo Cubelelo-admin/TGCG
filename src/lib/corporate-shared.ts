@@ -159,6 +159,17 @@ export interface CorpOpenBox extends CorpBox {
   manifest: string | null;
 }
 
+/**
+ * 0072: a box of the same order this task can add its item to (kit_corp_box_take): one another task is filling, a
+ * closed or packed one, or one waiting in a zone. Not handed over, not a whole stock box, not this task's unfinished one.
+ */
+export interface CorpShareBox extends CorpBox {
+  /** "24 × Bag, 11 × T-shirt M"; empty when nothing is in it yet. */
+  contents: string;
+  /** The item of the task the box is with now; null = left open for the next item (kit_corp_box_leave). */
+  withItem: CorpItem | null;
+}
+
 export interface CorpDue {
   /** null for items with no sizes. */
   size: string | null;
@@ -179,6 +190,10 @@ export interface CorpTaskView {
   sources: { sizes: CorpSizeSources[]; bib: CorpBibRun[]; files: CorpHeroFile[] };
   open: CorpOpenBox | null;
   boxes: CorpBox[];
+  /** 0072: the order's other boxes this task can add its item to: those left open first, then by box number. */
+  shareable: CorpShareBox[];
+  /** 0072: the order's other tasks not done yet. 0 = this is the last item: a box can't be left open. */
+  othersOpen: number;
   /** The order's zone in use (choice K); null = none taken yet. */
   zone: string | null;
   /** Set for an item weighed on the scale (kit_inv_items). */
