@@ -82,7 +82,8 @@ begin
   res := kit_location_create(ev, array['SHELF72'], who);
   loc := res->'codes'->>0;
   if loc is null then raise exception 'TEST REPORT: cannot run, location: %', res; end if;
-  perform kit_zone_create(ev, 'Q', 1, 'small', who);
+  res := kit_zone_create(ev, 'Q', 1, 'small', who);
+  zone := res->'codes'->>0;
   perform kit_print_take(ev, 'T72', who);
   res := kit_stock_box_create(ev, 'bag', null, 10, 1, false, who);    sbBag := res->'codes'->>0;
   res := kit_stock_box_create(ev, 'bottle', null, 10, 1, false, who); sbBot := res->'codes'->>0;
@@ -218,7 +219,7 @@ begin
 
   -- -------------------------------------------------------------------------------------------- 5. The last item
   res := kit_corp_zone(t_bot, pbot);
-  zone := res->>'zone';
+  zone := coalesce(res->>'zone', zone);    -- 0073: no zone is given out; the test zone, free, is used
   res := kit_corp_drop(t_bot, zone, cbD, pbot);
   out := out || pg_temp.chk('last item: its own drop can''t finish the task while a box is left open',
     (res->>'ok')::boolean and res->>'result' = 'take_left'

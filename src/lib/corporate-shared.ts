@@ -194,8 +194,9 @@ export interface CorpTaskView {
   shareable: CorpShareBox[];
   /** 0072: the order's other tasks not done yet. 0 = this is the last item: a box can't be left open. */
   othersOpen: number;
-  /** The order's zone in use (choice K); null = none taken yet. */
-  zone: string | null;
+  /** 0073: the zones the order's boxes wait in (none yet: []). A packed box goes there when there is room, else in any
+   *  free zone: the drop takes it. */
+  zones: string[];
   /** Set for an item weighed on the scale (kit_inv_items). */
   weigh: { unitG: number; tolerancePct: number } | null;
   /** 0048 (choice N): a short's top-up went into this task. */

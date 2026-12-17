@@ -174,7 +174,7 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
   if (!order || order.kind !== "corporate") return null;
   const item = task.kind as CorpItem;
 
-  const [needs, boxes, orderBoxes, orderTasks, zone, inv, sources, topup] = await Promise.all([
+  const [needs, boxes, orderBoxes, orderTasks, inv, sources, topup] = await Promise.all([
     supabase.from("kit_order_needs").select("size, qty").eq("order_id", order.id).eq("item", item),
     allRows<BoxRow>("loadCorpTask boxes", (from, to) =>
       supabase
@@ -191,13 +191,6 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
       supabase.from("kit_boxes").select("id, code, box_no, status, task_id, zone_id").eq("order_id", order.id).order("id").range(from, to)
     ),
     supabase.from("kit_tasks").select("id, kind, status").eq("order_id", order.id),
-    supabase
-      .from("kit_zones")
-      .select("code")
-      .eq("order_id", order.id)
-      .order("assigned_at", { ascending: false, nullsFirst: false })
-      .limit(1)
-      .maybeSingle(),
     supabase.from("kit_inv_items").select("weigh, unit_g, tolerance_pct").eq("event_id", order.event_id).eq("item", item).maybeSingle(),
     supabase.rpc("kit_corp_sources", { p_task: taskId }),
     // 0048 (choice N): a short's top-up went into this task. Before 0048 the table is missing: no pill.
@@ -250,9 +243,9 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
     // A box left open for the next item (no task) first: the next picker adds to it before a new box (0072).
     .sort((a, b) => Number(a.task_id !== null) - Number(b.task_id !== null) || a.box_no - b.box_no);
 
-  // The stock boxes the lines came from and the one being counted from; the zones the boxes were dropped in.
+  // The stock boxes the lines came from and the one being counted from; the zones the order's boxes were dropped in.
   const stockIds = [...new Set([...lines.map((l) => l.stock_box_id), open?.source_id].filter((x): x is string => !!x))];
-  const zoneIds = [...new Set([...boxes, ...shareRows].map((b) => b.zone_id).filter((x): x is string => !!x))];
+  const zoneIds = [...new Set([...boxes, ...orderBoxes].map((b) => b.zone_id).filter((x): x is string => !!x))];
   const [stock, zones, manifest] = await Promise.all([
     stockIds.length
       ? supabase.from("kit_stock_boxes").select("id, code, size, qty_left").in("id", stockIds)
@@ -333,7 +326,12 @@ export async function loadCorpTask(taskId: string): Promise<CorpTaskView | null>
     boxes: boxes.map(toBox),
     shareable,
     othersOpen,
-    zone: (zone.data as { code: string } | null)?.code ?? null,
+    // 0073: the zones the order's boxes wait in: more of its boxes go there when there is room, else in any free zone.
+    zones: [
+      ...new Set(
+        orderBoxes.filter((b) => b.status === "staged" && b.zone_id).map((b) => zoneById.get(b.zone_id!)).filter((z): z is string => !!z)
+      ),
+    ].sort((a, b) => a.localeCompare(b, "en", { numeric: true })),
     weigh: w?.weigh && w.unit_g != null ? { unitG: Number(w.unit_g), tolerancePct: Number(w.tolerance_pct) } : null,
     topup: (topup.count ?? 0) > 0,
   };

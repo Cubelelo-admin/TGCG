@@ -630,8 +630,9 @@ export async function loadCorpBoard(eventId: string): Promise<CorpBoard> {
   const zones: CorpBoardZone[] = zoneRows
     .map((z): CorpBoardZone => {
       const boxes = stagedIn.get(z.id) ?? 0;
-      const o = orderById.get(z.order_id ?? stagedOrder.get(z.id) ?? "");
-      const busy = boxes > 0 || o?.status === "picking";
+      const o = orderById.get(stagedOrder.get(z.id) ?? z.order_id ?? "");
+      // 0073: a zone is free when no box waits in it (kit_corp_zone_free), whichever order took it last.
+      const busy = boxes > 0;
       return {
         code: z.code,
         orderCode: busy ? (o?.code ?? null) : null,

@@ -23,6 +23,8 @@ export const runtime = "nodejs";
  * 0058: staff by their level's page (ACTION_PAGE); packing stays with pickers and admins.
  * 0072: take adds the task's item to another box of the same order (kit_corp_box_take), so a small order isn't one
  * half-empty box per item; leave finishes a task whose item is all packed and leaves its box open for the next item.
+ * 0073: the packed boxes go in any free zone: zone-check answers the zone label scanned, and the first box dropped takes
+ * the zone (kit_corp_drop). No zone is given out and none fills up: zone and zone-full stay for a page not reloaded.
  */
 
 const uuid = z.string().uuid();
@@ -89,6 +91,8 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("check"), taskId, manifest: code, box: code }),
   z.object({ action: z.literal("reopen"), taskId, box: code }),
   z.object({ action: z.literal("reprint"), taskId, kind: z.enum(["order_box", "manifest"]), code, station }),
+  // 0073: the zone label scanned on the drop screen (any free zone). zone and zone-full: the page before 0073 only.
+  z.object({ action: z.literal("zone-check"), taskId, zone: code }),
   z.object({ action: z.literal("zone"), taskId }),
   z.object({ action: z.literal("zone-full"), taskId }),
   z.object({ action: z.literal("drop"), taskId, zone: code, box: code }),
@@ -127,6 +131,7 @@ const ACTION_PAGE: Record<Action, ActionRule> = {
   check: null,
   reopen: null,
   reprint: null,
+  "zone-check": null,
   zone: null,
   "zone-full": null,
   drop: null,
@@ -299,6 +304,9 @@ export async function POST(request: Request) {
 
       case "reopen":
         return step("kit_corp_box_reopen", { p_task: body.taskId, p_box: body.box, p_email: email });
+
+      case "zone-check":
+        return step("kit_corp_zone_check", { p_task: body.taskId, p_zone: body.zone, p_email: email });
 
       case "zone":
         return step("kit_corp_zone", { p_task: body.taskId, p_email: email });

@@ -191,27 +191,27 @@ export default function CorporateTask({
   const toDrop = task.boxes.filter((b) => b.status === "ready");
   const showDrop =
     dropping ||
-    (task.total.left === 0 && (step === "packed" || step === "done") && task.zone !== null && !(mustTake && toDrop.length === 0));
+    (task.total.left === 0 && (step === "packed" || step === "done") && toDrop.length > 0);
   const itemName = CORP_ITEM_LABEL[task.item];
 
-  async function startDrop() {
-    const res = await act({ action: "zone" });
-    if (res.ok) {
-      setDropping(true);
-      setZoneScanned(null);
-    }
+  function startDrop() {
+    setDropping(true);
+    setZoneScanned(null);
   }
 
+  /** 0073: the boxes go in any free zone, or one the order's boxes are in: its label first (answered at once), then each
+   *  box; the first box dropped takes the zone. A full zone: scan another one. */
   async function scanDrop(v: string): Promise<boolean> {
     if (codeKind(v) === "zone") {
-      setZoneScanned(v);
-      return say(true, `Zone ${v}: now scan each packed box`);
+      const res = await act({ action: "zone-check", zone: v });
+      setZoneScanned(res.ok ? v : null);
+      return res.ok;
     }
-    if (!zoneScanned) return say(false, `Scan the zone label first (${task!.zone ?? "ZA-…"}), then each box`);
+    if (!zoneScanned) return say(false, "Scan the label of a free zone first, then each box");
     const res = await act({ action: "drop", zone: zoneScanned, box: v });
     // 0072: the last item, with a box of the order left open: back to the step, which says to take it and close it.
     if (res.ok && res.result === "take_left") setDropping(false);
-    if (!res.ok && /^Wrong zone/.test(res.message ?? "")) setZoneScanned(null);
+    if (!res.ok && /another order|isn't a zone/.test(res.message ?? "")) setZoneScanned(null);
     return res.ok;
   }
 
@@ -324,7 +324,7 @@ export default function CorporateTask({
   const scanLabel = showDrop
     ? zoneScanned
       ? `Scan each packed box into ${zoneScanned}`
-      : `Scan the zone label (${task.zone ?? "Z-…"})`
+      : "Scan the label of a free zone"
     : taking
       ? "Scan the label of the box you add to"
     : step === "label"
@@ -378,10 +378,6 @@ export default function CorporateTask({
           task={task}
           zoneScanned={zoneScanned}
           busy={busy}
-          onZoneFull={async () => {
-            const res = await act({ action: "zone-full" });
-            if (res.ok) setZoneScanned(null);
-          }}
           onBack={task.total.left > 0 ? () => setDropping(false) : null}
           scan={scanField}
         />
@@ -403,7 +399,7 @@ export default function CorporateTask({
                 Add to box {firstLeft.no} ({firstLeft.code})
               </Button>
               {toDrop.length > 0 && (
-                <Button className="mt-2 h-11! w-full" disabled={busy} onClick={() => void startDrop()}>
+                <Button className="mt-2 h-11! w-full" disabled={busy} onClick={startDrop}>
                   Drop {toDrop.length === 1 ? "1 packed box" : `${toDrop.length} packed boxes`} first
                 </Button>
               )}
@@ -431,7 +427,7 @@ export default function CorporateTask({
                 </Button>
               )}
               {toDrop.length > 0 && (
-                <Button className="mt-2 h-11! w-full" disabled={busy} onClick={() => void startDrop()}>
+                <Button className="mt-2 h-11! w-full" disabled={busy} onClick={startDrop}>
                   Drop {toDrop.length === 1 ? "1 packed box" : `${toDrop.length} packed boxes`} first
                 </Button>
               )}
@@ -598,7 +594,7 @@ export default function CorporateTask({
                     {firstLeft ? `Add to box ${firstLeft.no} (${firstLeft.code}), left open` : "Add to a box of this order"}
                   </Button>
                 )}
-                <Button variant={task.total.left > 0 ? "outline" : "dark"} className="h-12! text-16!" disabled={busy} onClick={() => void startDrop()}>
+                <Button variant={task.total.left > 0 ? "outline" : "dark"} className="h-12! text-16!" disabled={busy} onClick={startDrop}>
                   Drop boxes
                 </Button>
               </div>
@@ -912,32 +908,43 @@ function TakePanel({
   );
 }
 
-/** Take the packed boxes to the order's zone: scan the zone, then each box; the list ticks them off. */
+/**
+ * 0073: take the packed boxes to any free zone, or one the order's boxes are in when there is room: scan the zone, then
+ * each box; the list ticks them off. A full zone: scan another free one (no zone is given out, none fills up).
+ */
 function DropPanel({
   task,
   zoneScanned,
   busy,
-  onZoneFull,
   onBack,
   scan,
 }: {
   task: CorpTaskView;
   zoneScanned: string | null;
   busy: boolean;
-  onZoneFull: () => void;
   onBack: (() => void) | null;
   /** The scan field, under the zone. */
   scan: ReactNode;
 }) {
   const shown = task.boxes.filter((b) => b.status === "ready" || b.status === "staged");
+  const inZones = task.zones.join(", ");
   return (
     <>
       <section className="rounded-12 bg-tint-green px-4 py-3.5 text-center">
-        <p className="text-14 font-semibold text-on-tint-green">Take the boxes to</p>
-        <p className="my-1 break-all font-mono text-[56px] font-bold leading-[62px] text-on-tint-green">{task.zone ?? "—"}</p>
-        <p className="text-14 text-ink-secondary">
-          {zoneScanned ? "Now scan each box as you put it down." : "Scan the zone label, then each box."}
-        </p>
+        {zoneScanned ? (
+          <>
+            <p className="text-14 font-semibold text-on-tint-green">Put the boxes in</p>
+            <p className="my-1 break-all font-mono text-[56px] font-bold leading-[62px] text-on-tint-green">{zoneScanned}</p>
+            <p className="text-14 text-ink-secondary">Scan each box as you put it down. Full? Scan another free zone.</p>
+          </>
+        ) : (
+          <>
+            <p className="my-1 text-32 font-semibold text-on-tint-green">Any free zone</p>
+            <p className="text-14 text-ink-secondary">
+              {inZones ? `This order is in ${inZones}: add to it if there's room. ` : ""}Scan the zone label, then each box.
+            </p>
+          </>
+        )}
       </section>
       {scan}
       <Card>
@@ -955,16 +962,11 @@ function DropPanel({
             </li>
           ))}
         </ul>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <Button className="h-11!" disabled={busy} onClick={onZoneFull}>
-            {task.zone ?? "Zone"} is full
+        {onBack && (
+          <Button className="mt-3 h-11! w-full" disabled={busy} onClick={onBack}>
+            Back to packing
           </Button>
-          {onBack && (
-            <Button className="h-11!" disabled={busy} onClick={onBack}>
-              Back to packing
-            </Button>
-          )}
-        </div>
+        )}
       </Card>
     </>
   );
