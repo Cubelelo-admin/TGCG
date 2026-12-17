@@ -207,7 +207,7 @@ export default function CorporateTask({
       setZoneScanned(res.ok ? v : null);
       return res.ok;
     }
-    if (!zoneScanned) return say(false, "Scan the label of a free zone first, then each box");
+    if (!zoneScanned) return say(false, "Scan the label of a free zone first, then each box (its label or manifest)");
     const res = await act({ action: "drop", zone: zoneScanned, box: v });
     // 0072: the last item, with a box of the order left open: back to the step, which says to take it and close it.
     if (res.ok && res.result === "take_left") setDropping(false);
@@ -323,7 +323,7 @@ export default function CorporateTask({
   /** What the scan field is waiting for, in a few words. */
   const scanLabel = showDrop
     ? zoneScanned
-      ? `Scan each packed box into ${zoneScanned}`
+      ? `Scan each box or its manifest into ${zoneScanned}`
       : "Scan the label of a free zone"
     : taking
       ? "Scan the label of the box you add to"
@@ -910,7 +910,8 @@ function TakePanel({
 
 /**
  * 0073: take the packed boxes to any free zone, or one the order's boxes are in when there is room: scan the zone, then
- * each box; the list ticks them off. A full zone: scan another free one (no zone is given out, none fills up).
+ * each box, by its label or its manifest (0074); the list ticks them off. A full zone: scan another free one (no zone is
+ * given out, none fills up).
  */
 function DropPanel({
   task,
@@ -935,13 +936,13 @@ function DropPanel({
           <>
             <p className="text-14 font-semibold text-on-tint-green">Put the boxes in</p>
             <p className="my-1 break-all font-mono text-[56px] font-bold leading-[62px] text-on-tint-green">{zoneScanned}</p>
-            <p className="text-14 text-ink-secondary">Scan each box as you put it down. Full? Scan another free zone.</p>
+            <p className="text-14 text-ink-secondary">Scan each box as you put it down: its label or its manifest. Full? Scan another free zone.</p>
           </>
         ) : (
           <>
             <p className="my-1 text-32 font-semibold text-on-tint-green">Any free zone</p>
             <p className="text-14 text-ink-secondary">
-              {inZones ? `This order is in ${inZones}: add to it if there's room. ` : ""}Scan the zone label, then each box.
+              {inZones ? `This order is in ${inZones}: add to it if there's room. ` : ""}Scan the zone label, then each box (its label or manifest).
             </p>
           </>
         )}

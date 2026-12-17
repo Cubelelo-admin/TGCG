@@ -27,3 +27,13 @@ nothing in them, and the drop then took only ZA-4. The supervisor's rule: the pi
 `supabase/tests/0073_drop_any_free_zone_test.sql`: 18 checks with two test orders, run on a copy of the database
 behind a live order (as production has). It rolls itself back with a deliberate error; expected
 `TEST REPORT: 0 failed`. The 0072 test passes both before and after 0073.
+
+## 0074: drop by manifest (17 Dec)
+
+At step 3 each box can be scanned by its label (CB-…) **or by its manifest** (MF-…): every manifest is one box's and is
+stuck on it, so either code finds the box. `kit_corp_drop` turns a manifest code into its box's code first, and its
+answer names the box ("CB-3 dropped in ZA-2"). Only the box's newest manifest counts: an old one (the box was reopened
+and closed again, or corrected) is refused as "MF-3 is an old manifest: scan the newest one (MF-5) or the box label
+(CB-3)". A manifest of another order's box is refused as that box ("CB-9 isn't a box of this order").
+
+`supabase/tests/0074_drop_by_manifest_test.sql`: 9 checks; the 0073 and 0072 tests pass with 0074 applied.

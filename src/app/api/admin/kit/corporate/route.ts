@@ -25,6 +25,7 @@ export const runtime = "nodejs";
  * half-empty box per item; leave finishes a task whose item is all packed and leaves its box open for the next item.
  * 0073: the packed boxes go in any free zone: zone-check answers the zone label scanned, and the first box dropped takes
  * the zone (kit_corp_drop). No zone is given out and none fills up: zone and zone-full stay for a page not reloaded.
+ * 0074: drop takes a box's manifest (MF-) as well as its label (CB-): kit_corp_drop finds the box (newest manifest only).
  */
 
 const uuid = z.string().uuid();
