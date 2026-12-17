@@ -454,13 +454,23 @@ export async function loadCorpOrders(eventId: string): Promise<CorpOrder[]> {
       byKey.set(k(l.item, l.size), row);
     }
 
-    // 17 Dec: BIBs handed over outside the app: the item's task is done and none of it went in a box.
-    const handedApart = (item: string) =>
-      (item === "bib" || item === "superhero") &&
-      tasks.some((t) => t.order_id === o.id && t.kind === item && t.status === "done") &&
-      tasks.every((t) => t.order_id !== o.id || t.kind !== item || t.status === "done" || t.status === "cancelled") &&
-      [...byKey.values()].every((r) => r.item !== item || r.packed === 0);
-    for (const r of byKey.values()) if (handedApart(r.item)) r.separately = true;
+    // 17 Dec: BIBs handed over outside the app: the item's task is done and none of it went in a box. They count as
+    // packed and dropped in full, so every progress figure made from these lines (Orders, Overview, the floor) is 100%.
+    const apart = new Set(
+      (["bib", "superhero"] as const).filter(
+        (item) =>
+          tasks.some((t) => t.order_id === o.id && t.kind === item && t.status === "done") &&
+          tasks.every((t) => t.order_id !== o.id || t.kind !== item || t.status === "done" || t.status === "cancelled") &&
+          [...byKey.values()].every((r) => r.item !== item || r.packed === 0)
+      )
+    );
+    const handedApart = (item: string) => (apart as Set<string>).has(item);
+    for (const r of byKey.values()) {
+      if (!handedApart(r.item)) continue;
+      r.separately = true;
+      r.packed = r.due;
+      r.dropped = r.due;
+    }
 
     const myBoxes = boxes.filter((b) => b.order_id === o.id);
     // Zones: those its boxes wait in, then the ones it holds, oldest first.
