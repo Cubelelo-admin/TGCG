@@ -93,6 +93,7 @@ export const PRACTICE_CODES: readonly PracticeCode[] = [
     sheet: [],
   },
   {
+    // 0081: no kit scan at the desk any more; printed on no page.
     code: "PRACTICE-DESK-KIT",
     stands: PRETEND.kitQr,
     kind: "Kit QR",
@@ -100,7 +101,7 @@ export const PRACTICE_CODES: readonly PracticeCode[] = [
     use: "Desk: one scan per kit handed over.",
     pretendLabel: "the kit QR DESK-KIT",
     wrong: "PRACTICE-TEE-M",
-    sheet: ["desk"],
+    sheet: [],
   },
   {
     code: "PRACTICE-TEE-M",

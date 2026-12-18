@@ -39,7 +39,7 @@ const ALL: Format[] = ["a4", "qr", "code"];
  * to) and the T-shirt boxes on the expo floor (T-XS …). 0065: BIB files print blank by series (from / to letters,
  * default A–F, files per series from Inventory → Storage); the desk SUPERHERO stacks (KID-A) go. 16 Dec: 4 × 6 labels are
  * landscape, with or without the QR (stock boxes: with it only); BIB files print as spine strips (a PDF) instead. 0079:
- * the desk kit stacks (A-0) go; one common kit QR (DESK-KIT) prints a copy per desk.
+ * the desk kit stacks (A-0) go; one common kit QR (DESK-KIT) printed a copy per desk until 0081 (no kit scan).
  */
 const KINDS: { type: string; title: string; note: string; formats: Format[]; until?: string }[] = [
   {
@@ -70,12 +70,6 @@ const KINDS: { type: string; title: string; note: string; formats: Format[]; unt
     formats: ["a4", "qr"],
   },
   { type: "crates", title: "Pigeonholes", note: "Per desk, as set up on Inventory → Desks (A-1, A-2…).", formats: ALL },
-  {
-    type: "kitqr",
-    title: "Kit QR",
-    note: "DESK-KIT, one copy per desk: the desk scans it once for each kit it hands over.",
-    formats: ALL,
-  },
 ];
 
 /** QR size per format: 600 px is sharp at about 3 inches on a 4 × 6 label; 220 px is enough for an A4 sticker. */

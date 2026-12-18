@@ -292,6 +292,7 @@ export default function PickerStation({
         // TaskScreen asks first (inline), then calls these.
         onBinEmpty={(bin) => void act({ action: "bin-empty", taskId: task.id, bin: bin.code }, null)}
         onGiveBack={() => void act({ action: "decline", taskId: task.id }, "note", "Given back: back in the queue")}
+        onBibMissing={(line) => void act({ action: "bib-missing", taskId: task.id, lineId: line.lineId }, "note")}
       />
     );
   }

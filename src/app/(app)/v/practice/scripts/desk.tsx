@@ -61,7 +61,7 @@ export const DESK_SCRIPT: Script<DeskRun> = {
   outline: [
     "Scan her pass and start her order",
     "Wait while a picker fills the pigeonhole",
-    "Hand over: pigeonhole, kit QR, her pass",
+    "Hand over: pigeonhole, give the kit, her pass",
   ],
   sheetLine: "Scan the codes on the practice sheet with the camera, as on the day. No sheet? Tap Pretend scan.",
   initial: { selected: [], holeScanned: false },
@@ -181,9 +181,9 @@ export const DESK_SCRIPT: Script<DeskRun> = {
     {
       say: (s) =>
         s.holeScanned
-          ? "Take one kit and scan the kit QR DESK-KIT; last, scan Asha's pass"
-          : "Scan pigeonhole B-4, then the kit QR, then Asha's pass",
-      why: () => "One scan of the kit QR for each kit you give. Her pass proves the kit goes to the right runner.",
+          ? "Give her one kit by hand; last, scan Asha's pass"
+          : "Scan pigeonhole B-4, give her one kit, then scan Asha's pass",
+      why: () => "Kits are counted out by hand: no kit scan. Her pass proves the kit goes to the right runner.",
       render: (ctx) => (
         <DeskFrame stage="ready" now={<DeskNow ready={[READY_ORDER]} now={READY_AT} onOpen={() => undefined} scan={null} />}>
           <HandoverModal

@@ -17,7 +17,7 @@ const PAGE: Record<SheetPage, { title: string; lead: string; tag: string; how: s
     lead: "Open Practice run in the volunteer app and scan these with the camera. They do nothing at a real desk.",
     tag: "Desk + Picker",
     how: [
-      "Desk: pass → pigeonhole B-4 → kit QR DESK-KIT → pass again.",
+      "Desk: pass → pigeonhole B-4 → give the kit → pass again.",
       "Picker: T-shirt M twice → B-4, then the BIB file FC-3 → BIB 10234 → B-4.",
       LAY,
     ],

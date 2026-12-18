@@ -112,6 +112,8 @@ const bodySchema = z.discriminatedUnion("action", [
   }),
   // support
   z.object({ action: z.literal("cancel-order"), orderId: uuid, reason: z.string().trim().min(3, "A reason is required").max(200) }),
+  // 0082: the missing BIB turned up: pick it again.
+  z.object({ action: z.literal("bib-retry"), orderId: uuid }),
   // supervisor
   z.object({ action: z.literal("floor-board"), eventId }),
   // 0053 (choice N, P): the TV by the desks. BIB numbers and desks only. The tv role and admins.
@@ -132,6 +134,8 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("put-away"), taskId: uuid, crate: code }),
   z.object({ action: z.literal("task-scan"), taskId: uuid, code }),
   z.object({ action: z.literal("bin-empty"), taskId: uuid, bin: code }),
+  // 0082: a BIB the picker can't find anywhere.
+  z.object({ action: z.literal("bib-missing"), taskId: uuid, lineId: uuid }),
   // restock
   z.object({ action: z.literal("restock-board"), eventId }),
   z.object({ action: z.literal("bin-refilled"), eventId, bin: code }),
@@ -224,6 +228,7 @@ const PICKER_ACTIONS = new Set<Body["action"]>([
   "put-away",
   "task-scan",
   "bin-empty",
+  "bib-missing",
 ]);
 const RESTOCK_ACTIONS = new Set<Body["action"]>([
   "restock-board",
@@ -259,6 +264,7 @@ const ACTION_PAGE: Record<Body["action"], ActionRule> = {
   "order-preview": needEdit("expo"),
   fulfil: needEdit("expo"),
   "cancel-order": needEdit("expo"),
+  "bib-retry": needEdit("expo"),
   "tv-board": needView("expo"),
   // The Floor board.
   "floor-board": needView("floor"),
@@ -300,6 +306,7 @@ const ACTION_PAGE: Record<Body["action"], ActionRule> = {
   "put-away": null,
   "task-scan": null,
   "bin-empty": null,
+  "bib-missing": null,
   "restock-board": null,
   refill: null,
   "refill-box": null,
@@ -576,6 +583,9 @@ export async function POST(request: Request) {
     case "cancel-order":
       return rpc("kit_cancel_order", { p_order: body.orderId, p_reason: body.reason, p_admin: email });
 
+    case "bib-retry":
+      return rpc("kit_bib_retry", { p_order: body.orderId, p_admin: email });
+
     case "floor-board": {
       await dispatch(body.eventId);
       // 0053 (choice Q): the board's desks, pickers, refills and last hour, and the declined and over-60 s alerts.
@@ -672,6 +682,9 @@ export async function POST(request: Request) {
 
     case "bin-empty":
       return rpc("kit_bin_empty", { p_task: body.taskId, p_bin: body.bin, p_email: email });
+
+    case "bib-missing":
+      return rpc("kit_bib_missing", { p_task: body.taskId, p_line: body.lineId, p_email: email });
 
     case "restock-board":
       // 0066: a volunteer is given one task; an admin's preview (/v?as=restock) claims nothing.

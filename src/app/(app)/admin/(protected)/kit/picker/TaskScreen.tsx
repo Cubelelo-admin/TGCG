@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button, Icon, StatusPill } from "@/components/ds";
 import InlineConfirm from "@/components/InlineConfirm";
-import type { PickerBin, PickerTask } from "@/lib/expo";
+import type { PickerBin, PickerLine, PickerTask } from "@/lib/expo";
 import { PretendScan, REFUSED_ALERT, ResultBanner, isTouchFirst, type Alert } from "../ScanInput";
 import { buzz, scanRefused, scanSound } from "../sound";
 import { fromPractice, isPracticeCode, type Pretend } from "../../../../v/practice/practice-codes";
@@ -33,8 +33,8 @@ function saveCameraOff(off: boolean) {
 /**
  * The picker's screen during an accepted task (docs/volunteer-assignments-design.md §4.1,
  * docs/volunteer-now-card-design.md 3). Top: the step in large type, with the live camera and a box to type a code
- * (it also takes a hardware scanner) inside the same card under it; then Bin is empty / Give task back; a progress
- * bar pinned to the bottom. Every scan (camera, typed or hardware) goes to onScan: one server action per scan.
+ * (it also takes a hardware scanner) inside the same card under it; then BIB not found (0082, BIB steps) / Bin is empty /
+ * Give task back; a progress bar pinned to the bottom. Every scan (camera, typed or hardware) goes to onScan: one server action per scan.
  */
 export default function TaskScreen({
   task,
@@ -46,6 +46,7 @@ export default function TaskScreen({
   onScan,
   onBinEmpty,
   onGiveBack,
+  onBibMissing,
   practice,
 }: {
   task: PickerTask;
@@ -60,6 +61,8 @@ export default function TaskScreen({
   onScan: (code: string) => Promise<boolean>;
   onBinEmpty: (bin: PickerBin) => void;
   onGiveBack: () => void;
+  /** 0082: this BIB can't be found anywhere (asked first, inline). Without it, no BIB not found button (practice). */
+  onBibMissing?: (line: PickerLine) => void;
   /**
    * Inside a practice run (v/practice): practice codes become what they stand for, and the script gives the Pretend
    * scan for each step. Without it, a PRACTICE- code is refused here and never reaches onScan (spec 3.2).
@@ -180,7 +183,15 @@ export default function TaskScreen({
           <StatusPill tone="expired">Connection problem: retrying</StatusPill>
         </p>
       )}
-      <StepCard task={task} step={step} busy={busy} scanner={scanner} onBinEmpty={onBinEmpty} onGiveBack={onGiveBack} />
+      <StepCard
+        task={task}
+        step={step}
+        busy={busy}
+        scanner={scanner}
+        onBinEmpty={onBinEmpty}
+        onGiveBack={onGiveBack}
+        onBibMissing={onBibMissing}
+      />
 
       <div className="sticky bottom-0 z-10 -mx-3 border-t border-line-secondary bg-white px-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-2.5 text-14 text-ink-tertiary">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
@@ -215,6 +226,7 @@ function StepCard({
   scanner,
   onBinEmpty,
   onGiveBack,
+  onBibMissing,
 }: {
   task: PickerTask;
   step: Step;
@@ -223,10 +235,13 @@ function StepCard({
   scanner: ReactNode;
   onBinEmpty: (bin: PickerBin) => void;
   onGiveBack: () => void;
+  onBibMissing?: (line: PickerLine) => void;
 }) {
-  // Which question is open: give back, or "is this bin empty?" for one bin (so a step change can't apply it to
-  // the next bin).
-  const [ask, setAsk] = useState<{ kind: "giveback" } | { kind: "empty"; bin: string } | null>(null);
+  // Which question is open: give back, "is this bin empty?" for one bin, or "BIB not found?" for one BIB (so a step
+  // change can't apply it to the next bin or BIB).
+  const [ask, setAsk] = useState<
+    { kind: "giveback" } | { kind: "empty"; bin: string } | { kind: "missing"; line: string } | null
+  >(null);
   const giveBackConfirm = (
     <InlineConfirm
       size="md"
@@ -273,6 +288,9 @@ function StepCard({
   const bin = step.bin;
   // 0065: no "Bin is empty" for a BIB in no file, or for SUPERHERO files (any other SUPERHERO file will do).
   const canFlag = !bin.empty && bin.code !== NO_FILE && task.kind !== "superhero";
+  // 0082: a BIB nobody can find. The desk sends the runner to the support desk; the rest of the task goes on.
+  const missingLine = (step.type === "bib" || step.type === "hero") && onBibMissing ? step.line : null;
+  const what = step.type === "hero" ? "a SUPERHERO BIB" : `BIB ${missingLine?.bib ?? "?"}`;
   return (
     <>
       <section className="rounded-12 border-2 border-dark bg-white px-4 py-3.5">
@@ -340,6 +358,23 @@ function StepCard({
       </section>
       {ask?.kind === "giveback" ? (
         giveBackConfirm
+      ) : ask?.kind === "missing" && missingLine && ask.line === missingLine.lineId ? (
+        <InlineConfirm
+          size="md"
+          danger
+          buttonClassName="h-12!"
+          confirmLabel="Not found"
+          cancelLabel="Keep looking"
+          busy={busy}
+          onConfirm={() => {
+            setAsk(null);
+            onBibMissing?.(missingLine);
+          }}
+          onCancel={() => setAsk(null)}
+        >
+          Can&apos;t find {what} anywhere? Check the files next to it, the floor and the table first. The desk will send
+          the runner to the support desk.
+        </InlineConfirm>
       ) : ask?.kind === "empty" && ask.bin === bin.code && canFlag ? (
         <InlineConfirm
           size="md"
@@ -358,6 +393,15 @@ function StepCard({
         </InlineConfirm>
       ) : (
         <div className="grid grid-cols-2 gap-2">
+          {missingLine && (
+            <Button
+              onClick={() => setAsk({ kind: "missing", line: missingLine.lineId })}
+              disabled={busy}
+              className="col-span-2 h-12! text-[#B42318]!"
+            >
+              {step.type === "hero" ? "SUPERHERO BIB not found" : "BIB not found"}
+            </Button>
+          )}
           {canFlag && (
             <Button onClick={() => setAsk({ kind: "empty", bin: bin.code })} disabled={busy} className="h-12! text-[#B42318]!">
               Bin is empty

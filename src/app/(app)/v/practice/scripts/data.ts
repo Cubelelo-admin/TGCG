@@ -53,13 +53,14 @@ const ORDER: DeskOrder = {
     { kind: "tshirt", status: "accepted" },
   ],
   bagsNeeded: 1,
+  bibMissing: [],
   special: null,
 };
 
 /** Desk step 3: being picked. */
 export const PICKING_ORDER = ORDER;
 
-/** Desk steps 4-5: ready; the handover gives one kit (one scan of the kit QR). */
+/** Desk steps 4-5: ready; the handover gives one kit, counted by hand. */
 export const READY_ORDER: DeskOrder = {
   ...ORDER,
   status: "ready",

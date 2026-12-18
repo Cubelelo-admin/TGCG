@@ -287,6 +287,11 @@ export interface DeskOrder {
   bagsNeeded: number;
   /** The order's open special task (0038): the order isn't ready until a super user marks it done. */
   special: { status: "queued" | "accepted"; takenBy: string | null } | null;
+  /**
+   * BIBs a picker couldn't find (0082), "BIB 10455 (Jishu Harijan)": the order is held (not Ready) until the desk
+   * cancels it (the runner goes to the support desk) or taps Pick again.
+   */
+  bibMissing: string[];
 }
 
 /** One stock box (0037): a T-shirt floor box (T-M) or a desk's kit stack (A-0). The KID- stacks went with 0065. */
@@ -331,6 +336,8 @@ type OrderRow = {
     status: string;
     kind: PickerTaskKind;
     size: string | null;
+    /** 0082: a BIB the picker couldn't find (the line is cancelled). */
+    missing_at: string | null;
     registrations: OrderRunnerRow | null;
   }[];
 };
@@ -344,7 +351,10 @@ type OrderRunnerRow = {
 };
 const ORDER_RUNNER_COLS =
   "full_name, bib_number, tshirt_size, registration_code, ticket_categories(name), registration_groups(booking_code)";
-const ORDER_COLS = `id, code, station, status, created_at, ready_at, fulfilled_at, bags_by_runner, heroes_by_runner, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label), kit_tasks!kit_tasks_order_id_fkey(kind, status, taken_by), kit_order_lines!kit_order_lines_order_id_fkey(registration_id, status, kind, size, registrations(${ORDER_RUNNER_COLS}))`;
+const ORDER_COLS = `id, code, station, status, created_at, ready_at, fulfilled_at, bags_by_runner, heroes_by_runner, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label), kit_tasks!kit_tasks_order_id_fkey(kind, status, taken_by), kit_order_lines!kit_order_lines_order_id_fkey(registration_id, status, kind, size, missing_at, registrations(${ORDER_RUNNER_COLS}))`;
+
+/** A line still in the order: live, or a BIB that wasn't found (0082; its runner is still a runner of the order). */
+const inOrder = (l: { status: string; missing_at: string | null }) => l.status !== "cancelled" || l.missing_at !== null;
 
 /** A volunteer's sign-in name from their stored email (PIN accounts: <user id>@volunteer.tgcg.invalid). */
 export const whoFrom = (email: string | null) => (email ? email.split("@")[0] : null);
@@ -356,7 +366,7 @@ export const whoFrom = (email: string | null) => (email ? email.split("@")[0] : 
 async function bagOnlyRunners(orders: OrderRow[]): Promise<Map<string, OrderRunnerRow>> {
   const missing = new Set<string>();
   for (const o of orders) {
-    const withLines = new Set(o.kit_order_lines.filter((l) => l.status !== "cancelled").map((l) => l.registration_id));
+    const withLines = new Set(o.kit_order_lines.filter(inOrder).map((l) => l.registration_id));
     for (const id of Object.keys(o.bags_by_runner ?? {})) if (!withLines.has(id)) missing.add(id);
   }
   if (missing.size === 0) return new Map();
@@ -404,7 +414,14 @@ function toDeskOrder(o: OrderRow, extra: Map<string, OrderRunnerRow>): DeskOrder
       bookingCode: r.registration_groups?.booking_code ?? null,
     });
   };
-  for (const l of live) add(l.registration_id, l.registrations);
+  for (const l of o.kit_order_lines) if (inOrder(l)) add(l.registration_id, l.registrations);
+  const bibMissing = o.kit_order_lines
+    .filter((l) => l.missing_at !== null && l.status === "cancelled")
+    .map((l) => {
+      const who = l.registrations?.full_name;
+      const what = l.kind === "superhero" ? "SUPERHERO BIB" : `BIB ${l.registrations?.bib_number ?? "?"}`;
+      return who ? `${what} (${who})` : what;
+    });
   const bags = o.bags_by_runner ?? {};
   // A bag-only runner is a runner of the order too (their QR completes the handover). A child's SUPERHERO BIB is an
   // order line since 0065 (picked into the pigeonhole), so the child is a runner through the lines.
@@ -422,14 +439,17 @@ function toDeskOrder(o: OrderRow, extra: Map<string, OrderRunnerRow>): DeskOrder
     readyAt: o.ready_at,
     fulfilledAt: o.fulfilled_at,
     runners: runners.sort((a, b) => a.name.localeCompare(b.name)),
+    // One pill per kind. Pick again (0082) adds a second BIB task: the open one wins over the done one.
     tasks: [...o.kit_tasks]
       .filter((t) => t.status !== "cancelled")
-      .sort((a, b) => kindOrder.indexOf(a.kind) - kindOrder.indexOf(b.kind))
+      .sort((a, b) => kindOrder.indexOf(a.kind) - kindOrder.indexOf(b.kind) || Number(a.status === "done") - Number(b.status === "done"))
+      .filter((t, i, all) => all.findIndex((u) => u.kind === t.kind) === i)
       .map((t) => ({ kind: t.kind, status: t.status })),
     bagsNeeded,
     special: live_special
       ? { status: live_special.status as "queued" | "accepted", takenBy: whoFrom(live_special.taken_by) }
       : null,
+    bibMissing,
   };
 }
 

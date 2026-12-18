@@ -154,6 +154,16 @@ export default function DeskStation({
   useRinging(alerts.some((a) => a.ringing));
   usePoll(async () => setNow(Date.now()), 1000, alerts.some((a) => (a.kind === "overdue" || a.kind === "unanswered") && !a.ended));
 
+  /** 0082: the missing BIB turned up. Its BIB task goes back in the queue; the order turns Ready when it's picked. */
+  async function pickAgain(o: DeskOrder) {
+    setBusy(true);
+    const res = await postExpo({ action: "bib-retry", orderId: o.id });
+    setBusy(false);
+    if (!res.ok) buzz();
+    setBanner(alertFrom(res.ok, res.message ?? (res.ok ? "Back in the queue" : "Try again")));
+    void refreshBoard();
+  }
+
   async function alertAction(a: KitAlert, action: "alert-seen" | "alert-release") {
     setBusy(true);
     const res = await postExpo({ action, eventId, alertId: a.id });
@@ -172,7 +182,7 @@ export default function DeskStation({
       setBanner({
         tone: "warn",
         title: `${value.toUpperCase()} isn't a runner or a pigeonhole`,
-        text: "Scan the pigeonhole first, then the kit QR.",
+        text: "No kit scan: scan the pigeonhole, give the kits by hand, then scan the runner's QR.",
       });
       buzz();
       return false;
@@ -415,18 +425,40 @@ export default function DeskStation({
                           {o.code} · {elapsed(o.createdAt, now)}
                         </span>
                         {o.special && <span className="block text-14 text-on-tint-orange">{specialNote(o.special)}</span>}
+                        {o.bibMissing.length > 0 && (
+                          <span className="block text-14 font-semibold text-[#B42318]">{bibMissingNote(o)}</span>
+                        )}
                       </span>
                       <span className="flex gap-1">
-                        {o.tasks.map((t) => (
-                          <StatusPill
-                            key={t.kind}
-                            tone={t.status === "done" ? "active" : t.kind === "special" ? "warning" : t.status === "accepted" ? "info" : "pending"}
-                          >
-                            {KIND_LABEL[t.kind]}
-                            {t.status === "done" ? " ✓" : t.status === "accepted" ? " …" : ""}
-                          </StatusPill>
-                        ))}
+                        {o.tasks.map((t) => {
+                          // 0082: a BIB task that ended with a BIB not found.
+                          const lost = t.status === "done" && o.bibMissing.length > 0 && (t.kind === "bib" || t.kind === "superhero");
+                          return (
+                            <StatusPill
+                              key={t.kind}
+                              tone={
+                                lost
+                                  ? "expired"
+                                  : t.status === "done"
+                                    ? "active"
+                                    : t.kind === "special"
+                                      ? "warning"
+                                      : t.status === "accepted"
+                                        ? "info"
+                                        : "pending"
+                              }
+                            >
+                              {KIND_LABEL[t.kind]}
+                              {lost ? " ✗" : t.status === "done" ? " ✓" : t.status === "accepted" ? " …" : ""}
+                            </StatusPill>
+                          );
+                        })}
                       </span>
+                      {canCancel && o.bibMissing.length > 0 && (
+                        <Button className="h-11!" disabled={busy} onClick={() => void pickAgain(o)}>
+                          Pick again
+                        </Button>
+                      )}
                       {canCancel && (
                         <Button className="h-11!" variant="red" onClick={() => setCancelling(o)}>
                           Cancel
@@ -467,6 +499,10 @@ export default function DeskStation({
             setPreview(null);
             setCancelling(o);
           }}
+          onPickAgain={(o) => {
+            setPreview(null);
+            void pickAgain(o);
+          }}
         />
       )}
       <CancelModal
@@ -485,6 +521,11 @@ export default function DeskStation({
 /** "Waiting: special task with ravi.s" / "… (not taken yet)". */
 function specialNote(s: NonNullable<DeskOrder["special"]>) {
   return s.status === "accepted" && s.takenBy ? `Waiting: special task with ${s.takenBy}` : "Waiting: special task (not taken yet)";
+}
+
+/** 0082: "BIB 10455 (Jishu Harijan) not found: send the runner to the support desk". */
+function bibMissingNote(o: DeskOrder) {
+  return `${o.bibMissing.join(", ")} not found: send the runner${o.runners.length > 1 ? "s" : ""} to the support desk`;
 }
 
 function runnerSummary(o: DeskOrder) {
@@ -673,13 +714,13 @@ export function DeskNow({
   );
 }
 
-const STEP_ORDER = ["hole", "bags", "runner"] as const;
+const STEP_ORDER = ["hole", "runner"] as const;
 type HandoverStep = (typeof STEP_ORDER)[number];
 
 /**
  * The handover (kit flow v2, 0037): 1) the pigeonhole (done already when the pop-up was opened by scanning it), 2) the
- * common kit QR (DESK-KIT, 0079; the desk's A-0 stack before) once per runner who gets a kit, 3) the runner's QR, or
- * their booking's: that scan hands over.
+ * runner's QR, or their booking's: that scan hands over. The kits are counted out by hand (0081): no kit scan, the
+ * pop-up says how many to give (the desk's A-0 stack before 0079, the kit QR DESK-KIT until 0081).
  * The QR is needed for every order (a child alone included, 0049 choice D). A child's SUPERHERO BIB is picked into the
  * pigeonhole since 0065 (choice K): no SUPERHERO step here. Each scan is checked here first; kit_expo_handover checks
  * them all again.
@@ -691,6 +732,7 @@ export function HandoverModal({
   onClose,
   onConfirm,
   onCancelOrder,
+  onPickAgain,
   practice = false,
 }: {
   order: DeskOrder;
@@ -699,25 +741,25 @@ export function HandoverModal({
   onClose: () => void;
   onConfirm: (o: DeskOrder, bags: number, runnerCode: string) => void;
   onCancelOrder: (o: DeskOrder) => void;
+  /** 0082: a missing BIB turned up: its BIB task goes back in the queue. Without it, no Pick again (practice). */
+  onPickAgain?: (o: DeskOrder) => void;
   /** Inside a practice run: its scan field translates practice codes, and the Pretend scan is the code this scan wants. */
   practice?: boolean;
 }) {
   const need = order.bagsNeeded;
-  const afterHole: HandoverStep = need > 0 ? "bags" : "runner";
+  const afterHole: HandoverStep = "runner";
   const first: HandoverStep = holeScanned ? afterHole : "hole";
   const [step, setStep] = useState<HandoverStep>(first);
-  const [bags, setBags] = useState(0);
   const [alert, setAlert] = useState<Alert | null>(null);
   const isReady = order.status === "ready";
   const box = DESK_KIT;
   const hole = (order.crate ?? order.code).toUpperCase();
   const past = (s: HandoverStep) => STEP_ORDER.indexOf(step) > STEP_ORDER.indexOf(s);
-  /** "Then the kit QR and the runner's QR." with only the scans this order needs. */
-  const rest = [need > 0 ? `the kit QR ${box}` : null, "the runner's QR"].filter(Boolean);
-  const thenText = `Then ${rest.length > 1 ? `${rest.slice(0, -1).join(", ")} and ${rest[rest.length - 1]}` : rest[0]}.`;
+  /** The kits are counted out by hand (0081): "Give 2 kits by hand. " before the runner's QR. */
+  const giveKits = need > 0 ? `Give ${need} kit${need === 1 ? "" : "s"} by hand, then scan` : "Scan";
+  const thenText = `Then ${giveKits.charAt(0).toLowerCase()}${giveKits.slice(1)} the runner's QR.`;
   // The real code this scan wants: the practice run's Pretend scan scans the practice code that stands for it.
-  const expected =
-    step === "hole" ? hole : step === "bags" ? box : (order.runners[0]?.registrationCode ?? "");
+  const expected = step === "hole" ? hole : (order.runners[0]?.registrationCode ?? "");
 
   /** A refused scan: the red line and a buzz; answers false for the low tone. */
   function wrong(title: string, text: string): false {
@@ -738,35 +780,25 @@ export function HandoverModal({
       if (isHandoverCode(v)) return wrong(`Wrong pigeonhole: ${v}`, `This order is in ${hole}.`);
       return wrong(`Scan pigeonhole ${hole} first`, thenText);
     }
-    if (step === "bags") {
-      if (v === box) {
-        const n = bags + 1;
-        setBags(n);
-        if (n >= need) setStep("runner");
-        setAlert({ tone: "done", title: `Kit ${n} of ${need} ✓`, text: n >= need ? "Now scan the runner's QR." : undefined });
-        return true;
-      }
-      if (codeKind(v) === "desk_stack") return wrong(`${v} is an old kit stack label`, `Scan the kit QR ${box} instead: once for each kit.`);
-      return wrong(`Scan the kit QR ${box}`, `Once for each kit: ${need - bags} to go.`);
-    }
     // step === "runner"
-    if (v === box) return wrong(`All ${need} kit${need === 1 ? "" : "s"} already scanned`, "Now scan the runner's QR.");
+    if (v === box || codeKind(v) === "desk_stack") {
+      // 0081: no kit scan. Not a wrong scan: a note, and the runner's QR is still to come.
+      setAlert({ tone: "note", title: "No kit scan needed", text: need > 0 ? `${giveKits} the runner's QR.` : "Scan the runner's QR." });
+      return false;
+    }
     const match = order.runners.some((r) => r.registrationCode?.toUpperCase() === v || r.bookingCode?.toUpperCase() === v);
     if (!match) return wrong(`Not a runner of ${order.code}: ${v}`, "Scan the QR on the runner's ticket (or their booking).");
     // The server call runs after the pop-up closes; a refusal there plays the low tone in handOver (plan choice J).
-    onConfirm(order, bags, v);
+    onConfirm(order, need, v);
     return true;
   }
 
   const steps: { key: HandoverStep; label: string; done: boolean }[] = [
     { key: "hole", label: `Scan pigeonhole ${hole}`, done: past("hole") },
-    ...(need > 0
-      ? [{ key: "bags" as const, label: `Scan the kit QR ${box} for each kit (${Math.min(bags, need)} of ${need})`, done: past("bags") }]
-      : []),
-    { key: "runner", label: "Scan the runner's QR to hand over", done: false },
+    { key: "runner", label: need > 0 ? `${giveKits} the runner's QR to hand over` : "Scan the runner's QR to hand over", done: false },
   ];
   const prompt = steps.find((s) => s.key === step)?.label ?? "";
-  const takeFrom = need > 0 ? `Give ${need} kit${need === 1 ? "" : "s"}` : "No kit";
+  const takeFrom = need > 0 ? `Give ${need} kit${need === 1 ? "" : "s"} by hand` : "No kit";
 
   return (
     <Modal
@@ -775,9 +807,11 @@ export function HandoverModal({
       subtitle={
         isReady
           ? `Check the name and BIB with the runner. ${takeFrom}.`
-          : order.special
-            ? `Not ready yet. ${specialNote(order.special)}.`
-            : "Still being picked: not ready yet."
+          : order.bibMissing.length > 0
+            ? `Not ready. ${bibMissingNote(order)}.`
+            : order.special
+              ? `Not ready yet. ${specialNote(order.special)}.`
+              : "Still being picked: not ready yet."
       }
       icon="handover"
       width={560}
@@ -789,11 +823,13 @@ export function HandoverModal({
               Cancel order
             </Button>
           )}
-          {isReady && (step !== first || bags > 0) && (
+          {canCancel && onPickAgain && !isReady && order.bibMissing.length > 0 && (
+            <Button onClick={() => onPickAgain(order)}>Pick again</Button>
+          )}
+          {isReady && step !== first && (
             <Button
               onClick={() => {
                 setStep(first);
-                setBags(0);
                 setAlert(null);
               }}
             >

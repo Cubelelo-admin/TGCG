@@ -172,7 +172,7 @@ export default function SpecialTasksPanel({
         <Modal
           open
           title={`Edit order ${editing.task.order.code}`}
-          subtitle="Extra T-shirts or a BIB you add: fetch them yourself and put them in the pigeonhole. Kits are scanned with the desk kit QR (DESK-KIT) at handover."
+          subtitle="Extra T-shirts or a BIB you add: fetch them yourself and put them in the pigeonhole. Kits are counted out by hand at handover."
           icon="kit"
           width={560}
           onClose={() => setEditing(null)}
