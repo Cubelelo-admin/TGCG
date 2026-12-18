@@ -184,9 +184,9 @@ export function manifestFace(m: {
   };
 }
 
-/** A desk's kit stack (A-0). The SUPERHERO stacks (KID-A) went in 0065: SUPERHERO BIBs are in files. */
-export function deskStackFace(code: string, station: string): LabelFace {
-  return { kicker: "DESK KIT STACK", hero: [code], heroMax: 150, sub: `Desk ${station}`, foot: ["Scan once per kit at handover"] };
+/** The common kit QR (DESK-KIT, 0079): a copy at every desk. It replaced the desks' kit stacks (A-0). */
+export function kitQrFace(code: string): LabelFace {
+  return { kicker: "KIT QR", hero: [code], heroMax: 110, sub: "Every desk", foot: ["Scan once per kit at handover"] };
 }
 
 export function pigeonholeFace(label: string, station: string): LabelFace {
@@ -232,7 +232,7 @@ export function sampleLabels(): SampleLabel[] {
       manifestFace({ code: "MF-12", company: "Sample Industries Private Limited", boxNo: 12, boxCode: "CB-12", orderCode: "O-0000", total: "70", packedBy: "Sample Picker", at: "17 Dec, 6:20 pm" }),
       [["T-shirt", "XS", "10"], ["T-shirt", "S", "10"], ["T-shirt", "M", "10"], ["T-shirt", "L", "10"], ["T-shirt", "XL", "10"], ["T-shirt", "XXL", "10"], ["T-shirt", "XXXL", "10"]],
     ),
-    sample("SAMPLE-BAG-A", deskStackFace("A-0", "A")),
+    sample("SAMPLE-KIT-QR", kitQrFace("DESK-KIT")),
     sample("SAMPLE-A1-S", pigeonholeFace("A-12", "A")),
   ];
 }

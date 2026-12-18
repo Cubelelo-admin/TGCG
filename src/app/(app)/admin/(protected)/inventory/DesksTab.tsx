@@ -5,20 +5,21 @@ import Link from "next/link";
 import { Button, Card, EmptyState, Icon, TextField, buttonClass } from "@/components/ds";
 import type { StockBox, StockKind, StockSettings } from "@/lib/expo";
 import InlineConfirm from "@/components/InlineConfirm";
-import { ResultBanner } from "../kit/ScanInput";
+import { ResultBanner, type Alert } from "../kit/ScanInput";
 import { int, useAction, type Action } from "./useAction";
 import { PlainTable, TD } from "./ui";
-import { deskColour, deskNameBad } from "@/lib/codes";
+import { DESK_KIT, deskColour, deskNameBad } from "@/lib/codes";
+import { useInventoryPrint } from "./print";
 
 const GROUPS: { kind: StockKind; title: string; note: string }[] = [
   { kind: "tshirt", title: "T-shirt size boxes", note: "On the floor, one per size, shared by every desk." },
-  { kind: "bag", title: "Kit bags at desks", note: "One bag box per desk." },
 ];
 
 /**
  * Desks (spec 4.3, kit flow v2 0037): the size boxes and bag boxes with their counts (Recount only after a recount:
  * stock-set), the desks (setup-desks) and the box sizes and alert level (stock-settings). All on the expo API. The
- * SUPERHERO stacks (0049) went with 0065: SUPERHERO BIBs are in BIB files.
+ * SUPERHERO stacks (0049) went with 0065: SUPERHERO BIBs are in BIB files. The desk kit stacks (A-0) went with 0079: every
+ * desk scans one common kit QR (DESK-KIT) per kit, and nobody restocks the desks.
  */
 export default function DesksTab({
   eventId,
@@ -255,8 +256,8 @@ function DesksCard({
         <p className="text-14 text-ink-muted">No desks yet.</p>
       )}
       <p className="mt-3 text-14 text-ink-tertiary">
-        Each desk (A, B, C… in red, blue, green): its pigeonholes A-1, A-2… (one size, for a single runner or a group), a
-        kit stack A-0.
+        Each desk (A, B, C… in red, blue, green): its pigeonholes A-1, A-2… (one size, for a single runner or a group), and
+        a copy of the kit QR {DESK_KIT}, scanned once for each kit handed over.
       </p>
       {editing && (
         <div className="mt-4 flex flex-col gap-3 border-t border-line-secondary pt-4">
@@ -285,7 +286,7 @@ function DesksCard({
               </p>
               <p className="mt-1 text-ink-secondary">
                 Every other pigeonhole is retired (one that holds an order keeps it until handover). Then assign each desk volunteer to
-                a new desk in Configuration → Volunteers, and print the new pigeonhole and bag-box labels.
+                a new desk in Configuration → Volunteers, and print the new pigeonhole labels (and a kit QR per new desk).
               </p>
             </InlineConfirm>
           ) : (
@@ -307,13 +308,39 @@ function DesksCard({
             <Icon name="print" size={14} />
             Pigeonholes
           </Link>
-          <Link href="/admin/labels?type=stacks" className={buttonClass({ variant: "outline", size: "sm" })}>
+          <Link href="/admin/labels?type=kitqr" className={buttonClass({ variant: "outline", size: "sm" })}>
             <Icon name="print" size={14} />
-            Kit stacks (A-0)
+            Kit QR ({DESK_KIT})
           </Link>
+          <KitQrPrint copies={Math.max(1, stations.length)} />
         </div>
       </div>
     </Card>
+  );
+}
+
+/** The kit QR to this browser's print station (0079): one copy per desk, and the answer under it. Nothing on View. */
+function KitQrPrint({ copies }: { copies: number }) {
+  const { send, readOnly } = useInventoryPrint();
+  const [busy, setBusy] = useState(false);
+  const [alert, setAlert] = useState<Alert | null>(null);
+  if (readOnly) return null;
+  return (
+    <>
+      <Button
+        size="sm"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setAlert(await send("kit_qr", Array.from({ length: copies }, () => DESK_KIT)));
+          setBusy(false);
+        }}
+      >
+        <Icon name="print" size={14} />
+        Print {copies} kit QR{copies === 1 ? "" : "s"}
+      </Button>
+      <ResultBanner banner={alert} className="mt-2 w-full" />
+    </>
   );
 }
 
@@ -330,7 +357,6 @@ function BoxSizesCard({ eventId, settings, readOnly }: { eventId: string; settin
   const valid = t !== null && t >= 1 && b !== null && b >= 1 && p !== null && p >= 1 && p <= 100;
   const rows: { key: SizeKey; name: string; cap: number }[] = [
     { key: "tshirt", name: "T-shirt size box", cap: settings.tshirtCap },
-    { key: "bag", name: "Kit stack per desk (A-0)", cap: settings.bagCap },
   ];
   const pctNow = editing ? p : settings.thresholdPct;
   const lowBelow = (cap: number | null) =>

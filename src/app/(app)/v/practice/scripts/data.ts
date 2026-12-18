@@ -59,7 +59,7 @@ const ORDER: DeskOrder = {
 /** Desk step 3: being picked. */
 export const PICKING_ORDER = ORDER;
 
-/** Desk steps 4-5: ready; the handover takes one bag from B-0. */
+/** Desk steps 4-5: ready; the handover gives one kit (one scan of the kit QR). */
 export const READY_ORDER: DeskOrder = {
   ...ORDER,
   status: "ready",

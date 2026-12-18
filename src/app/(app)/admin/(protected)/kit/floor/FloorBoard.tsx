@@ -8,7 +8,7 @@ import { NO_ALERTS, type KitAlert, type KitAlerts } from "@/lib/alerts-shared";
 import { closeNotifications } from "@/lib/push-client";
 import { ResultBanner, type Banner } from "../ScanInput";
 import { CancelModal } from "../desk/DeskStation";
-import { deskColour, deskStack } from "@/lib/codes";
+import { deskColour } from "@/lib/codes";
 import { KIND_LABEL, buzz, chime, elapsed, postExpo, useLatestReply, usePoll, useRinging } from "../expo-client";
 import BoardShell, { boardDate, updatedAgo, type BoardTab } from "./BoardShell";
 import AlertSettings from "./AlertSettings";
@@ -629,7 +629,6 @@ function Desks({
   now: number;
 }) {
   if (board.crates.length === 0) return <EmptyState title="No desks set up: Inventory → Desks." />;
-  const stock = new Map(board.stock.map((b) => [b.code, b]));
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-4">
       {board.crates.map((c) => {
@@ -640,13 +639,11 @@ function Desks({
         const oldestReady = readyOrders
           .filter((o) => o.readyAt)
           .sort((a, b) => Date.parse(a.readyAt!) - Date.parse(b.readyAt!))[0];
-        const bag = stock.get(deskStack(c.station));
         const deskAlerts = alerts.filter((a) => a.station === c.station);
         const overdue = deskAlerts.filter((a) => a.kind === "overdue");
         const declined = deskAlerts.filter((a) => a.kind === "declined");
         const unanswered = deskAlerts.filter((a) => a.kind === "unanswered");
         const deskIssues = issues.filter((i) => i.station === c.station);
-        const bagLow = !!bag && bag.count < bag.threshold;
         const noFree = c.total > 0 && c.free === 0;
 
         let tone: StatusTone = "active";
@@ -670,13 +667,11 @@ function Desks({
                 ? `${taskLabel(a.taskKind)} task of ${a.orderCode} offered to ${a.picker ?? "a picker"} for ${a.startedAt ? elapsed(a.startedAt, now) : "–"}`
                 : `${taskLabel(a.taskKind)} task of ${a.orderCode} ${a.givenBack ? "given back" : "declined"}: ${a.ended ? "taken again" : "back in the queue"}`;
           noteCls = "bg-tint-red text-on-tint-red";
-        } else if (bagLow || noFree || deskIssues.length) {
+        } else if (noFree || deskIssues.length) {
+          // 0079: the desks keep no kit stack, so no "Low kit stack".
           tone = "warning";
-          pill = bagLow ? "Low kit stack" : noFree ? "No free pigeonhole" : deskIssues[0].kind;
-          note = [bagLow && "Kit stack low", noFree && "no pigeonhole free", !bagLow && !noFree && deskIssues[0].title]
-            .filter(Boolean)
-            .join(" and ");
-          note = note.charAt(0).toUpperCase() + note.slice(1);
+          pill = noFree ? "No free pigeonhole" : deskIssues[0].kind;
+          note = noFree ? "No pigeonhole free" : deskIssues[0].title;
           noteCls = "bg-tint-orange text-on-tint-orange";
         }
 
@@ -710,10 +705,6 @@ function Desks({
               <dt className="text-ink-tertiary">Pigeonholes free</dt>
               <dd className={`text-right tabular-nums ${noFree ? "font-semibold text-on-tint-orange" : ""}`}>
                 {c.free}/{c.total}
-              </dd>
-              <dt className="text-ink-tertiary">Kit stack</dt>
-              <dd className={`text-right ${bagLow ? "font-semibold text-on-tint-orange" : ""}`}>
-                {bag ? `${bag.code} ${bag.count}${bagLow ? " (low)" : ""}` : "–"}
               </dd>
               <dt className="text-ink-tertiary">Sent to support desk</dt>
               <dd className="text-right">{d ? `${d.supportToday} today` : "–"}</dd>
@@ -991,8 +982,6 @@ function Orders({
 
 function Stock({ board, extra }: { board: Board; extra: FloorExtra | null }) {
   const shirts = board.stock.filter((b) => b.kind === "tshirt");
-  const stations = board.crates.map((c) => c.station);
-  const byCode = new Map(board.stock.map((b) => [b.code, b]));
   const plain = "bg-surface-tertiary text-ink";
   const low = "bg-tint-orange text-on-tint-orange";
   return (
@@ -1017,32 +1006,6 @@ function Stock({ board, extra }: { board: Board; extra: FloorExtra | null }) {
             );
           })}
         </div>
-        {/* The desks' kit stacks (A-0, 0063), one tile per desk. The SUPERHERO stacks (KID-A) went with 0065. */}
-        {[{ title: "Kit bags at desks", missing: "No kit stack" }].map(({ title, missing }) => {
-          const boxes = stations.map((s) => ({ station: s, box: byCode.get(deskStack(s)) }));
-          return (
-            <div key="kit">
-              <h2 className="mb-1 mt-4 text-16 font-semibold text-ink">{title}</h2>
-              {boxes.find((b) => b.box) && (
-                <p className="mb-2.5 text-12 text-ink-tertiary">Low below {boxes.find((b) => b.box)!.box!.threshold}.</p>
-              )}
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                {boxes.map(({ station, box }) => {
-                  const isLow = !!box && box.count < box.threshold;
-                  return (
-                    <div key={station} className={`rounded-8 px-3 py-2.5 ${isLow ? low : plain}`}>
-                      <p className="text-14">
-                        {box?.code ?? deskStack(station)} · Desk {station}
-                      </p>
-                      <p className="text-28 font-semibold">{box ? box.count : "–"}</p>
-                      <p className="text-12">{box ? (isLow ? "Low" : " ") : missing}</p>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
       </section>
       <section>
         <h2 className="mb-2.5 text-16 font-semibold text-ink">Recently refilled</h2>

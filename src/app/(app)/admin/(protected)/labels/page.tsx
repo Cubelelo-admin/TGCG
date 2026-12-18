@@ -2,11 +2,12 @@ import { requirePage } from "@/lib/admin-auth";
 import QRCode from "qrcode";
 import Link from "next/link";
 import { getAdminEvent } from "@/lib/admin-event";
-import { loadCrateLabels, loadStock } from "@/lib/expo";
+import { listStations, loadCrateLabels } from "@/lib/expo";
 import {
   bibBoxLabel,
   folderLabel,
   inventoryReady,
+  kitQrLabel,
   loadBibBoxes,
   loadFileSeries,
   loadFilesPerSeries,
@@ -17,7 +18,7 @@ import {
   stockBoxLabel,
   zoneLabel,
 } from "@/lib/inventory";
-import { deskStackFace, floorBoxFace, pigeonholeFace, sampleLabels } from "@/lib/label-face";
+import { floorBoxFace, pigeonholeFace, sampleLabels } from "@/lib/label-face";
 import { TEE_SIZES, fileSeries, floorTee, lastSeries } from "@/lib/codes";
 import { Card, EmptyState, Icon, PageHeader, buttonClass } from "@/components/ds";
 import PrintButton from "./PrintButton";
@@ -37,7 +38,8 @@ const ALL: Format[] = ["a4", "qr", "code"];
  * one per desk. 0063: short codes (T-XS-1, FA-1, TSHIRT, ZA-1, A-1, A-0), BIB files, BIB boxes (BIB-1 on, a run from /
  * to) and the T-shirt boxes on the expo floor (T-XS …). 0065: BIB files print blank by series (from / to letters,
  * default A–F, files per series from Inventory → Storage); the desk SUPERHERO stacks (KID-A) go. 16 Dec: 4 × 6 labels are
- * landscape, with or without the QR (stock boxes: with it only); BIB files print as spine strips (a PDF) instead.
+ * landscape, with or without the QR (stock boxes: with it only); BIB files print as spine strips (a PDF) instead. 0079:
+ * the desk kit stacks (A-0) go; one common kit QR (DESK-KIT) prints a copy per desk.
  */
 const KINDS: { type: string; title: string; note: string; formats: Format[]; until?: string }[] = [
   {
@@ -68,7 +70,12 @@ const KINDS: { type: string; title: string; note: string; formats: Format[]; unt
     formats: ["a4", "qr"],
   },
   { type: "crates", title: "Pigeonholes", note: "Per desk, as set up on Inventory → Desks (A-1, A-2…).", formats: ALL },
-  { type: "stacks", title: "Desk kit stacks", note: "One per desk (A-0): scanned per kit at handover and at restock.", formats: ALL },
+  {
+    type: "kitqr",
+    title: "Kit QR",
+    note: "DESK-KIT, one copy per desk: the desk scans it once for each kit it hands over.",
+    formats: ALL,
+  },
 ];
 
 /** QR size per format: 600 px is sharp at about 3 inches on a 4 × 6 label; 220 px is enough for an A4 sticker. */
@@ -129,17 +136,11 @@ export default async function KitLabelsPage({
     }
   } else if (kind.type === "stockboxes") {
     for (const b of await loadWaitingStockBoxes(event.id)) labels.push(await stockBoxLabel(b, qr));
-  } else if (kind.type === "stacks") {
-    // One per desk (0037). PACK (corporate, no desk) is not a desk stack.
-    for (const b of (await loadStock(event.id)).filter((s) => s.kind === "bag" && s.station)) {
-      labels.push({
-        code: b.code,
-        title: b.code,
-        lines: [`Kits for desk ${b.station}`, "Scan once per kit at handover"],
-        face: deskStackFace(b.code, b.station ?? ""),
-        qr: await qr(b.code),
-      });
-    }
+  } else if (kind.type === "kitqr") {
+    // 0079: the same QR at every desk; at least one copy.
+    const copies = Math.max(1, (await listStations(event.id)).length);
+    const label = await kitQrLabel(qr);
+    for (let i = 0; i < copies; i++) labels.push(label);
   } else if (kind.type === "crates") {
     for (const c of await loadCrateLabels(event.id)) {
       labels.push({
@@ -156,7 +157,7 @@ export default async function KitLabelsPage({
   }
 
   // A4: every kind is scanned on the floor or in the store (bigger stickers, two to a row).
-  const large = ["samples", "stacks", "crates", "locations", "zones", "folders", "bibboxes", "floorboxes", "stockboxes"].includes(kind.type);
+  const large = ["samples", "kitqr", "crates", "locations", "zones", "folders", "bibboxes", "floorboxes", "stockboxes"].includes(kind.type);
   const others = kind.formats.filter((f) => f !== format);
   const switchHref = (f: Format) =>
     `/admin/labels?${new URLSearchParams({ type: kind.type, format: f, ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()}`;
@@ -214,8 +215,8 @@ export default async function KitLabelsPage({
 
       {wide ? (
         <div className="label-list mt-6 flex flex-wrap gap-4 print:mt-0 print:block">
-          {labels.map((l) => (
-            <div key={l.code} className="label-item w-fit border border-[#999] print:border-0">
+          {labels.map((l, n) => (
+            <div key={`${l.code}-${n}`} className="label-item w-fit border border-[#999] print:border-0">
               <WideLabel label={l} style={format === "code" ? "code" : "qr"} />
             </div>
           ))}
@@ -224,9 +225,9 @@ export default async function KitLabelsPage({
         <div
           className={`mt-6 grid gap-3 print:mt-0 ${large ? "grid-cols-1 sm:grid-cols-2 print:grid-cols-2" : "grid-cols-2 sm:grid-cols-3 print:grid-cols-3"}`}
         >
-          {labels.map((l) => (
+          {labels.map((l, n) => (
             <div
-              key={l.code}
+              key={`${l.code}-${n}`}
               className={`flex break-inside-avoid items-center rounded-4 border border-[#999] bg-[#fff] text-[#000] ${large ? "gap-4 p-3" : "gap-3 p-2"}`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}

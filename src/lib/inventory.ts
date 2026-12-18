@@ -19,8 +19,8 @@ import {
   type RetailBoard,
   type StockItem,
 } from "@/lib/inventory-shared";
-import { bibBoxFace, folderFace, locationFace, stockBoxFace, zoneFace } from "@/lib/label-face";
-import { bibFileOk, codeKind, codeSort, itemHome } from "@/lib/codes";
+import { bibBoxFace, folderFace, kitQrFace, locationFace, stockBoxFace, zoneFace } from "@/lib/label-face";
+import { DESK_KIT, bibFileOk, codeKind, codeSort, itemHome } from "@/lib/codes";
 
 /*
  * Read side of the inventory (0046). Writes go through the 0046 functions (/api/admin/kit/inventory).
@@ -949,6 +949,18 @@ export async function bibBoxLabel(code: string, qr: Qr = labelQr, files: string[
   return { code, kind: "bib_box", title: code, lines: ["BIB box", ...(files.length ? [face.sub ?? ""] : [])], face, qr: await qr(code) };
 }
 
+/** The common kit QR (DESK-KIT, 0079): one copy per desk, scanned once per kit at handover. */
+export async function kitQrLabel(qr: Qr = labelQr): Promise<LabelData> {
+  return {
+    code: DESK_KIT,
+    kind: "kit_qr",
+    title: DESK_KIT,
+    lines: ["Kit QR · every desk", "Scan once per kit at handover"],
+    face: kitQrFace(DESK_KIT),
+    qr: await qr(DESK_KIT),
+  };
+}
+
 /**
  * A stock box (choice F): RETAIL or CORPORATE (the volunteers shelve by it), `T-shirt M` (no count since 16 Dec: it goes
  * stale), then `Stock box` and `Supplier box 17` when the packing list gave one. A kit box: RETAIL, `Kits`, `Kit box · MK-0004`.
@@ -1002,6 +1014,8 @@ export async function labelFor(eventId: string, kind: PrintKind, ref: string): P
       const box = (await loadBibBoxes(eventId)).find((b) => b.code === code);
       return bibBoxLabel(code, labelQr, box?.files ?? []);
     }
+    case "kit_qr":
+      return code === DESK_KIT ? kitQrLabel() : null;
     case "order_box":
     case "manifest": {
       // Corporate packing (0047). Loaded on demand: lib/corporate imports this file.

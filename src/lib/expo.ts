@@ -3,7 +3,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { SIZES as TSHIRT_SIZES_ORDER } from "@/lib/inventory-shared";
 import { DEFAULT_SIREN_AFTER_S } from "@/lib/alerts-shared";
 import type { PickerItem } from "@/lib/corporate-shared";
-import { NO_FILE, codeSort, deskStack } from "@/lib/codes";
+import { NO_FILE, codeSort } from "@/lib/codes";
 
 /*
  * Read side of the expo on-demand flow (0030, docs/expo-on-demand-design.md). Writes go
@@ -41,8 +41,6 @@ export const KIND_LABEL: Record<PickerTaskKind, string> = {
  */
 export const PICK_KINDS: ExpoKind[] = ["bib", "tshirt"];
 
-/** The desk's kit stack (A-0 since 0063), scanned at handover once per runner who gets a kit (0037). */
-export const bagBoxCode = deskStack;
 
 /** A task's kind: a picker task's kind, or a super user's special task (0038). */
 export type TaskKind = PickerTaskKind | "special";
@@ -312,8 +310,6 @@ export interface DeskBoard {
   recent: DeskOrder[];
   /** This desk's pigeonholes: free now, and all of them. One size since 0055: any one takes any order. */
   crates: { free: number; total: number };
-  /** This desk's bag box, null before the desks are set up (0037). */
-  bagBox: StockBox | null;
 }
 
 type OrderRow = {
@@ -557,10 +553,10 @@ export async function loadDeskBoard(eventId: string, station: string | null): Pr
   const supabase = createServiceClient();
   const stations = await listStations(eventId);
   if (!station || !stations.includes(station)) {
-    return { stations, open: [], recent: [], crates: { free: 0, total: 0 }, bagBox: null };
+    return { stations, open: [], recent: [], crates: { free: 0, total: 0 } };
   }
 
-  const [open, recent, holes, stock] = await Promise.all([
+  const [open, recent, holes] = await Promise.all([
     supabase
       .from("kit_orders")
       .select(ORDER_COLS)
@@ -580,7 +576,6 @@ export async function loadDeskBoard(eventId: string, station: string | null): Pr
       .order("fulfilled_at", { ascending: false })
       .limit(5),
     currentHoles<{ status: string }>(eventId, "status", station),
-    loadStock(eventId),
   ]);
   for (const r of [open, recent]) if (r.error) console.error("loadDeskBoard failed", r.error);
 
@@ -594,7 +589,6 @@ export async function loadDeskBoard(eventId: string, station: string | null): Pr
     open: openOrders,
     recent: recentOrders,
     crates,
-    bagBox: stock.find((b) => b.code === bagBoxCode(station)) ?? null,
   };
 }
 

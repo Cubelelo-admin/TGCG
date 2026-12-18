@@ -11,7 +11,7 @@ import NowCard, { NOW_BUTTON } from "../NowCard";
 import type { KitAlert, KitAlerts } from "@/lib/alerts-shared";
 import { closeNotifications } from "@/lib/push-client";
 import { pretendFor } from "../../../../v/practice/practice-codes";
-import { codeKind, deskStack } from "@/lib/codes";
+import { DESK_KIT, codeKind, normCode } from "@/lib/codes";
 import DeskTag from "../DeskTag";
 
 const MAX_RUNNERS = 10;
@@ -21,11 +21,8 @@ const STATION_KEY = "tgcg.desk.station";
  * Registration and booking codes (TGCG-0001, TGCG-G-0001) and numeric BIBs never match.
  */
 const isHandoverCode = (v: string) => codeKind(v) === "pigeonhole" || /^O-\d+$/i.test(v.trim());
-/** A desk kit stack (A-0) or a carton (CT-000123): never the first scan. */
-const isStockCode = (v: string) => codeKind(v) === "desk_stack" || /^CT-\d+$/i.test(v.trim());
-
-/** The desk's kit stack (A-0). Same rule as kit_desk_stack (0063). */
-const bagBox = deskStack;
+/** The kit QR (DESK-KIT, 0079), an old desk kit stack (A-0) or a carton (CT-000123): never the first scan. */
+const isStockCode = (v: string) => normCode(v) === DESK_KIT || codeKind(v) === "desk_stack" || /^CT-\d+$/i.test(v.trim());
 
 /**
  * The desk is full: kit_create_order says "No free pigeonhole at A: wait for one to be handed over" (0055; before it
@@ -175,7 +172,7 @@ export default function DeskStation({
       setBanner({
         tone: "warn",
         title: `${value.toUpperCase()} isn't a runner or a pigeonhole`,
-        text: "Scan the pigeonhole first, then the kit stack.",
+        text: "Scan the pigeonhole first, then the kit QR.",
       });
       buzz();
       return false;
@@ -252,7 +249,7 @@ export default function DeskStation({
   async function handOver(order: DeskOrder, bags: number, runnerCode: string) {
     // Instant at the desk: on the runner's QR (the last scan) the pop-up closes, the order moves to
     // "handed over" and the scanner is free for the next runner. The pop-up has already checked the
-    // pigeonhole, the kit stack and the QR against the order, so the server almost always
+    // pigeonhole, the kit QR count and the runner's QR against the order, so the server almost always
     // agrees; if it doesn't, the error replaces the banner and the refresh below puts the order back.
     latest.drop(); // a board poll already on its way would still list it as Ready
     setPreview(null);
@@ -262,7 +259,6 @@ export default function DeskStation({
         ...b,
         open: b.open.filter((o) => o.id !== order.id),
         recent: [handed, ...b.recent.filter((o) => o.id !== order.id)].slice(0, Math.max(b.recent.length, 1)),
-        bagBox: b.bagBox && { ...b.bagBox, count: Math.max(0, b.bagBox.count - bags) },
       }
     );
     setBanner({
@@ -270,7 +266,7 @@ export default function DeskStation({
       title: `Handed over ${order.code}`,
       text: [
         order.crate ? `Pigeonhole ${order.crate} is free` : null,
-        bags ? `${bags} bag${bags === 1 ? "" : "s"} from ${bagBox(order.station)}` : null,
+        bags ? `${bags} kit${bags === 1 ? "" : "s"}` : null,
       ]
         .filter(Boolean)
         .join(" · "),
@@ -280,7 +276,7 @@ export default function DeskStation({
       action: "fulfil",
       eventId,
       code: order.code,
-      bagCode: bags > 0 ? bagBox(order.station) : null,
+      bagCode: bags > 0 ? DESK_KIT : null,
       bags,
       // 0065: a child's SUPERHERO BIB is in the pigeonhole; kit_expo_handover ignores these two.
       heroCode: null,
@@ -342,12 +338,6 @@ export default function DeskStation({
         <span className="text-14 text-ink-tertiary">
           Free pigeonholes: {board.crates.free}/{board.crates.total}
         </span>
-      )}
-      {board?.bagBox && (
-        <StatusPill tone={board.bagBox.count < board.bagBox.threshold ? "warning" : "active"}>
-          {board.bagBox.code}: {board.bagBox.count} bag{board.bagBox.count === 1 ? "" : "s"}
-          {board.bagBox.count < board.bagBox.threshold ? " · restock called" : ""}
-        </StatusPill>
       )}
       {boardError && <StatusPill tone="expired">Connection problem: retrying</StatusPill>}
     </div>
@@ -688,7 +678,8 @@ type HandoverStep = (typeof STEP_ORDER)[number];
 
 /**
  * The handover (kit flow v2, 0037): 1) the pigeonhole (done already when the pop-up was opened by scanning it), 2) the
- * desk's kit stack (A-0) once per runner who gets a bag, 3) the runner's QR, or their booking's: that scan hands over.
+ * common kit QR (DESK-KIT, 0079; the desk's A-0 stack before) once per runner who gets a kit, 3) the runner's QR, or
+ * their booking's: that scan hands over.
  * The QR is needed for every order (a child alone included, 0049 choice D). A child's SUPERHERO BIB is picked into the
  * pigeonhole since 0065 (choice K): no SUPERHERO step here. Each scan is checked here first; kit_expo_handover checks
  * them all again.
@@ -718,11 +709,11 @@ export function HandoverModal({
   const [bags, setBags] = useState(0);
   const [alert, setAlert] = useState<Alert | null>(null);
   const isReady = order.status === "ready";
-  const box = bagBox(order.station);
+  const box = DESK_KIT;
   const hole = (order.crate ?? order.code).toUpperCase();
   const past = (s: HandoverStep) => STEP_ORDER.indexOf(step) > STEP_ORDER.indexOf(s);
-  /** "Then the kit stack and the runner's QR." with only the scans this order needs. */
-  const rest = [need > 0 ? `the kit stack ${box}` : null, "the runner's QR"].filter(Boolean);
+  /** "Then the kit QR and the runner's QR." with only the scans this order needs. */
+  const rest = [need > 0 ? `the kit QR ${box}` : null, "the runner's QR"].filter(Boolean);
   const thenText = `Then ${rest.length > 1 ? `${rest.slice(0, -1).join(", ")} and ${rest[rest.length - 1]}` : rest[0]}.`;
   // The real code this scan wants: the practice run's Pretend scan scans the practice code that stands for it.
   const expected =
@@ -752,14 +743,14 @@ export function HandoverModal({
         const n = bags + 1;
         setBags(n);
         if (n >= need) setStep("runner");
-        setAlert({ tone: "done", title: `Bag ${n} of ${need} ✓`, text: n >= need ? "Now scan the runner's QR." : undefined });
+        setAlert({ tone: "done", title: `Kit ${n} of ${need} ✓`, text: n >= need ? "Now scan the runner's QR." : undefined });
         return true;
       }
-      if (codeKind(v) === "desk_stack") return wrong(`Wrong kit stack: ${v}`, `Kits for desk ${order.station} come from ${box}.`);
-      return wrong(`Scan the kit stack ${box}`, `Once for each kit: ${need - bags} to go.`);
+      if (codeKind(v) === "desk_stack") return wrong(`${v} is an old kit stack label`, `Scan the kit QR ${box} instead: once for each kit.`);
+      return wrong(`Scan the kit QR ${box}`, `Once for each kit: ${need - bags} to go.`);
     }
     // step === "runner"
-    if (v === box) return wrong(`All ${need} bag${need === 1 ? "" : "s"} already scanned`, "Now scan the runner's QR.");
+    if (v === box) return wrong(`All ${need} kit${need === 1 ? "" : "s"} already scanned`, "Now scan the runner's QR.");
     const match = order.runners.some((r) => r.registrationCode?.toUpperCase() === v || r.bookingCode?.toUpperCase() === v);
     if (!match) return wrong(`Not a runner of ${order.code}: ${v}`, "Scan the QR on the runner's ticket (or their booking).");
     // The server call runs after the pop-up closes; a refusal there plays the low tone in handOver (plan choice J).
@@ -770,12 +761,12 @@ export function HandoverModal({
   const steps: { key: HandoverStep; label: string; done: boolean }[] = [
     { key: "hole", label: `Scan pigeonhole ${hole}`, done: past("hole") },
     ...(need > 0
-      ? [{ key: "bags" as const, label: `Scan kit stack ${box} for each kit (${Math.min(bags, need)} of ${need})`, done: past("bags") }]
+      ? [{ key: "bags" as const, label: `Scan the kit QR ${box} for each kit (${Math.min(bags, need)} of ${need})`, done: past("bags") }]
       : []),
     { key: "runner", label: "Scan the runner's QR to hand over", done: false },
   ];
   const prompt = steps.find((s) => s.key === step)?.label ?? "";
-  const takeFrom = need > 0 ? `${need} kit bag${need === 1 ? "" : "s"} from ${box}` : "No kit bag";
+  const takeFrom = need > 0 ? `Give ${need} kit${need === 1 ? "" : "s"}` : "No kit";
 
   return (
     <Modal

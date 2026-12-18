@@ -61,7 +61,7 @@ export const DESK_SCRIPT: Script<DeskRun> = {
   outline: [
     "Scan her pass and start her order",
     "Wait while a picker fills the pigeonhole",
-    "Hand over: pigeonhole, kit stack, her pass",
+    "Hand over: pigeonhole, kit QR, her pass",
   ],
   sheetLine: "Scan the codes on the practice sheet with the camera, as on the day. No sheet? Tap Pretend scan.",
   initial: { selected: [], holeScanned: false },
@@ -181,9 +181,9 @@ export const DESK_SCRIPT: Script<DeskRun> = {
     {
       say: (s) =>
         s.holeScanned
-          ? "Take one kit bag and scan kit stack B-0; last, scan Asha's pass"
-          : "Scan pigeonhole B-4, then the kit stack, then Asha's pass",
-      why: () => "The count of bags at your desk drops by one. Her pass proves the kit goes to the right runner.",
+          ? "Take one kit and scan the kit QR DESK-KIT; last, scan Asha's pass"
+          : "Scan pigeonhole B-4, then the kit QR, then Asha's pass",
+      why: () => "One scan of the kit QR for each kit you give. Her pass proves the kit goes to the right runner.",
       render: (ctx) => (
         <DeskFrame stage="ready" now={<DeskNow ready={[READY_ORDER]} now={READY_AT} onOpen={() => undefined} scan={null} />}>
           <HandoverModal
@@ -205,7 +205,7 @@ export const DESK_SCRIPT: Script<DeskRun> = {
       why: () => "One more card, then you're done.",
       render: () => (
         <DeskFrame stage="none" now={null}>
-          <ResultBanner banner={{ tone: "done", title: "Handed over K-0417", text: "Pigeonhole B-4 is free · 1 bag from B-0" }} />
+          <ResultBanner banner={{ tone: "done", title: "Handed over K-0417", text: "Pigeonhole B-4 is free · 1 kit" }} />
           <Card title="When it doesn't go like this">
             <ul className="flex list-disc flex-col gap-1.5 pl-5 text-14 text-ink">
               <li>

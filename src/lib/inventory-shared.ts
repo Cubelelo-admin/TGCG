@@ -38,8 +38,8 @@ export function boxWhat(item: string, size: string | null, qty: number): string 
   return `${qty} × ${name}${size ? ` ${size}` : ""}`;
 }
 
-/** kit_print_jobs.kind. order_box and manifest print since 0047 (corporate packing). */
-export type PrintKind = "stock_box" | "location" | "zone" | "bib_folder" | "bib_box" | "order_box" | "manifest";
+/** kit_print_jobs.kind. order_box and manifest print since 0047 (corporate packing); kit_qr (DESK-KIT) since 0079. */
+export type PrintKind = "stock_box" | "location" | "zone" | "bib_folder" | "bib_box" | "order_box" | "manifest" | "kit_qr";
 export type PrintJobState = "waiting" | "printing" | "printed";
 
 export const PRINT_KIND_NAME: Record<PrintKind, string> = {
@@ -50,6 +50,7 @@ export const PRINT_KIND_NAME: Record<PrintKind, string> = {
   bib_box: "BIB box",
   order_box: "Order box",
   manifest: "Manifest",
+  kit_qr: "Kit QR",
 };
 
 /** Station names: kit_print_stations.name. */

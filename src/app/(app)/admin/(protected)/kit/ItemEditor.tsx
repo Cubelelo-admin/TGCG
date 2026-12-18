@@ -205,7 +205,8 @@ export default function ItemEditor({
     const tsFree = (s: string) =>
       liveFree(stock ? (stock.tshirt[s]?.free ?? 0) : undefined, items.tshirt[s] ?? 0, was ? (was.tshirt[s] ?? 0) : undefined);
     const others = [
-      ...(child ? [] : [{ key: "bags" as const, label: "Kit", max: MAX_BAGS, free: stock?.kit.free }]),
+      // 0079: kits are not counted (no desk stacks), so no "free" count for them.
+      ...(child ? [] : [{ key: "bags" as const, label: "Kit", max: MAX_BAGS, free: undefined }]),
       { key: "superhero" as const, label: "SUPERHERO BIB", max: MAX_HEROES, free: stock?.superhero.free },
     ].map((o) => ({ ...o, left: liveFree(o.free, items[o.key] ?? 0, was ? (was[o.key] ?? 0) : undefined) }));
     const showBib = !child && (r.usualBib ?? items.bib) === 1;

@@ -9,6 +9,7 @@
  *   BIB box     BIB-1 … BIB-999
  *   zone        ZA-1 (row A)       corporate box  CB-n      manifest  MF-n      PACK
  *   desk stack  A-0                pigeonhole     A-1    (desks of 1-3 letters that look like no other label)
+ *   kit QR      DESK-KIT (0079): the one common QR every desk scans once per kit at handover; the A-0 stacks went
  * A location is any code in kit_locations (TSHIRT, BIB…): it has no shape of its own.
  */
 export type CodeKind =
@@ -148,7 +149,12 @@ export const locationFixed = (code: string) =>
 
 /** The T-shirt box on the expo floor for a size: T-M. */
 export const floorTee = (size: string) => `T-${size.trim().toUpperCase()}`;
-/** A desk's kit stack: A-0. */
+/**
+ * The common kit QR (0079): every desk keeps a copy and scans it once per kit at handover. Same as kit_kit_qr. Not KIT,
+ * which is the kit store's location label.
+ */
+export const DESK_KIT = "DESK-KIT";
+/** A desk's kit stack: A-0. Gone in 0079 (DESK_KIT): an old A-0 label is refused at handover. */
 export const deskStack = (station: string) => `${station.trim().toUpperCase()}-0`;
 /** The desk a pigeonhole or kit stack belongs to: "A" for A-3 or A-0. */
 export const deskOf = (code: string) => /^([A-Z]{1,3})-\d+$/.exec(normCode(code))?.[1] ?? null;

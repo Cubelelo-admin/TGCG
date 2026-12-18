@@ -15,8 +15,8 @@ export const PRETEND = {
   /** The pretend order's pigeonhole, at desk B. */
   hole: "B-4",
   desk: "B",
-  /** Desk B's kit stack (deskStack("B")). */
-  bagBox: "B-0",
+  /** The desks' common kit QR (DESK_KIT, 0079; desk B's kit stack B-0 before). */
+  kitQr: "DESK-KIT",
   /** The QR every size M shirt carries in the run. */
   shirt: "SHIRT-M",
   /** The BIB file of BIB 10234 (pretend: since 0065 a file holds what its fill says). */
@@ -82,12 +82,23 @@ export const PRACTICE_CODES: readonly PracticeCode[] = [
     sheet: ["desk"],
   },
   {
+    // A practice sheet printed before 0079 still has the kit stack B-0: it scans as the kit QR. Printed on no page.
     code: "PRACTICE-B-0",
-    stands: PRETEND.bagBox,
-    kind: "Kit stack",
-    name: "B-0",
-    use: "Desk: one scan per bag handed over.",
-    pretendLabel: "kit stack B-0",
+    stands: PRETEND.kitQr,
+    kind: "Kit QR",
+    name: "DESK-KIT",
+    use: "Desk: one scan per kit handed over.",
+    pretendLabel: "the kit QR DESK-KIT",
+    wrong: "PRACTICE-TEE-M",
+    sheet: [],
+  },
+  {
+    code: "PRACTICE-DESK-KIT",
+    stands: PRETEND.kitQr,
+    kind: "Kit QR",
+    name: "DESK-KIT",
+    use: "Desk: one scan per kit handed over.",
+    pretendLabel: "the kit QR DESK-KIT",
     wrong: "PRACTICE-TEE-M",
     sheet: ["desk"],
   },

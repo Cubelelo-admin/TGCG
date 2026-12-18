@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BarChart, Card, CHART_CATEGORICAL, EmptyState, Icon, KpiCard, StatusPill, type BarDatum } from "@/components/ds";
+import { BarChart, Card, CHART_CATEGORICAL, EmptyState, Icon, KpiCard, type BarDatum } from "@/components/ds";
 import type { ExpoDeskRow, ExpoOverview } from "@/lib/expo-page";
 import { PlainTable, TD } from "../inventory/ui";
 
@@ -174,7 +174,7 @@ function Desks({ desks, holesPerDesk, avg }: { desks: ExpoDeskRow[]; holesPerDes
   return (
     <Card title="Desks" actions={setUp}>
       <PlainTable
-        head={["Desk", "Volunteers on", "Pigeonholes in use", "Being picked", "Ready", "Handed over today", "Pass to handover", "Kit stack"]}
+        head={["Desk", "Volunteers on", "Pigeonholes in use", "Being picked", "Ready", "Handed over today", "Pass to handover"]}
         right={[2, 3, 4, 5, 6]}
         min={820}
       >
@@ -199,17 +199,6 @@ function Desks({ desks, holesPerDesk, avg }: { desks: ExpoDeskRow[]; holesPerDes
               <td className={R}>{n(d.ready)}</td>
               <td className={R}>{n(d.handedToday)}</td>
               <td className={R}>{mins(d.avgToHandoverMin)}</td>
-              <td className={TD}>
-                {d.bagBox === null ? (
-                  <span className="text-ink-muted">—</span>
-                ) : d.bagBox.low ? (
-                  <StatusPill tone="warning">
-                    {d.bagBox.code} · {d.bagBox.count} of {d.bagBox.cap} · low
-                  </StatusPill>
-                ) : (
-                  `${d.bagBox.code} · ${d.bagBox.count} of ${d.bagBox.cap}`
-                )}
-              </td>
             </tr>
           );
         })}
@@ -225,7 +214,6 @@ function Desks({ desks, holesPerDesk, avg }: { desks: ExpoDeskRow[]; holesPerDes
           <td className={R}>{n(total.ready)}</td>
           <td className={`${R} font-semibold`}>{n(total.handed)}</td>
           <td className={R}>{mins(avg)}</td>
-          <td className={TD} />
         </tr>
       </PlainTable>
     </Card>
