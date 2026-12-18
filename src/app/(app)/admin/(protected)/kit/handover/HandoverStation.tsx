@@ -5,7 +5,7 @@ import { postKit, type Banner } from "../ScanInput";
 import { chime, useLatestReply, usePoll, type ScanVerdict } from "../expo-client";
 import type { HandoverOrderRow, HandoverOrderView } from "@/lib/corporate-shared";
 import { handoverApi } from "./handover-api";
-import { HandoverDone, HandoverList, HandoverOrderCard, partProgress, type PartAsk } from "./HandoverViews";
+import { boxOfScan, HandoverDone, HandoverList, HandoverOrderCard, partProgress, type PartAsk } from "./HandoverViews";
 import ReceiverCheck, { type ReceiverCheckState } from "./ReceiverCheck";
 import type { ShortInput } from "./ShortForm";
 
@@ -160,14 +160,22 @@ export default function HandoverStation({ eventId, canSkipScan = false }: { even
 
   /** One box scanned out: true = counted (beep), false = refused (low tone). */
   function scanOut(raw: string): ScanVerdict {
-    const code = raw.trim().toUpperCase();
-    if (!code || !order) return;
+    const value = raw.trim().toUpperCase();
+    if (!value || !order) return;
+    // 18 Dec: the box label or its manifest, whichever is easier to reach.
+    const box = boxOfScan(order, value);
+    if ("refuse" in box) {
+      setBanner({ ok: false, text: box.refuse });
+      return false;
+    }
+    const code = box.code;
+    const named = box.manifest ? `${code} (manifest ${box.manifest})` : code;
     if (!partCodes.includes(code)) {
-      setBanner({ ok: false, text: `${code} isn't waiting for this handover` });
+      setBanner({ ok: false, text: `${named} isn't waiting for this handover` });
       return false;
     }
     if (scannedNow.includes(code)) {
-      setBanner({ ok: false, text: `${code} already scanned` });
+      setBanner({ ok: false, text: `${named} already scanned` });
       return false;
     }
     const next = [...scannedNow, code];
@@ -175,7 +183,7 @@ export default function HandoverStation({ eventId, canSkipScan = false }: { even
     if (openRef.current) writeScans(openRef.current, next);
     setBanner({
       ok: true,
-      text: `${next.length} of ${partCodes.length} boxes scanned out`,
+      text: `${box.manifest ? `${named}: ` : ""}${next.length} of ${partCodes.length} boxes scanned out`,
     });
     return true;
   }

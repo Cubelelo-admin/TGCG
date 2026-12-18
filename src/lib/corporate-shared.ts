@@ -343,7 +343,16 @@ export interface HandoverOrderView {
   /** The company's authorised receivers (0042): never the full mobile at the desk. */
   receivers: { id: string; name: string; mobileLast4: string }[];
   /** The boxes of this part: every box waiting in a zone. */
-  part: { code: string; no: number; zone: string | null; lines: HandoverLine[] }[];
+  part: {
+    code: string;
+    no: number;
+    zone: string | null;
+    lines: HandoverLine[];
+    /** 18 Dec: the box's newest manifest (MF-…): scanning it counts as scanning the box. */
+    manifest?: string | null;
+    /** Its older manifests (the box was reopened or corrected): refused, naming the newest. */
+    oldManifests?: string[];
+  }[];
   /** A row per item, and per size for T-shirts. toCome = due − handed over before − in this part, never below 0. */
   totals: { item: CorpItem; size: string | null; due: number; handedBefore: number; inPart: number; toCome: number; separately?: boolean }[];
   /** Items of tasks not done yet, in item order. */

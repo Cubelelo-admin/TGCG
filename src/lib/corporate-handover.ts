@@ -147,6 +147,7 @@ export function boxLines(lines: LineRow[]): HandoverLine[] {
   return bibAt < 0 ? [...rest, ...joined] : [...rest.slice(0, bibAt), ...joined, ...rest.slice(bibAt)];
 }
 
+type ManifestRow = { code: string; box_id: string; current: boolean; no: number };
 type LineRow = { box_id: string; item: CorpItem; size: string | null; qty: number; bib_from: number | null; bib_to: number | null };
 
 /** One order at the desk (choice E): the part's boxes with their lines, the totals, shorts and parts before. */
@@ -157,8 +158,9 @@ export async function loadHandoverOrder(eventId: string, orderId: string): Promi
   const supabase = createServiceClient();
   const boxes = data.boxes;
   const boxIds = boxes.map((b) => b.id);
+  const stagedIds = boxes.filter((b) => b.status === "staged").map((b) => b.id);
 
-  const [lines, needs, receivers, handovers, shorts] = await Promise.all([
+  const [lines, needs, receivers, handovers, shorts, manifests] = await Promise.all([
     boxIds.length === 0
       ? Promise.resolve([] as LineRow[])
       : allRows<LineRow>("handover lines", (from, to) =>
@@ -177,6 +179,12 @@ export async function loadHandoverOrder(eventId: string, orderId: string): Promi
         .range(from, to)
     ),
     loadCorpShorts([order.id]),
+    // 18 Dec: a box's manifest (MF-…) stands for the box at the scan, as at the drop (0074).
+    stagedIds.length === 0
+      ? Promise.resolve([] as ManifestRow[])
+      : allRows<ManifestRow>("handover manifests", (from, to) =>
+          supabase.from("kit_manifests").select("code, box_id, current, no").in("box_id", stagedIds).order("no").range(from, to)
+        ),
   ]);
   quiet(receivers.error, "handover receivers");
 
@@ -189,6 +197,8 @@ export async function loadHandoverOrder(eventId: string, orderId: string): Promi
       no: b.box_no,
       zone: b.zone_id ? (data.zoneCode.get(b.zone_id) ?? null) : null,
       lines: boxLines(lines.filter((l) => l.box_id === b.id)),
+      manifest: manifests.find((m) => m.box_id === b.id && m.current)?.code ?? null,
+      oldManifests: manifests.filter((m) => m.box_id === b.id && !m.current).map((m) => m.code),
     }));
 
   // Totals per item, and per size for T-shirts; BIB as one row.

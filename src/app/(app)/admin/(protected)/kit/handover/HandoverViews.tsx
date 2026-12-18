@@ -80,6 +80,20 @@ export function partProgress(order: HandoverOrderView | null, scanned: string[])
   return { partCodes, scannedNow, allScanned, pct };
 }
 
+/** 18 Dec: what a scan at step 1 stands for: a box label, or the box's newest manifest (as at the drop, 0074). */
+export function boxOfScan(order: HandoverOrderView, code: string): { code: string; manifest?: string } | { refuse: string } {
+  if (!/^MF-[1-9]\d*$/.test(code)) return { code };
+  const box = order.part.find((b) => b.manifest === code);
+  if (box) return { code: box.code, manifest: code };
+  const old = order.part.find((b) => b.oldManifests?.includes(code));
+  if (old) {
+    return {
+      refuse: `${code} is an old manifest of ${old.code}: scan ${old.manifest ? `${old.manifest} or ` : ""}the box label ${old.code}`,
+    };
+  }
+  return { refuse: `${code} isn't the manifest of a box waiting for this handover` };
+}
+
 /** The server's part question: items are still to come; hand over the boxes in the zones now? */
 export type PartAsk = { staged: number; text: string };
 
@@ -401,7 +415,7 @@ export function HandoverOrderCard({
                   </p>
                   <ScanInput
                     big
-                    label="Scan each box label (CB-…)"
+                    label="Scan each box label or manifest (CB-… or MF-…)"
                     onScan={onScan}
                     disabled={busy}
                     practice={practice}
