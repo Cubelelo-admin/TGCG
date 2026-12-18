@@ -138,7 +138,7 @@ table { border-collapse: collapse; width: 100%; }
 .legend span { display: flex; align-items: center; gap: 2mm; }
 .ln { width: 9mm; height: 1.4mm; border-radius: 1mm; display: inline-block; }
 .ln.a { background: var(--brand); }
-.ln.b { background: repeating-linear-gradient(90deg, #ef8a1f 0 2.4mm, transparent 2.4mm 3.6mm); }
+.ln.b { background: repeating-linear-gradient(90deg, #eb1e24 0 2.4mm, transparent 2.4mm 3.6mm); }
 .pin { display: inline-grid; place-items: center; width: 5.2mm; height: 5.2mm; border-radius: 50%; color: #fff; font-style: normal; font-size: 7.5pt; font-weight: 800; }
 .pin.r { background: var(--red); } .pin.w { background: #1f8fb3; } .pin.k { background: #fff; color: var(--brand); border: 1.2px solid var(--brand); }
 .course-notes { list-style: none; padding: 0; margin: 0 0 3mm; font-size: 8.7pt; display: grid; gap: 2mm; }

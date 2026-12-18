@@ -53,6 +53,7 @@ export const raipur: EventConfig = {
     register: "https://tgcg.run/register",
     policies: "/policies",
     raceInfoPdf: "https://tgcg.run/api/assets/race-information",
+    raceReadyPdf: "/events/raipur/race-ready-raipur-2026.pdf",
     hotelsMap: "https://maps.app.goo.gl/DqvNrUkrCBEdKjzy9",
     bibVenueMap: "https://maps.app.goo.gl/yWgNTQfqKScXoh917",
     photos: "https://wedding-gatha.samaro.ai/tgcg/gallery/media/my-photos",
@@ -110,7 +111,7 @@ export const raipur: EventConfig = {
       gpx: "/events/raipur/course-map/gpx/42KM Marathon.gpx",
       courseNote: "42 KM runners will run the 21.1 KM loop twice (2 × 21.1 KM)",
       courseNoteHi: "42 KM धावक 21.1 KM का लूप दो बार दौड़ेंगे (2 × 21.1 KM)",
-      color: "#d93a3a",
+      color: "#f6c71b",
       motto: "Run the Extraordinary",
       waMeasured: true,
     },
@@ -132,7 +133,7 @@ export const raipur: EventConfig = {
       gpx: "/events/raipur/course-map/gpx/21KM Half Marathon.gpx",
       courseNote: "21.1 KM runners will take a U-turn at the 10.54 KM mark",
       courseNoteHi: "21.1 KM धावक 10.54 KM मार्क से U-टर्न लेंगे",
-      color: "#1f8fb3",
+      color: "#02bff1",
       motto: "Strong Steps, Brighter Tomorrows",
       waMeasured: true,
     },
@@ -154,7 +155,7 @@ export const raipur: EventConfig = {
       gpx: "/events/raipur/course-map/gpx/10KM Beginers Delight.gpx",
       courseNote: "10 KM runners will take a U-turn at the 5 KM mark",
       courseNoteHi: "10 KM धावक 5 KM मार्क से U-टर्न लेंगे",
-      color: "#2e9a4c",
+      color: "#00914c",
       motto: "Start Today, Go Further",
       waMeasured: true,
     },
@@ -176,7 +177,7 @@ export const raipur: EventConfig = {
       gpx: "/events/raipur/course-map/gpx/6KM Dream Run.gpx",
       courseNote: "6 KM runners will take a U-turn at the 3 KM mark",
       courseNoteHi: "6 KM धावक 3 KM मार्क से U-टर्न लेंगे",
-      color: "#ef8a1f",
+      color: "#eb1e24",
       motto: "Run, Feel Good",
     },
   ],
@@ -205,7 +206,7 @@ export const raipur: EventConfig = {
     races: [
       {
         name: "42 KM Marathon",
-        color: "#d93a3a",
+        color: "#f6c71b",
         ranks: [
           [50000, 20000, 15000],
           [20000, 15000, 10000],
@@ -214,7 +215,7 @@ export const raipur: EventConfig = {
       },
       {
         name: "21 KM Half Marathon",
-        color: "#1f8fb3",
+        color: "#02bff1",
         ranks: [
           [25000, 10000, 8000],
           [15000, 9000, 7000],
@@ -223,7 +224,7 @@ export const raipur: EventConfig = {
       },
       {
         name: "10 KM",
-        color: "#2e9a4c",
+        color: "#00914c",
         ranks: [
           [15000, 9000, 7000],
           [11000, 7000, 6000],
@@ -250,6 +251,47 @@ export const raipur: EventConfig = {
   },
   raceDay: {
     courseVideo: "InNi0dAfr40", // course guide (the user's link, 13 Dec 2026)
+    // Event programme (user, 18–19 Dec 2026), merged by time with the race timings in the whole-morning timeline.
+    // Items with a thumb show as picture cards. Kola Bari thumbnail: the YouTube cover, black bars cropped;
+    // HallaWood: their Instagram profile picture, cropped to the logo.
+    programme: [
+      { time: "3:20 AM", title: "Pooja vandan", titleHi: "पूजा वंदन", icon: "🪔" },
+      { time: "7:15 AM", title: "LetsRun team stage address", icon: "🎤" },
+      {
+        time: "7:45 AM",
+        title: "TGCG Social Street starts",
+        icon: "🛍️",
+        link: { href: "/race-ready#carnival", label: "Stalls" },
+      },
+      {
+        time: "8:00 AM",
+        end: "8:15 AM",
+        kicker: "🎭 Special stage presentation · विशेष मंच प्रस्तुति",
+        title: "Kola Bari",
+        titleHi: "कोला बारी",
+        tagline: "छत्तीसगढ़ के माटी, संस्कृति और स्वाद के रंग",
+        by: "Dr. Rajju Kumar",
+        text: "A special stage presentation on the land, culture and flavours of Chhattisgarh, to promote tourism in the state.",
+        textHi: "छत्तीसगढ़ की माटी, संस्कृति और स्वाद पर एक विशेष मंच प्रस्तुति।",
+        supportedBy: "Chhattisgarh Tourism",
+        supportedByLogo: "/events/raipur/cg-tourism-logo.webp", // tourism.cgstate.gov.in/images/logo-dark.png
+        thumb: "/events/raipur/kola-bari.webp",
+        video: "42UeHF6zGx8",
+      },
+      { time: "8:00 AM", end: "10:00 AM", title: "Medal distribution", icon: "🏅", place: "Inside the holding area" },
+      { time: "8:15 AM", end: "10:30 AM", title: "DJ fun zone", icon: "🎧", by: "Mr Moin Khan", place: "Run start area" },
+      {
+        time: "8:30 AM",
+        end: "onwards",
+        kicker: "🎶 Live morning concert",
+        title: "HallaWood band",
+        tagline: "9 Musicians. One Mission 💃",
+        place: "Post-run holding area",
+        text: "The Party Mashup out now!",
+        thumb: "/events/raipur/hallawood.webp",
+      },
+      { time: "11:00 AM", title: "Event concludes", icon: "🙏" },
+    ],
     // From the course map (course-map/data/config.js → places)
     parking: ["Car, bike & bus parking next to the Start / Finish at CBD Square"],
     parkingMap: "https://maps.app.goo.gl/Zj2QNejofLHAUkP16",
@@ -419,7 +461,9 @@ export const raipur: EventConfig = {
     ageEligibility: img("age-eligibility.png"),
     // medal: img("medal-photo.jpg"),  // add a real photo of the finisher medal to show it on the home page
     prizeMoney: img("medal.jpg"), // (file is the prize money poster)
-    sponsors: img("sponsors/partners-2026.png"),
+    // "Thank you for the support" posters (user, 19 Dec 2026): wide for screens, tall for phones and the offline PDF
+    sponsors: img("sponsors/thank-you-2026.webp"),
+    sponsorsPortrait: img("sponsors/thank-you-2026-portrait.webp"),
   },
 };
 

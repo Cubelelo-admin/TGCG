@@ -10,7 +10,7 @@ export type Pacer = {
 
 export type Ambassador = { name: string; reel: string; thumb: string };
 
-// Post-run carnival: stalls at the venue, grouped as on the organiser's list (13 Dec 2026).
+// TGCG Social Street (the post-run area, called "Post-run carnival" until 19 Dec 2026): stalls at the venue, grouped as on the organiser's list (13 Dec 2026).
 // Numbers are the stall numbers within each area, as on the layout.
 export type Stall = { n: number; name: string; text: string };
 export type StallGroup = { area: string; areaHi: string; icon: string; title: string; stalls: Stall[] };

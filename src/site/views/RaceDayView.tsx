@@ -6,7 +6,15 @@ import VenueMap, { directionsUrl, hasVenueMap } from "@/site/components/VenueMap
 import BibVenue from "@/site/components/BibVenue";
 import Weather from "@/site/components/Weather";
 import YouTube from "@/site/components/YouTube";
-import { hasNotes, LeaveHomeChecklist, MorningTimeline, NotePoints, WearBring } from "@/site/components/RaceMorning";
+import {
+  EventTimeline,
+  hasEventTimeline,
+  hasNotes,
+  LeaveHomeChecklist,
+  MorningTimeline,
+  NotePoints,
+  WearBring,
+} from "@/site/components/RaceMorning";
 import type { EventConfig } from "@/site/content/types";
 import { waLink } from "@/site/lib/event";
 
@@ -29,6 +37,19 @@ export default function RaceDayView({ e }: { e: EventConfig }) {
           <MorningTimeline e={e} />
         </div>
       </section>
+
+      {/* The whole morning: all races and the stage programme, by time */}
+      {hasEventTimeline(e) && (
+        <section className="section section-tight" id="timeline">
+          <div className="container">
+            <div className="section-head reveal">
+              <p className="eyebrow">Event timeline · पूरी सुबह का कार्यक्रम</p>
+              <h2>The whole morning, in order</h2>
+            </div>
+            <EventTimeline e={e} />
+          </div>
+        </section>
+      )}
 
       {/* Please note (start, punctuality, tracks, rules) */}
       {hasNotes(e) && (

@@ -22,16 +22,16 @@ window.CONFIG = {
   //   cutoff: time limit; endBy: clock time the course closes
   //   track: course name used on race day; categories: "Competitive" (prize money) / "Non-competitive"
   races: [
-    { id: "42k", label: "42K", name: "Marathon",          gpx: "42KM Marathon.gpx",         distance: "42.195 km", color: "#f5c400",
+    { id: "42k", label: "42K", name: "Marathon",          gpx: "42KM Marathon.gpx",         distance: "42.195 km", color: "#f6c71b",
       track: "Track A", categories: ["Competitive", "Non-competitive"],
       assemble: "3:30 AM", warmup: "3:40 AM", start: "4:00 AM", cutoff: "6:30 hrs", endBy: "10:30 AM" },
-    { id: "21k", label: "21K", name: "Half Marathon",     gpx: "21KM Half Marathon.gpx",    distance: "21.09 km",  color: "#1f6fd1",
+    { id: "21k", label: "21K", name: "Half Marathon",     gpx: "21KM Half Marathon.gpx",    distance: "21.09 km",  color: "#02bff1",
       track: "Track A", categories: ["Competitive", "Non-competitive"],
       assemble: "5:00 AM", warmup: "5:10 AM", start: "5:30 AM", cutoff: "3:30 hrs", endBy: "9:00 AM" },
-    { id: "10k", label: "10K", name: "Beginners Delight", gpx: "10KM Beginers Delight.gpx", distance: "10 km",     color: "#22a447",
+    { id: "10k", label: "10K", name: "Beginners Delight", gpx: "10KM Beginers Delight.gpx", distance: "10 km",     color: "#00914c",
       track: "Track A", categories: ["Competitive", "Non-competitive"],
       assemble: "6:00 AM", warmup: "6:10 AM", start: "6:30 AM", cutoff: "2:00 hrs", endBy: "8:30 AM" },
-    { id: "6k",  label: "6K",  name: "Dream Run",         gpx: "6KM Dream Run.gpx",         distance: "6 km",      color: "#e03131",
+    { id: "6k",  label: "6K",  name: "Dream Run",         gpx: "6KM Dream Run.gpx",         distance: "6 km",      color: "#eb1e24",
       track: "Track B", categories: ["Non-competitive"],
       assemble: "6:30 AM", warmup: "6:40 AM", start: "7:30 AM", cutoff: "1:30 hrs", endBy: "9:00 AM" },
   ],

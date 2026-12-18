@@ -4,19 +4,9 @@
 import Link from "next/link";
 import Bi from "@/site/components/Bi";
 import { directionsUrl, hasVenueMap } from "@/site/components/VenueMap";
-import type { EventConfig } from "@/site/content/types";
+import type { EventConfig, ProgrammeItem } from "@/site/content/types";
 import { routeLink } from "@/site/lib/event";
-
-const checklist: { en: string; hi: string }[] = [
-  { en: "Pin your BIB on the front of your T-shirt, fully visible", hi: "BIB को टी-शर्ट के सामने साफ़ दिखने वाली जगह पर लगाएँ" },
-  { en: "Don't fold or bend the timing chip on the BIB", hi: "BIB पर लगी टाइमिंग चिप को मोड़ें नहीं" },
-  { en: "Write your emergency contact on the back of the BIB", hi: "BIB के पीछे आपातकालीन संपर्क नंबर लिखें" },
-  { en: "Reach the venue before your assembly time", hi: "असेंबली समय से पहले स्थल पर पहुँचें" },
-  { en: "Light breakfast 1.5–2 hours before your start", hi: "शुरू होने से 1.5–2 घंटे पहले हल्का नाश्ता करें" },
-  { en: "Wear shoes and clothes you've already trained in", hi: "वही जूते और कपड़े पहनें जिनमें आपने अभ्यास किया है" },
-  { en: "Drink water at the aid stations, even if you aren't thirsty", hi: "प्यास न लगे तब भी पानी स्टेशन पर पानी पिएँ" },
-  { en: "Feeling unwell? Stop and tell the nearest volunteer or medic", hi: "तबीयत ठीक न लगे तो रुकें और नज़दीकी वॉलंटियर/मेडिकल टीम को बताएँ" },
-];
+import { leaveHomeChecklist as checklist } from "@/site/content/checklist";
 
 export const hasTimings = (e: EventConfig) => e.races.some((r) => r.assemble || r.start);
 export const hasNotes = (e: EventConfig) => !!e.raceDay?.points?.length || e.races.some((r) => r.courseNote);
@@ -65,6 +55,142 @@ export function MorningTimeline({ e }: { e: EventConfig }) {
         </article>
       ))}
     </div>
+  );
+}
+
+// "3:30 AM" → minutes after midnight, for ordering the whole-morning timeline
+const toMin = (t: string) => {
+  const m = /^(\d{1,2}):(\d{2})\s*([AP]M)$/i.exec(t.trim());
+  if (!m) return Number.MAX_SAFE_INTEGER;
+  return ((+m[1] % 12) + (m[3].toUpperCase() === "PM" ? 12 : 0)) * 60 + +m[2];
+};
+
+export const hasEventTimeline = (e: EventConfig) => !!e.raceDay?.programme?.length && hasTimings(e);
+
+// "8:15 AM" → "– 8:15 AM"; a word ("onwards") is shown as is
+const endText = (end: string) => (/^\d/.test(end) ? `– ${end}` : end);
+
+/** One programme item that has a picture: a card with the image, kicker, title, presenter, place and sponsor. */
+function ProgrammeCard({ it }: { it: ProgrammeItem }) {
+  const img = (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={it.thumb} alt={`${it.title}${it.by ? ` by ${it.by}` : ""}`} loading="lazy" decoding="async" />
+  );
+  return (
+    <article className="stage-show">
+      {it.video ? (
+        <a
+          href={`https://www.youtube.com/watch?v=${it.video}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="stage-show-thumb"
+          aria-label={`Watch: ${it.title}`}
+        >
+          {img}
+          <span className="stage-show-play">▶ Watch on YouTube</span>
+        </a>
+      ) : (
+        <div className="stage-show-thumb">{img}</div>
+      )}
+      <div className="stage-show-body">
+        {it.kicker && <p className="stage-show-kicker">{it.kicker}</p>}
+        <h3>{it.titleHi ? `${it.titleHi} (${it.title})` : it.title}</h3>
+        {it.tagline && <p className="stage-show-tagline">{it.tagline}</p>}
+        {it.by && <p className="stage-show-by">by {it.by}</p>}
+        {it.place && <p className="stage-show-by">📍 {it.place}</p>}
+        {it.text && (
+          <p>
+            {it.text}
+            {it.textHi && <span className="hi"> {it.textHi}</span>}
+          </p>
+        )}
+        {it.supportedBy && (
+          <p className="stage-show-support">
+            <span>
+              Supported by <strong>{it.supportedBy}</strong>
+            </span>
+            {it.supportedByLogo && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={it.supportedByLogo} alt={`${it.supportedBy} logo`} loading="lazy" decoding="async" />
+            )}
+          </p>
+        )}
+      </div>
+    </article>
+  );
+}
+
+/** The whole morning in one list: every race's assembly, warm-up, flag off and course close, plus the event programme. */
+export function EventTimeline({ e }: { e: EventConfig }) {
+  type Row = { time: string; race?: (typeof e.races)[number]; text: string; start?: boolean };
+  const rows: Row[] = [];
+  for (const r of e.races) {
+    if (r.assemble) rows.push({ time: r.assemble, race: r, text: "assemble at the start area" });
+    if (r.warmup) rows.push({ time: r.warmup, race: r, text: "warm-up Zumba" });
+    if (r.start) rows.push({ time: r.start, race: r, text: "flag off 🏁", start: true });
+    if (r.endBy) rows.push({ time: r.endBy, race: r, text: "course closes" });
+  }
+  const prog = (e.raceDay?.programme ?? []).map((p) => ({ time: p.time, prog: p }));
+  // Stable sort: at the same time, races come first, then the programme in the order it is written
+  const items = [...rows, ...prog].sort((a, b) => toMin(a.time) - toMin(b.time));
+
+  return (
+    <ol className="event-timeline reveal">
+      {items.map((it, i) => {
+        if (!("prog" in it)) {
+          return (
+            <li
+              key={`${it.race?.slug}-${it.text}`}
+              className={it.start ? "event-timeline-start" : undefined}
+              style={{ "--race": it.race?.color } as React.CSSProperties}
+            >
+              <time>{it.time}</time>
+              <span>
+                <b className="event-timeline-race">{it.race?.distance}</b> {it.race?.name}: {it.text}
+                {it.text === "course closes" && it.race?.cutoff ? ` (cut-off ${it.race.cutoff})` : ""}
+              </span>
+            </li>
+          );
+        }
+        const p = it.prog;
+        const time = (
+          <time>
+            {p.time}
+            {p.end && <span>{endText(p.end)}</span>}
+          </time>
+        );
+        if (p.thumb) {
+          return (
+            <li key={`prog-${i}`} className="event-timeline-show">
+              {time}
+              <ProgrammeCard it={p} />
+            </li>
+          );
+        }
+        return (
+          <li key={`prog-${i}`} className="event-timeline-prog">
+            {time}
+            <span>
+              <b className="event-timeline-icon" aria-hidden="true">
+                {p.icon ?? "⭐"}
+              </b>
+              <strong>{p.title}</strong>
+              {p.titleHi && <span className="hi-inline"> · {p.titleHi}</span>}
+              {p.by && <> by {p.by}</>}
+              {p.place && <span className="event-timeline-place"> · 📍 {p.place}</span>}
+              {p.link && (
+                <>
+                  {" "}
+                  <Link href={`${e.basePath}${p.link.href}`} className="link">
+                    {p.link.label} →
+                  </Link>
+                </>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

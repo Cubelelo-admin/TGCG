@@ -2,7 +2,7 @@ import type { PastEdition } from "@/site/content/types";
 import { courseRecords, type CourseRecord } from "@/site/lib/records";
 
 const trim = (t: string) => t.replace(/^00:/, "").replace(/^0(\d:)/, "$1");
-const COLOR: Record<string, string> = { "42K Marathon": "#d93a3a", "21K Half Marathon": "#1f8fb3", "10K": "#2e9a4c", "6K Dream Run": "#ef8a1f" };
+const COLOR: Record<string, string> = { "42K Marathon": "#f6c71b", "21K Half Marathon": "#02bff1", "10K": "#00914c", "6K Dream Run": "#eb1e24" };
 
 function Cell({ label, r }: { label: string; r?: CourseRecord }) {
   return (

@@ -20,13 +20,13 @@ window.CONFIG = {
   // One entry per race. `gpx` must match a file name in /gpx.
   //   All three races are out-and-back on the same road (21K U-turn 10.55 km, 10K at 5 km, 6K at 3 km).
   races: [
-    { id: "21k", label: "21K", name: "Half Marathon",     gpx: "21KM Half Marathon.gpx",     distance: "21.0975 km", color: "#1f6fd1",
+    { id: "21k", label: "21K", name: "Half Marathon",     gpx: "21KM Half Marathon.gpx",     distance: "21.0975 km", color: "#02bff1",
       categories: ["Competitive", "Non-competitive"],
       assemble: "5:30 AM", warmup: "5:40 AM", start: "6:00 AM", cutoff: "3:30 hrs", endBy: "9:30 AM" },
-    { id: "10k", label: "10K", name: "Beginners Delight", gpx: "10KM Beginners Delight.gpx", distance: "10 km",      color: "#22a447",
+    { id: "10k", label: "10K", name: "Beginners Delight", gpx: "10KM Beginners Delight.gpx", distance: "10 km",      color: "#00914c",
       categories: ["Competitive", "Non-competitive"],
       assemble: "6:15 AM", warmup: "6:25 AM", start: "6:45 AM", cutoff: "2:00 hrs", endBy: "8:45 AM" },
-    { id: "6k",  label: "6K",  name: "Dream Run",         gpx: "6KM Dream Run.gpx",          distance: "6 km",       color: "#e03131",
+    { id: "6k",  label: "6K",  name: "Dream Run",         gpx: "6KM Dream Run.gpx",          distance: "6 km",       color: "#eb1e24",
       categories: ["Non-competitive"],
       assemble: "6:30 AM", warmup: "6:40 AM", start: "7:30 AM", cutoff: "1:30 hrs", endBy: "9:00 AM" },
   ],

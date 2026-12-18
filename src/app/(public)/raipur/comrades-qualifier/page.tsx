@@ -171,8 +171,8 @@ export default function ComradesPage() {
               <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`Elevation between ${track.minEle} and ${track.maxEle} metres`}>
                 <defs>
                   <linearGradient id="cqg" x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0" stopColor="#f5c400" stopOpacity="0.55" />
-                    <stop offset="1" stopColor="#f5c400" stopOpacity="0.02" />
+                    <stop offset="0" stopColor="#f6c71b" stopOpacity="0.55" />
+                    <stop offset="1" stopColor="#f6c71b" stopOpacity="0.02" />
                   </linearGradient>
                 </defs>
                 {[chart.lo + 4, track.maxEle].map((e) => (

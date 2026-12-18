@@ -121,13 +121,13 @@ export const raipurRules: EventRules = {
     },
     {
       id: "post-run-carnival",
-      title: "Post-run carnival",
-      titleHi: "रेस के बाद कार्निवल",
+      title: "TGCG Social Street",
+      titleHi: "TGCG सोशल स्ट्रीट (रेस के बाद)",
       items: [
-        "The post-run carnival area at the venue is reserved for BIB holders and people with a pass only.",
-        "Wear your BIB or carry your pass to enter the carnival area. Volunteers and security may ask to see it.",
+        "TGCG Social Street, the post-run area at the venue, is reserved for BIB holders and people with a pass only.",
+        "Wear your BIB or carry your pass to enter TGCG Social Street. Volunteers and security may ask to see it.",
       ],
-      link: { href: "/race-ready#carnival", label: "Carnival stalls" },
+      link: { href: "/race-ready#carnival", label: "Social Street stalls" },
     },
     {
       id: "protests",
