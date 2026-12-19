@@ -9,11 +9,16 @@ import type { DeskLookup, DeskRunner } from "@/lib/expo";
 /** At most this many runners in one order (kit_create_order and the create-order request say the same). */
 export const MAX_RUNNERS = 10;
 
-/** One booking on the card, or one runner with no booking. */
+/** One booking on the card, one POC group, or one runner with no booking. */
 export interface VisitSection {
-  /** "booking:TGCG-G-0012", or "runner:<registration id>" for a runner whose booking has no code (or who has none). */
+  /**
+   * "poc:ZUBBI" for a POC group (lookup.poc), "booking:TGCG-G-0012", or "runner:<registration id>" for a runner whose
+   * booking has no code (or who has none).
+   */
   key: string;
   bookingCode: string | null;
+  /** The POC name when the section is a POC group: every expo runner with that POC, whatever their booking. */
+  poc?: string;
   /** The scanned runner first, then the rest of their booking (deskLookup's order). */
   runners: DeskRunner[];
 }
@@ -35,6 +40,21 @@ export const held = (r: DeskRunner) => r.blocker !== null || r.deskRemarkOpen;
 
 const onCard = (v: Visit, id: string) => v.sections.some((s) => s.runners.some((r) => r.registrationId === id));
 
+/** The section a lookup belongs to: its POC group first, then its booking, else the runner alone. */
+const sectionKey = (l: DeskLookup) =>
+  l.poc
+    ? `poc:${l.poc.toUpperCase()}`
+    : l.bookingCode
+      ? `booking:${l.bookingCode.toUpperCase()}`
+      : `runner:${l.scanned.registrationId}`;
+
+const newSection = (l: DeskLookup): VisitSection => ({
+  key: sectionKey(l),
+  bookingCode: l.bookingCode,
+  ...(l.poc ? { poc: l.poc } : {}),
+  runners: [l.scanned, ...l.group],
+});
+
 export interface ScanResult {
   visit: Visit;
   /** The scanned runner was already on the card (in any section). */
@@ -52,11 +72,11 @@ export function addScan(v: Visit, l: DeskLookup): ScanResult {
   const wasOnCard = onCard(v, id);
   let sections = v.sections;
   if (!wasOnCard) {
-    const key = l.bookingCode ? `booking:${l.bookingCode.toUpperCase()}` : `runner:${id}`;
+    const key = sectionKey(l);
     const same = v.sections.find((s) => s.key === key);
     sections = same
       ? v.sections.map((s) => (s === same ? { ...s, runners: [...s.runners, r] } : s))
-      : [...v.sections, { key, bookingCode: l.bookingCode, runners: [r, ...l.group] }];
+      : [...v.sections, newSection(l)];
   }
   const scanned = v.scanned.includes(id) ? v.scanned : [...v.scanned, id];
   const already = v.selected.includes(id);
@@ -71,10 +91,9 @@ export function addScan(v: Visit, l: DeskLookup): ScanResult {
  * (user's choice, 2026-12-19). A booking already on the card stays as it is.
  */
 export function addBooking(v: Visit, l: DeskLookup): { visit: Visit; wasOnCard: boolean } {
-  const runners = [l.scanned, ...l.group];
-  const key = l.bookingCode ? `booking:${l.bookingCode.toUpperCase()}` : `runner:${l.scanned.registrationId}`;
+  const key = sectionKey(l);
   if (v.sections.some((s) => s.key === key)) return { visit: v, wasOnCard: true };
-  return { visit: { ...v, sections: [...v.sections, { key, bookingCode: l.bookingCode, runners }] }, wasOnCard: false };
+  return { visit: { ...v, sections: [...v.sections, newSection(l)] }, wasOnCard: false };
 }
 
 /** Tick or untick one runner. Ticking stops at MAX_RUNNERS (the same visit comes back unchanged). */
@@ -121,15 +140,23 @@ export function afterCreate(v: Visit, code: string, ordered: string[]): Visit | 
   return { sections, scanned, selected: scanned.filter((id) => left.has(id)).slice(0, MAX_RUNNERS), orders: [...v.orders, code] };
 }
 
+const tickedSections = (v: Visit) => v.sections.filter((s) => s.runners.some((r) => v.selected.includes(r.registrationId)));
+
 /** How many sections have a ticked runner. */
-export const bookingsTicked = (v: Visit) =>
-  v.sections.filter((s) => s.runners.some((r) => v.selected.includes(r.registrationId))).length;
+export const bookingsTicked = (v: Visit) => tickedSections(v).length;
+
+/** "bookings", or "groups" once a POC group is among them (a POC group is many bookings of one). */
+export const groupWord = (n: number, poc: boolean) => (poc ? (n === 1 ? "group" : "groups") : n === 1 ? "booking" : "bookings");
+
+/** A POC group has a ticked runner. */
+export const pocTicked = (v: Visit) => tickedSections(v).some((s) => s.poc);
 
 /** Runners on the card who can still be collected. */
 export const leftToOrder = (v: Visit) => v.sections.reduce((n, s) => n + s.runners.filter((r) => !held(r)).length, 0);
 
 /** "Booking TGCG-G-0012", "Same booking" (a booking with no code), or "No booking · TGCG-0457". */
 export function sectionTitle(s: VisitSection) {
+  if (s.poc) return `POC ${s.poc}`;
   if (s.bookingCode) return `Booking ${s.bookingCode}`;
   if (s.runners.length > 1) return "Same booking";
   const r = s.runners[0];
@@ -144,15 +171,19 @@ export function createLabel(v: Visit) {
   const b = bookingsTicked(v);
   if (n === 0) return "Tick who is collecting now";
   const head = v.orders.length > 0 ? `Create ${ordinal(v.orders.length + 1)} order for` : "Create order for";
-  return `${head} ${n} runner${n === 1 ? "" : "s"}${b > 1 ? ` · ${b} bookings` : ""}`;
+  return `${head} ${n} runner${n === 1 ? "" : "s"}${b > 1 ? ` · ${b} ${groupWord(b, pocTicked(v))}` : ""}`;
 }
 
-/** An order's runners under their booking, in first-seen order; every runner with no booking in one "No booking" group. */
-export function bookingGroups<T extends { bookingCode: string | null }>(runners: T[]) {
-  const groups = new Map<string, { key: string; title: string; runners: T[] }>();
+/**
+ * An order's runners under their POC (when they have one) or else their booking, in first-seen order; every runner with
+ * neither in one "No booking" group.
+ */
+export function bookingGroups<T extends { bookingCode: string | null; pocName?: string | null }>(runners: T[]) {
+  const groups = new Map<string, { key: string; title: string; poc: boolean; runners: T[] }>();
   for (const r of runners) {
-    const k = r.bookingCode?.toUpperCase() ?? "";
-    const g = groups.get(k) ?? { key: k || "none", title: r.bookingCode ? `Booking ${r.bookingCode}` : "No booking", runners: [] };
+    const k = r.pocName ? `poc:${r.pocName.toUpperCase()}` : (r.bookingCode?.toUpperCase() ?? "");
+    const title = r.pocName ? `POC ${r.pocName}` : r.bookingCode ? `Booking ${r.bookingCode}` : "No booking";
+    const g = groups.get(k) ?? { key: k || "none", title, poc: Boolean(r.pocName), runners: [] };
     g.runners.push(r);
     groups.set(k, g);
   }

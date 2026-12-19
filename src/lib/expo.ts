@@ -114,6 +114,12 @@ export interface DeskLookup {
   bookingCode: string | null;
   /** The booking code was scanned, not a runner: the whole booking opens with nobody ticked. */
   viaBooking?: true;
+  /**
+   * The scanned runner's POC name (registrations.poc_name) when other expo runners share it: `group` then lists every
+   * paid non-corporate runner with that POC (each POC runner is usually a booking of one), and the card shows one
+   * "POC <name>" section (2026-12-19).
+   */
+  poc?: string;
 }
 
 type RunnerRow = {
@@ -132,11 +138,12 @@ type RunnerRow = {
   kit_items: unknown;
   special_remark: string | null;
   special_remark_done_at: string | null;
+  poc_name: string | null;
   ticket_categories: { name: string } | null;
   registration_groups: { booking_code: string | null } | null;
 };
 const RUNNER_COLS =
-  "id, full_name, registration_code, bib_number, tshirt_size, kit_channel, group_id, kit_bib, kit_tshirt, kit_bag, desk_remark, desk_remark_done_at, kit_items, special_remark, special_remark_done_at, ticket_categories(name), registration_groups(booking_code)";
+  "id, full_name, registration_code, bib_number, tshirt_size, kit_channel, group_id, kit_bib, kit_tshirt, kit_bag, desk_remark, desk_remark_done_at, kit_items, special_remark, special_remark_done_at, poc_name, ticket_categories(name), registration_groups(booking_code)";
 
 /**
  * Same rule as kit_default_items (0049, choice C; 0051): an expo runner's kit saved by the support desk; otherwise the
@@ -202,6 +209,24 @@ export async function deskLookup(eventId: string, scan: string): Promise<DeskLoo
   }
   if (!row) return null;
 
+  // A POC group (2026-12-19): other paid expo runners with the same POC name, whatever their booking. Corporate POCs
+  // (their kits go via the company rep) never open here. poc_name is normalised (0027), so an exact match is enough.
+  let poc: string | undefined;
+  const pocName = row.poc_name?.trim();
+  if (pocName && row.kit_channel !== "corporate") {
+    const { data } = await base()
+      .eq("poc_name", row.poc_name!)
+      .or("kit_channel.is.null,kit_channel.neq.corporate")
+      .order("full_name")
+      .limit(100);
+    const listed = new Set([row.id, ...members.map((m) => m.id)]);
+    const more = ((data ?? []) as unknown as RunnerRow[]).filter((r) => !listed.has(r.id));
+    if (more.length > 0) {
+      members = [...members, ...more];
+      poc = pocName;
+    }
+  }
+
   const blockers = await orderBlockers([row, ...members]);
   const toRunner = (r: RunnerRow): DeskRunner => ({
     registrationId: r.id,
@@ -223,6 +248,7 @@ export async function deskLookup(eventId: string, scan: string): Promise<DeskLoo
     group: members.map(toRunner),
     bookingCode: row.registration_groups?.booking_code ?? null,
     ...(viaBooking ? { viaBooking: true as const } : {}),
+    ...(poc ? { poc } : {}),
   };
 }
 
@@ -303,6 +329,8 @@ export interface DeskOrder {
     /** The runner's QR (registration code) and their booking's code: either one completes the handover. */
     registrationCode: string | null;
     bookingCode: string | null;
+    /** The runner's POC name (registrations.poc_name): the handover groups by it before the booking. */
+    pocName: string | null;
   }[];
   tasks: { kind: TaskKind; status: TaskStatus }[];
   /** Kit bags handed over from the desk's bag box: the order's bag count (kit_orders.bags_by_runner, 0038). */
@@ -368,11 +396,12 @@ type OrderRunnerRow = {
   bib_number: string | null;
   tshirt_size: string | null;
   registration_code: string | null;
+  poc_name: string | null;
   ticket_categories: { name: string } | null;
   registration_groups: { booking_code: string | null } | null;
 };
 const ORDER_RUNNER_COLS =
-  "full_name, bib_number, tshirt_size, registration_code, ticket_categories(name), registration_groups(booking_code)";
+  "full_name, bib_number, tshirt_size, registration_code, poc_name, ticket_categories(name), registration_groups(booking_code)";
 const ORDER_COLS = `id, code, station, status, created_at, ready_at, fulfilled_at, bags_by_runner, heroes_by_runner, kit_pigeonholes!kit_orders_pigeonhole_id_fkey(label), kit_tasks!kit_tasks_order_id_fkey(kind, status, taken_by), kit_order_lines!kit_order_lines_order_id_fkey(registration_id, status, kind, size, missing_at, registrations(${ORDER_RUNNER_COLS}))`;
 
 /** A line still in the order: live, or a BIB that wasn't found (0082; its runner is still a runner of the order). */
@@ -434,6 +463,7 @@ function toDeskOrder(o: OrderRow, extra: Map<string, OrderRunnerRow>): DeskOrder
       category: r.ticket_categories?.name ?? null,
       registrationCode: r.registration_code,
       bookingCode: r.registration_groups?.booking_code ?? null,
+      pocName: r.poc_name?.trim() || null,
     });
   };
   for (const l of o.kit_order_lines) if (inOrder(l)) add(l.registration_id, l.registrations);

@@ -46,6 +46,7 @@ const ORDER: DeskOrder = {
       category: ASHA.category,
       registrationCode: PRETEND.pass,
       bookingCode: null,
+      pocName: null,
     },
   ],
   tasks: [

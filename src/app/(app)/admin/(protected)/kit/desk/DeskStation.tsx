@@ -14,8 +14,8 @@ import { pretendFor } from "../../../../v/practice/practice-codes";
 import { DESK_KIT, codeKind, normCode } from "@/lib/codes";
 import DeskTag from "../DeskTag";
 import {
-  EMPTY_VISIT, MAX_RUNNERS, addBooking, addScan, afterCreate, bookingGroups, bookingsTicked, createLabel, held, leftToOrder,
-  removeSection, sectionTitle, selectAll, toggle, type Visit,
+  EMPTY_VISIT, MAX_RUNNERS, addBooking, addScan, afterCreate, bookingGroups, bookingsTicked, createLabel, groupWord, held,
+  leftToOrder, pocTicked, removeSection, sectionTitle, selectAll, toggle, type Visit,
 } from "./visit";
 
 const STATION_KEY = "tgcg.desk.station";
@@ -214,15 +214,17 @@ export default function DeskStation({
       return false;
     }
     // A booking code: the whole booking below, nobody ticked (2026-12-19).
+    // A POC group (lookup.poc) opens as "POC <name>" instead (2026-12-19).
+    const n = 1 + res.lookup.group.length;
+    const runnersText = `${n} runner${n === 1 ? "" : "s"}`;
     if (res.lookup.viaBooking) {
-      const code = res.lookup.bookingCode ?? value.toUpperCase();
-      const n = 1 + res.lookup.group.length;
+      const what = res.lookup.poc ? `POC ${res.lookup.poc}` : `Booking ${res.lookup.bookingCode ?? value.toUpperCase()}`;
       const { visit: next, wasOnCard } = addBooking(visit, res.lookup);
       setVisit(next);
       setBanner(
         wasOnCard
-          ? { tone: "note", title: `Booking ${code} is already on the card` }
-          : { tone: "done", title: `Booking ${code} · ${n} runner${n === 1 ? "" : "s"}`, text: "Tick who is collecting now." }
+          ? { tone: "note", title: `${what} is already on the card` }
+          : { tone: "done", title: `${what} · ${runnersText}`, text: "Tick who is collecting now." }
       );
       return true;
     }
@@ -233,6 +235,7 @@ export default function DeskStation({
     // An open desk remark (0051, choice H): the runner goes to the support desk first.
     const { name, blocker, deskRemarkOpen } = res.lookup.scanned;
     const booking = res.lookup.bookingCode;
+    const poc = res.lookup.poc;
     setBanner(
       blocker
         ? { tone: "warn", title: name, text: blocker }
@@ -242,9 +245,11 @@ export default function DeskStation({
             ? { tone: "warn", title: `${name} not ticked`, text: `At most ${MAX_RUNNERS} runners per order. Create this one, then the next.` }
             : wasOnCard
               ? { tone: "note", title: `${name} is already on the card`, text: ticked ? "Ticked." : undefined }
-              : visit.sections.length > 0
-                ? { tone: "done", title: `Added ${name}`, text: booking ? `Booking ${booking}` : "No booking: a section of their own" }
-                : null
+              : poc
+                ? { tone: "done", title: `${visit.sections.length > 0 ? "Added " : ""}POC ${poc} · ${runnersText}`, text: `${name} ticked. Tick who else is collecting now.` }
+                : visit.sections.length > 0
+                  ? { tone: "done", title: `Added ${name}`, text: booking ? `Booking ${booking}` : "No booking: a section of their own" }
+                  : null
     );
     return true;
   }
@@ -254,6 +259,7 @@ export default function DeskStation({
     if (!station || visit.selected.length === 0) return false;
     const ids = visit.selected;
     const bookings = bookingsTicked(visit);
+    const word = groupWord(bookings, pocTicked(visit));
     setBusy(true);
     const res = await postExpo<{ code?: string; crate?: string; special?: boolean }>({
       action: "create-order",
@@ -273,7 +279,7 @@ export default function DeskStation({
       tone: "done",
       title: `Order ${res.code} → pigeonhole ${res.crate}`,
       text:
-        (bookings > 1 ? `${ids.length} runners · ${bookings} bookings. ` : "") +
+        (bookings > 1 ? `${ids.length} runners · ${bookings} ${word}. ` : "") +
         (res.special
           ? "Ask the runner to wait. A super user does the special task first, then it turns Ready at the top."
           : "Ask the runner to wait; it turns Ready at the top."),
@@ -874,7 +880,7 @@ export function HandoverModal({
       title={`Pigeonhole ${order.crate ?? "—"} · ${order.code}`}
       subtitle={
         isReady
-          ? `${groups.length > 1 ? `${order.runners.length} runners from ${groups.length} bookings. ` : ""}Check the name and BIB with the runner. ${takeFrom}.`
+          ? `${groups.length > 1 ? `${order.runners.length} runners from ${groups.length} ${groupWord(groups.length, groups.some((g) => g.poc))}. ` : ""}Check the name and BIB with the runner. ${takeFrom}.`
           : order.bibMissing.length > 0
             ? `Not ready. ${bibMissingNote(order)}.`
             : order.special
