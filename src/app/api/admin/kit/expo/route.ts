@@ -488,7 +488,7 @@ export async function POST(request: Request) {
 
     case "desk-lookup": {
       const found = await deskLookup(body.eventId, body.code);
-      if (!found) return NextResponse.json({ ok: false, message: `No paid runner for "${body.code}"` });
+      if (!found) return NextResponse.json({ ok: false, message: `No paid runner or booking for "${body.code}"` });
       return NextResponse.json({ ok: true, lookup: found });
     }
 

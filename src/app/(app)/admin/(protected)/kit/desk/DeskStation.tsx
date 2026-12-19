@@ -14,13 +14,14 @@ import { pretendFor } from "../../../../v/practice/practice-codes";
 import { DESK_KIT, codeKind, normCode } from "@/lib/codes";
 import DeskTag from "../DeskTag";
 import {
-  EMPTY_VISIT, MAX_RUNNERS, addScan, afterCreate, bookingGroups, bookingsTicked, createLabel, held, leftToOrder,
+  EMPTY_VISIT, MAX_RUNNERS, addBooking, addScan, afterCreate, bookingGroups, bookingsTicked, createLabel, held, leftToOrder,
   removeSection, sectionTitle, selectAll, toggle, type Visit,
 } from "./visit";
 
 const STATION_KEY = "tgcg.desk.station";
 /**
- * Pigeonhole label (A-1, 0063) or order code (O-0012): the handover path. Anything else is a runner pass / BIB.
+ * Pigeonhole label (A-1, 0063) or order code (O-0012): the handover path. Anything else is a runner pass / BIB or a
+ * booking code (TGCG-G-0001: the whole booking, nobody ticked).
  * Registration and booking codes (TGCG-0001, TGCG-G-0001) and numeric BIBs never match.
  */
 const isHandoverCode = (v: string) => codeKind(v) === "pigeonhole" || /^O-\d+$/i.test(v.trim());
@@ -212,6 +213,19 @@ export default function DeskStation({
       buzz();
       return false;
     }
+    // A booking code: the whole booking below, nobody ticked (2026-12-19).
+    if (res.lookup.viaBooking) {
+      const code = res.lookup.bookingCode ?? value.toUpperCase();
+      const n = 1 + res.lookup.group.length;
+      const { visit: next, wasOnCard } = addBooking(visit, res.lookup);
+      setVisit(next);
+      setBanner(
+        wasOnCard
+          ? { tone: "note", title: `Booking ${code} is already on the card` }
+          : { tone: "done", title: `Booking ${code} · ${n} runner${n === 1 ? "" : "s"}`, text: "Tick who is collecting now." }
+      );
+      return true;
+    }
     // Another pass while the card is open adds its booking below (or ticks a runner already listed).
     const { visit: next, wasOnCard, ticked, full } = addScan(visit, res.lookup);
     setVisit(next);
@@ -335,8 +349,8 @@ export default function DeskStation({
   const openPreview = (o: DeskOrder) => setPreview({ order: o, holeScanned: false });
   const cardOpen = visit.sections.length > 0;
   const scanLabel = cardOpen
-    ? "Scan another pass to add its booking, or a pigeonhole label to hand over"
-    : "Scan runner pass / BIB, or a pigeonhole label to hand over";
+    ? "Scan another pass or booking code to add it, or a pigeonhole label to hand over"
+    : "Scan runner pass / BIB / booking code, or a pigeonhole label to hand over";
   // The status line (docs/volunteer-now-card-design.md 3, Desk): under the Now card once a desk is chosen.
   const statusLine = (
     <div className="flex flex-wrap items-center gap-3">

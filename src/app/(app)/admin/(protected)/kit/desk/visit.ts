@@ -66,6 +66,17 @@ export function addScan(v: Visit, l: DeskLookup): ScanResult {
   return { visit: { ...v, sections, scanned, selected }, wasOnCard, ticked, full };
 }
 
+/**
+ * A booking code scanned at the desk (lookup.viaBooking): the whole booking as a new section with nobody ticked
+ * (user's choice, 2026-12-19). A booking already on the card stays as it is.
+ */
+export function addBooking(v: Visit, l: DeskLookup): { visit: Visit; wasOnCard: boolean } {
+  const runners = [l.scanned, ...l.group];
+  const key = l.bookingCode ? `booking:${l.bookingCode.toUpperCase()}` : `runner:${l.scanned.registrationId}`;
+  if (v.sections.some((s) => s.key === key)) return { visit: v, wasOnCard: true };
+  return { visit: { ...v, sections: [...v.sections, { key, bookingCode: l.bookingCode, runners }] }, wasOnCard: false };
+}
+
 /** Tick or untick one runner. Ticking stops at MAX_RUNNERS (the same visit comes back unchanged). */
 export function toggle(v: Visit, id: string, on: boolean): Visit {
   if (!on) return { ...v, selected: v.selected.filter((x) => x !== id) };
@@ -131,6 +142,7 @@ const ordinal = (n: number) => (n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`);
 export function createLabel(v: Visit) {
   const n = v.selected.length;
   const b = bookingsTicked(v);
+  if (n === 0) return "Tick who is collecting now";
   const head = v.orders.length > 0 ? `Create ${ordinal(v.orders.length + 1)} order for` : "Create order for";
   return `${head} ${n} runner${n === 1 ? "" : "s"}${b > 1 ? ` · ${b} bookings` : ""}`;
 }

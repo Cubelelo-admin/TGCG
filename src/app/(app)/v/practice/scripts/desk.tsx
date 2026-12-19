@@ -15,7 +15,7 @@ import { ASHA, LOOKUP, READY_ORDER } from "./data";
 
 type DeskRun = { visit: Visit; holeScanned: boolean };
 
-const SCAN_LABEL = "Scan runner pass / BIB, or a pigeonhole label to hand over";
+const SCAN_LABEL = "Scan runner pass / BIB / booking code, or a pigeonhole label to hand over";
 const ORDER_MADE = { tone: "done" as const, title: "Order K-0417 → pigeonhole B-4", text: "Ask the runner to wait; it turns Ready at the top." };
 
 /** The desk as on the station: the Now card (DeskNow or the New order), then Being picked. */

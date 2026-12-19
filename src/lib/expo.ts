@@ -107,11 +107,13 @@ export interface DeskRunner {
 }
 
 export interface DeskLookup {
-  /** The runner whose pass/BIB was scanned. */
+  /** The runner whose pass/BIB was scanned; for a booking code, the booking's first paid runner by name. */
   scanned: DeskRunner;
   /** Other paid runners in the same booking, scanned runner excluded. */
   group: DeskRunner[];
   bookingCode: string | null;
+  /** The booking code was scanned, not a runner: the whole booking opens with nobody ticked. */
+  viaBooking?: true;
 }
 
 type RunnerRow = {
@@ -163,7 +165,10 @@ export function defaultItems(r: {
 
 const hasText = (s: string | null | undefined) => Boolean(s && s.trim());
 
-/** Pass (registration code) or BIB → that runner plus the rest of their paid booking. */
+/**
+ * Pass (registration code) or BIB → that runner plus the rest of their paid booking. A booking code (TGCG-G-0099) →
+ * the booking's paid runners, by name, marked viaBooking (the desk ticks nobody).
+ */
 export async function deskLookup(eventId: string, scan: string): Promise<DeskLookup | null> {
   const supabase = createServiceClient();
   const term = scan.trim();
@@ -171,15 +176,31 @@ export async function deskLookup(eventId: string, scan: string): Promise<DeskLoo
 
   const base = () => supabase.from("registrations").select(RUNNER_COLS).eq("event_id", eventId).eq("payment_status", "paid");
   const byCode = await base().ilike("registration_code", term).maybeSingle();
-  const row = (byCode.data ??
+  let row = (byCode.data ??
     (await base().eq("bib_number", term).neq("bib_number", "SUPERHERO").maybeSingle()).data) as RunnerRow | null;
-  if (!row) return null;
 
   let members: RunnerRow[] = [];
-  if (row.group_id) {
+  let viaBooking = false;
+  if (row?.group_id) {
     const { data } = await base().eq("group_id", row.group_id).neq("id", row.id).order("full_name").limit(60);
     members = (data ?? []) as unknown as RunnerRow[];
+  } else if (!row) {
+    // Not a runner: a booking code? Exact match (ilike with no wildcard: _ and % can't appear in a booking code).
+    if (/[%_]/.test(term)) return null;
+    const { data: group } = await supabase
+      .from("registration_groups")
+      .select("id")
+      .eq("event_id", eventId)
+      .ilike("booking_code", term)
+      .maybeSingle();
+    if (!group) return null;
+    const { data } = await base().eq("group_id", group.id).order("full_name").limit(60);
+    const all = (data ?? []) as unknown as RunnerRow[];
+    if (all.length === 0) return null;
+    [row, ...members] = all;
+    viaBooking = true;
   }
+  if (!row) return null;
 
   const blockers = await orderBlockers([row, ...members]);
   const toRunner = (r: RunnerRow): DeskRunner => ({
@@ -201,6 +222,7 @@ export async function deskLookup(eventId: string, scan: string): Promise<DeskLoo
     scanned: toRunner(row),
     group: members.map(toRunner),
     bookingCode: row.registration_groups?.booking_code ?? null,
+    ...(viaBooking ? { viaBooking: true as const } : {}),
   };
 }
 
