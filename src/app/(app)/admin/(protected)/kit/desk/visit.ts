@@ -31,9 +31,18 @@ export interface Visit {
   scanned: string[];
   /** Order codes already made in this visit: the next button says "2nd order". */
   orders: string[];
+  /** The codes scanned or typed in this visit (pass, BIB, booking), as scanned: kept in the order's log line (2026-12-19). */
+  codes: string[];
 }
 
-export const EMPTY_VISIT: Visit = { sections: [], selected: [], scanned: [], orders: [] };
+export const EMPTY_VISIT: Visit = { sections: [], selected: [], scanned: [], orders: [], codes: [] };
+
+/** Remember one code that was found (upper case, each once, at most 20). */
+export function withCode(v: Visit, code: string): Visit {
+  const c = code.trim().toUpperCase();
+  if (!c || v.codes.includes(c) || v.codes.length >= 20) return v;
+  return { ...v, codes: [...v.codes, c] };
+}
 
 /** Can't go in an order now: a blocker (kit_order_blocker) or an open desk remark (0051, choice H). */
 export const held = (r: DeskRunner) => r.blocker !== null || r.deskRemarkOpen;
@@ -137,7 +146,13 @@ export function afterCreate(v: Visit, code: string, ordered: string[]): Visit | 
   if (sections.length === 0) return null;
   const left = new Set(sections.flatMap((s) => s.runners.filter((r) => !held(r)).map((r) => r.registrationId)));
   const scanned = v.scanned.filter((id) => !done.has(id));
-  return { sections, scanned, selected: scanned.filter((id) => left.has(id)).slice(0, MAX_RUNNERS), orders: [...v.orders, code] };
+  return {
+    sections,
+    scanned,
+    selected: scanned.filter((id) => left.has(id)).slice(0, MAX_RUNNERS),
+    orders: [...v.orders, code],
+    codes: v.codes,
+  };
 }
 
 const tickedSections = (v: Visit) => v.sections.filter((s) => s.runners.some((r) => v.selected.includes(r.registrationId)));

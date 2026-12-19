@@ -96,6 +96,8 @@ const bodySchema = z.discriminatedUnion("action", [
     station,
     registrationIds: z.array(uuid).min(1).max(10),
     items: itemsByRunner.optional(),
+    /** The codes scanned in this visit, added to the order's log line (2026-12-19). */
+    scanned: z.array(code).max(20).optional(),
   }),
   z.object({ action: z.literal("order-preview"), eventId, code }),
   // bagCode / bags / runnerCode: the handover's bag and runner scans (0037); heroCode / heroes: the SUPERHERO BIB code
@@ -506,7 +508,29 @@ export async function POST(request: Request) {
         p_admin: email,
       });
       // 0053 (choice U): a runner sent to the support desk counts on the floor board.
-      const answer = (await sent.clone().json().catch(() => null)) as { result?: string; registrationId?: string } | null;
+      const answer = (await sent.clone().json().catch(() => null)) as
+        | { ok?: boolean; code?: string; result?: string; registrationId?: string }
+        | null;
+      // The order's log line ("O-1131 8 runner(s) → B-1") gets the codes scanned for it: "· scanned TGCG-4119".
+      if (answer?.ok && answer.code && body.scanned?.length) {
+        const { data: line } = await supabase
+          .from("kit_log")
+          .select("id, detail")
+          .eq("event_id", body.eventId)
+          .eq("action", "order")
+          .like("detail", `${answer.code} %`)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (line) {
+          const codes = [...new Set(body.scanned.map((c) => c.toUpperCase()))].join(", ");
+          const { error } = await supabase
+            .from("kit_log")
+            .update({ detail: `${line.detail as string} · scanned ${codes}` })
+            .eq("id", line.id);
+          if (error) console.error("order log scanned codes failed", error);
+        }
+      }
       if (answer?.result === "support" && answer.registrationId) {
         const { data: reg } = await supabase
           .from("registrations")

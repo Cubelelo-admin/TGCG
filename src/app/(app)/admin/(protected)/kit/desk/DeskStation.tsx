@@ -15,7 +15,7 @@ import { DESK_KIT, codeKind, normCode } from "@/lib/codes";
 import DeskTag from "../DeskTag";
 import {
   EMPTY_VISIT, MAX_RUNNERS, addBooking, addScan, afterCreate, bookingGroups, bookingsTicked, createLabel, groupWord, held,
-  leftToOrder, pocTicked, removeSection, sectionTitle, selectAll, toggle, type Visit,
+  leftToOrder, pocTicked, removeSection, sectionTitle, selectAll, toggle, withCode, type Visit,
 } from "./visit";
 
 const STATION_KEY = "tgcg.desk.station";
@@ -220,7 +220,7 @@ export default function DeskStation({
     if (res.lookup.viaBooking) {
       const what = res.lookup.poc ? `POC ${res.lookup.poc}` : `Booking ${res.lookup.bookingCode ?? value.toUpperCase()}`;
       const { visit: next, wasOnCard } = addBooking(visit, res.lookup);
-      setVisit(next);
+      setVisit(withCode(next, value));
       setBanner(
         wasOnCard
           ? { tone: "note", title: `${what} is already on the card` }
@@ -230,7 +230,7 @@ export default function DeskStation({
     }
     // Another pass while the card is open adds its booking below (or ticks a runner already listed).
     const { visit: next, wasOnCard, ticked, full } = addScan(visit, res.lookup);
-    setVisit(next);
+    setVisit(withCode(next, value));
     // A runner who can't be collected now (already collected, in another order, corporate): a warning.
     // An open desk remark (0051, choice H): the runner goes to the support desk first.
     const { name, blocker, deskRemarkOpen } = res.lookup.scanned;
@@ -266,6 +266,7 @@ export default function DeskStation({
       eventId,
       station,
       registrationIds: ids,
+      scanned: visit.codes,
     });
     setBusy(false);
     if (!res.ok) {
