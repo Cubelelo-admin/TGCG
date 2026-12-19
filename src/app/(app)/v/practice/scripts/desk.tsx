@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Card, StatusPill } from "@/components/ds";
 import ScanInput, { ResultBanner } from "../../../admin/(protected)/kit/ScanInput";
 import { DeskNow, HandoverModal, NewOrderCard } from "../../../admin/(protected)/kit/desk/DeskStation";
+import { EMPTY_VISIT, addScan, type Visit } from "../../../admin/(protected)/kit/desk/visit";
 import { PRETEND, pretendFor } from "../practice-codes";
 import type { Script } from "../script";
 import { ASHA, LOOKUP, READY_ORDER } from "./data";
@@ -12,7 +13,7 @@ import { ASHA, LOOKUP, READY_ORDER } from "./data";
  * Being picked row is drawn here with the desk's own look: in DeskStation it is inline, not a component (choice G).
  */
 
-type DeskRun = { selected: string[]; holeScanned: boolean };
+type DeskRun = { visit: Visit; holeScanned: boolean };
 
 const SCAN_LABEL = "Scan runner pass / BIB, or a pigeonhole label to hand over";
 const ORDER_MADE = { tone: "done" as const, title: "Order K-0417 → pigeonhole B-4", text: "Ask the runner to wait; it turns Ready at the top." };
@@ -64,7 +65,7 @@ export const DESK_SCRIPT: Script<DeskRun> = {
     "Hand over: pigeonhole, give the kit, her pass",
   ],
   sheetLine: "Scan the codes on the practice sheet with the camera, as on the day. No sheet? Tap Pretend scan.",
-  initial: { selected: [], holeScanned: false },
+  initial: { visit: EMPTY_VISIT, holeScanned: false },
   steps: [
     // 1
     {
@@ -81,7 +82,7 @@ export const DESK_SCRIPT: Script<DeskRun> = {
               pretend={pretendFor(PRETEND.pass)}
               onScan={(v) => {
                 if (v === PRETEND.pass) {
-                  ctx.next({ selected: [ASHA.registrationId] });
+                  ctx.next({ visit: addScan(EMPTY_VISIT, LOOKUP).visit });
                   return true;
                 }
                 if (v === PRETEND.hole) ctx.coach("That's the pigeonhole label. Scan Asha's runner pass first.");
@@ -96,15 +97,14 @@ export const DESK_SCRIPT: Script<DeskRun> = {
     // 2
     {
       say: () => "Check the runner, then Create order",
-      why: () => "Family or friends in the same booking show under her: tick who is collecting now.",
+      why: () => "Tick who is collecting now. Scanning another pass adds that booking below, for one order.",
       render: (ctx) => (
         <DeskFrame
           stage="none"
           now={
             <NewOrderCard
-              lookup={LOOKUP}
-              selected={ctx.state.selected}
-              onChange={(ids) => ctx.set({ selected: ids })}
+              visit={ctx.state.visit}
+              onChange={(visit) => ctx.set({ visit })}
               busy={false}
               onCreate={async () => {
                 ctx.next();
