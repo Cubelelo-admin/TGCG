@@ -219,8 +219,8 @@ export const DESK_SCRIPT: Script<DeskRun> = {
                 supervisor.
               </li>
               <li>
-                <span className="font-semibold">Anything stuck:</span> call the supervisor. Don&apos;t hand over without the
-                three scans.
+                <span className="font-semibold">Anything stuck:</span> call the supervisor. Don&apos;t hand over without both
+                scans: the pigeonhole and the runner&apos;s QR.
               </li>
             </ul>
           </Card>

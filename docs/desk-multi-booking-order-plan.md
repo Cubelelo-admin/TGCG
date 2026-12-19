@@ -970,9 +970,9 @@ Clear. Scan `O-TEST`. Expected: the pop-up says "4 runners from 3 bookings." and
 
 ### Task 8: commit and push (after the user's yes)
 
-- [ ] **Step 1: Ask the user** to commit and push, naming the files: `kit/desk/visit.ts`, `kit/desk/DeskStation.tsx`, `v/practice/scripts/desk.tsx`, this plan and the design doc. Wait for the yes.
+- [x] **Step 1: Ask the user** to commit and push, naming the files: `kit/desk/visit.ts`, `kit/desk/DeskStation.tsx`, `v/practice/scripts/desk.tsx`, this plan and the design doc. Wait for the yes.
 
-- [ ] **Step 2: Fetch and commit**
+- [x] **Step 2: Fetch and commit**
 
 ```bash
 git fetch
@@ -984,15 +984,15 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ```
 Leave out `.mcp.json` and the uncommitted `0072_*` files: they aren't part of this work.
 
-- [ ] **Step 3: Push**
+- [x] **Step 3: Push**
 
 If `main` moved: `git pull --rebase`, then Task 6 Step 3 again. Then `git push`. Follow the push notes in memory (`project_git_push_workflow.md`) if the plain push is refused.
 
-- [ ] **Step 4: Deploy**
+- [x] **Step 4: Deploy**
 
 With the Vercel MCP, wait for the deploy of the commit to be READY. Open `/admin/kit/desk` on the live site, scan nothing that writes; check the idle desk loads.
 
-- [ ] **Step 5: Tick this plan and add the Progress row** (committed with the next change, or on its own if the user asks).
+- [x] **Step 5: Tick this plan and add the Progress row** (committed with the next change, or on its own if the user asks).
 
 ---
 
@@ -1004,3 +1004,4 @@ With the Vercel MCP, wait for the deploy of the commit to be READY. Open `/admin
 | 2026-12-19 | Plan checked against `main` `b518a7c` | after 0079–0082: snippets still match; LF step covers the practice script; mock order gets `bibMissing`; choice I (BIB holds) |
 | 2026-12-19 | Tasks 1–6 done | rule checks passed; tsc clean; eslint clean on the 3 files (whole-app eslint: 5 errors + 3 warnings, all in `src/site/**`, there before this work); `next build --webpack` passed; 0 CRLF |
 | 2026-12-19 | Task 7 browser checks passed (writes mocked) | 3 fixes at 390 px: Create label wraps (`h-auto! min-h-14 whitespace-normal!`), section title wraps between words only (booking code kept whole); practice coach line no longer says "her booking" (Asha has none). Practice run finishes; no console errors |
+| 2026-12-19 | Task 8: PUSHED `380d5cb`, deploy READY | live check on www.tgcg.run desk A: two bookings on one card, "2 of 10 ticked · one pigeonhole for all of them", Clear empties it (writes blocked, nothing created) |
