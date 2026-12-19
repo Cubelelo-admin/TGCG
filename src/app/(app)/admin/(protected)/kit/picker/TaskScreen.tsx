@@ -326,7 +326,7 @@ function StepCard({
             <p className="text-14 font-semibold uppercase tracking-wide text-ink-tertiary">Get it from</p>
             {isUnprintedBib(step.line.bib) ? (
               <p className="mt-0.5 text-16 font-semibold text-[#B54708]">
-                BIB {step.line.bib} wasn&apos;t printed: take any spare BIB and scan it. Its number becomes theirs.
+                BIB {step.line.bib} wasn&apos;t printed: take a spare BIB from the 40xxx stack and scan it. Its number becomes theirs.
               </p>
             ) : bin.code === NO_FILE ? (
               <p className="mt-0.5 text-16 font-semibold text-[#B54708]">Not in a file yet: find it, then scan it</p>
