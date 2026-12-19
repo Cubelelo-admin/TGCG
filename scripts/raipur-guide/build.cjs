@@ -90,9 +90,9 @@ function courseSvg(trackA, trackB, stations, start) {
   const outA = trackA.filter((p) => p.km <= 10.6);
   const kmMarks = [2, 4, 6, 8].map((k) => ({ k, p: P(atKm(outA, k)) }));
   const uturns = [
-    { label: "10K U-turn · 5 km", p: P(atKm(trackA, 5)), c: "#2e9a4c", dx: -16, dy: 0, anchor: "end" },
-    { label: "21K / 42K U-turn · 10.54 km", p: P(atKm(trackA, 10.54)), c: "#1f8fb3", dx: 0, dy: 24, anchor: "end" },
-    { label: "6K U-turn · 3 km", p: P(atKm(trackB, 3)), c: "#ef8a1f", dx: 14, dy: 0, anchor: "start" },
+    { label: "10K U-turn · 5 km", p: P(atKm(trackA, 5)), c: "#00914c", dx: -16, dy: 0, anchor: "end" },
+    { label: "21K / 42K U-turn · 10.54 km", p: P(atKm(trackA, 10.54)), c: "#02bff1", dx: 0, dy: 24, anchor: "end" },
+    { label: "6K U-turn · 3 km", p: P(atKm(trackB, 3)), c: "#eb1e24", dx: 14, dy: 0, anchor: "start" },
   ];
   const st = stations.map((x, i) => ({ ...x, n: i + 1, p: P(x) }));
   const sf = P(start);
@@ -102,7 +102,7 @@ function courseSvg(trackA, trackB, stations, start) {
   <path d="${line(trackA)}" fill="none" stroke="#fff" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/>
   <path d="${line(trackA)}" fill="none" stroke="#093556" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
   <path d="${line(trackB)}" fill="none" stroke="#fff" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="${line(trackB)}" fill="none" stroke="#ef8a1f" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="9 5"/>
+  <path d="${line(trackB)}" fill="none" stroke="#eb1e24" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="9 5"/>
   ${kmMarks.map((m) => `<g><circle cx="${m.p[0]}" cy="${m.p[1]}" r="9" fill="#fff" stroke="#093556" stroke-width="1.5"/><text x="${m.p[0]}" y="${m.p[1] + 3.5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#093556">${m.k}</text></g>`).join("")}
   ${uturns.map((u) => `<g><circle cx="${u.p[0]}" cy="${u.p[1]}" r="6" fill="${u.c}" stroke="#fff" stroke-width="2"/><text x="${u.p[0] + u.dx}" y="${u.p[1] + 4 + u.dy}" text-anchor="${u.anchor}" font-size="11.5" font-weight="700" fill="${u.c}" paint-order="stroke" stroke="#fbf4e9" stroke-width="4">↩ ${u.label}</text></g>`).join("")}
   ${st.map((x) => `<g><circle cx="${x.p[0]}" cy="${x.p[1]}" r="10" fill="${x.type === "water" ? "#1f8fb3" : "#e31e24"}" stroke="#fff" stroke-width="2"/><text x="${x.p[0]}" y="${x.p[1] + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${x.n}</text></g>`).join("")}

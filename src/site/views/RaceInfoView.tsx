@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import PageHero from "@/site/components/PageHero";
 import RegisterCta from "@/site/components/RegisterCta";
+import Sponsors from "@/site/components/Sponsors";
 import FacilityIcon from "@/site/components/FacilityIcon";
 import VenueMap,{ directionsUrl, hasVenueMap } from "@/site/components/VenueMap";
 import BibSearch from "@/site/components/BibSearch";
@@ -382,6 +383,8 @@ export default function RaceInfoView({ e }: { e: EventConfig }) {
           </div>
         </section>
       )}
+
+      <Sponsors e={e} />
 
       <RegisterCta e={e} />
     </>

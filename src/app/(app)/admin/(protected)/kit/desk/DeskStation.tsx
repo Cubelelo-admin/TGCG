@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Banner, Button, Card, Checkbox, EmptyState, Icon, Modal, SegmentedControl, StatusPill, TextField } from "@/components/ds";
 import type { DeskBoard, DeskLookup, DeskOrder, DeskRunner } from "@/lib/expo";
 import { kitText } from "@/lib/support-shared";
@@ -13,11 +13,15 @@ import { closeNotifications } from "@/lib/push-client";
 import { pretendFor } from "../../../../v/practice/practice-codes";
 import { DESK_KIT, codeKind, normCode } from "@/lib/codes";
 import DeskTag from "../DeskTag";
+import {
+  EMPTY_VISIT, MAX_RUNNERS, addBooking, addScan, afterCreate, bookingGroups, bookingsTicked, createLabel, groupWord, held,
+  leftToOrder, pocTicked, removeSection, sectionTitle, selectAll, toggle, withCode, type Visit,
+} from "./visit";
 
-const MAX_RUNNERS = 10;
 const STATION_KEY = "tgcg.desk.station";
 /**
- * Pigeonhole label (A-1, 0063) or order code (O-0012): the handover path. Anything else is a runner pass / BIB.
+ * Pigeonhole label (A-1, 0063) or order code (O-0012): the handover path. Anything else is a runner pass / BIB or a
+ * booking code (TGCG-G-0001: the whole booking, nobody ticked).
  * Registration and booking codes (TGCG-0001, TGCG-G-0001) and numeric BIBs never match.
  */
 const isHandoverCode = (v: string) => codeKind(v) === "pigeonhole" || /^O-\d+$/i.test(v.trim());
@@ -84,8 +88,8 @@ export default function DeskStation({
   const [now, setNow] = useState(() => Date.now());
   const [banner, setBanner] = useState<Alert | null>(null);
   const [busy, setBusy] = useState(false);
-  const [lookup, setLookup] = useState<DeskLookup | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
+  // The New order card for the visit at the desk (docs/desk-multi-booking-order-design.md): empty = no card.
+  const [visit, setVisit] = useState<Visit>(EMPTY_VISIT);
   // The order in the handover pop-up; holeScanned = opened by scanning its pigeonhole (1st of the 3 scans done).
   const [preview, setPreview] = useState<{ order: DeskOrder; holeScanned: boolean } | null>(null);
   const [cancelling, setCancelling] = useState<DeskOrder | null>(null);
@@ -132,8 +136,7 @@ export default function DeskStation({
               : { tone: "warn", title: "You were taken off your desk", text: "Ask the supervisor. This screen updates by itself." }
           );
           readySeen.current = null;
-          setLookup(null);
-          setSelected([]);
+          setVisit(EMPTY_VISIT);
           setPreview(null);
           setBanner(null);
         }
@@ -205,35 +208,65 @@ export default function DeskStation({
     const res = await postExpo<{ lookup?: DeskLookup }>({ action: "desk-lookup", eventId, code: value });
     setBusy(false);
     if (!res.ok || !res.lookup) {
+      // The card stays as it is (plan choice D): one bad scan doesn't lose the visit.
       setBanner(alertFrom(false, res.message ?? "Runner not found"));
-      setLookup(null);
       buzz();
       return false;
     }
-    setLookup(res.lookup);
-    setSelected(held(res.lookup.scanned) ? [] : [res.lookup.scanned.registrationId]);
+    // A booking code: the whole booking below, nobody ticked (2026-12-19).
+    // A POC group (lookup.poc) opens as "POC <name>" instead (2026-12-19).
+    const n = 1 + res.lookup.group.length;
+    const runnersText = `${n} runner${n === 1 ? "" : "s"}`;
+    if (res.lookup.viaBooking) {
+      const what = res.lookup.poc ? `POC ${res.lookup.poc}` : `Booking ${res.lookup.bookingCode ?? value.toUpperCase()}`;
+      const { visit: next, wasOnCard } = addBooking(visit, res.lookup);
+      setVisit(withCode(next, value));
+      setBanner(
+        wasOnCard
+          ? { tone: "note", title: `${what} is already on the card` }
+          : { tone: "done", title: `${what} · ${runnersText}`, text: "Tick who is collecting now." }
+      );
+      return true;
+    }
+    // Another pass while the card is open adds its booking below (or ticks a runner already listed).
+    const { visit: next, wasOnCard, ticked, full } = addScan(visit, res.lookup);
+    setVisit(withCode(next, value));
     // A runner who can't be collected now (already collected, in another order, corporate): a warning.
     // An open desk remark (0051, choice H): the runner goes to the support desk first.
     const { name, blocker, deskRemarkOpen } = res.lookup.scanned;
+    const booking = res.lookup.bookingCode;
+    const poc = res.lookup.poc;
     setBanner(
       blocker
         ? { tone: "warn", title: name, text: blocker }
         : deskRemarkOpen
           ? { tone: "warn", title: name, text: "Has a desk remark: send them to the support desk." }
-          : null
+          : full
+            ? { tone: "warn", title: `${name} not ticked`, text: `At most ${MAX_RUNNERS} runners per order. Create this one, then the next.` }
+            : wasOnCard
+              ? { tone: "note", title: `${name} is already on the card`, text: ticked ? "Ticked." : undefined }
+              : poc
+                ? { tone: "done", title: `${visit.sections.length > 0 ? "Added " : ""}POC ${poc} · ${runnersText}`, text: `${name} ticked. Tick who else is collecting now.` }
+                : visit.sections.length > 0
+                  ? { tone: "done", title: `Added ${name}`, text: booking ? `Booking ${booking}` : "No booking: a section of their own" }
+                  : null
     );
     return true;
   }
 
   /** The desk takes no item changes since 0051 (choice H): the support desk sets a runner's kit. */
   async function createOrder() {
-    if (!station || selected.length === 0) return false;
+    if (!station || visit.selected.length === 0) return false;
+    const ids = visit.selected;
+    const bookings = bookingsTicked(visit);
+    const word = groupWord(bookings, pocTicked(visit));
     setBusy(true);
     const res = await postExpo<{ code?: string; crate?: string; special?: boolean }>({
       action: "create-order",
       eventId,
       station,
-      registrationIds: selected,
+      registrationIds: ids,
+      scanned: visit.codes,
     });
     setBusy(false);
     if (!res.ok) {
@@ -246,12 +279,14 @@ export default function DeskStation({
     setBanner({
       tone: "done",
       title: `Order ${res.code} → pigeonhole ${res.crate}`,
-      text: res.special
-        ? "Ask the runner to wait. A super user does the special task first, then it turns Ready at the top."
-        : "Ask the runner to wait; it turns Ready at the top.",
+      text:
+        (bookings > 1 ? `${ids.length} runners · ${bookings} ${word}. ` : "") +
+        (res.special
+          ? "Ask the runner to wait. A super user does the special task first, then it turns Ready at the top."
+          : "Ask the runner to wait; it turns Ready at the top."),
     });
-    setLookup(null);
-    setSelected([]);
+    // A full order with runners left: the card stays for the visit's next order (plan choice C).
+    setVisit(afterCreate(visit, res.code ?? "", ids) ?? EMPTY_VISIT);
     void refreshBoard();
     return true;
   }
@@ -319,7 +354,10 @@ export default function DeskStation({
   const picking = board?.open.filter((o) => o.status === "picking") ?? [];
 
   const openPreview = (o: DeskOrder) => setPreview({ order: o, holeScanned: false });
-  const scanLabel = "Scan runner pass / BIB, or a pigeonhole label to hand over";
+  const cardOpen = visit.sections.length > 0;
+  const scanLabel = cardOpen
+    ? "Scan another pass or booking code to add it, or a pigeonhole label to hand over"
+    : "Scan runner pass / BIB / booking code, or a pigeonhole label to hand over";
   // The status line (docs/volunteer-now-card-design.md 3, Desk): under the Now card once a desk is chosen.
   const statusLine = (
     <div className="flex flex-wrap items-center gap-3">
@@ -372,18 +410,14 @@ export default function DeskStation({
       ) : (
         <>
           {/* The Now card: a New order (the scan field under it), else the ready kits or the next pass. */}
-          {lookup ? (
+          {cardOpen ? (
             <>
               <NewOrderCard
-                lookup={lookup}
-                selected={selected}
-                onChange={setSelected}
+                visit={visit}
+                onChange={setVisit}
                 busy={busy}
                 onCreate={createOrder}
-                onClear={() => {
-                  setLookup(null);
-                  setSelected([]);
-                }}
+                onClear={() => setVisit(EMPTY_VISIT)}
               />
               <Card>
                 <ScanInput label={scanLabel} onScan={onScan} disabled={busy || preview !== null} />
@@ -534,8 +568,6 @@ function runnerSummary(o: DeskOrder) {
   return o.runners.length === 1 ? first : `${first} +${o.runners.length - 1}`;
 }
 
-/** Can't go in an order now: a blocker (kit_order_blocker) or an open desk remark (0051, choice H). */
-const held = (r: DeskRunner) => r.blocker !== null || r.deskRemarkOpen;
 
 function RunnerRow({ r, checked, onToggle, disabled }: { r: DeskRunner; checked: boolean; onToggle: (v: boolean) => void; disabled: boolean }) {
   return (
@@ -575,74 +607,104 @@ function RunnerRow({ r, checked, onToggle, disabled }: { r: DeskRunner; checked:
 }
 
 export function NewOrderCard({
-  lookup,
-  selected,
+  visit,
   onChange,
   busy,
   onCreate,
   onClear,
 }: {
-  lookup: DeskLookup;
-  selected: string[];
-  onChange: (ids: string[]) => void;
+  visit: Visit;
+  onChange: (v: Visit) => void;
   busy: boolean;
   onCreate: () => Promise<boolean>;
   onClear: () => void;
 }) {
-  const all = [lookup.scanned, ...lookup.group];
-  const eligible = all.filter((r) => !held(r)).map((r) => r.registrationId);
-  const toggle = (id: string) => (on: boolean) => onChange(on ? [...selected, id] : selected.filter((x) => x !== id));
-  const full = selected.length >= MAX_RUNNERS;
+  const count = visit.selected.length;
+  const full = count >= MAX_RUNNERS;
+  const last = visit.orders[visit.orders.length - 1];
+  const left = leftToOrder(visit);
+  const remove = (key: string) => (visit.sections.length === 1 ? onClear() : onChange(removeSection(visit, key)));
 
   return (
     <NowCard
-      label="New order"
-      title="Check the runners"
+      label={last ? "New order · same visit" : "New order"}
+      title={last ? `${left} runner${left === 1 ? "" : "s"} still to order` : "Check the runners"}
       aside={
         <Button onClick={onClear} className="h-11!">
           Clear
         </Button>
       }
     >
-      <ul className="divide-y divide-line-secondary">
-        <RunnerRow
-          r={lookup.scanned}
-          checked={selected.includes(lookup.scanned.registrationId)}
-          onToggle={toggle(lookup.scanned.registrationId)}
-          disabled={busy || (full && !selected.includes(lookup.scanned.registrationId))}
-        />
-      </ul>
-
-      {lookup.group.length > 0 && (
-        <div>
-          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-14 font-medium text-ink-secondary">
-              Same booking{lookup.bookingCode ? ` (${lookup.bookingCode})` : ""}: tick who is being collected now
-            </p>
-            {eligible.length > 1 && (
-              <Button className="h-11!" onClick={() => onChange(eligible.slice(0, MAX_RUNNERS))} disabled={busy}>
-                Select all{eligible.length > MAX_RUNNERS ? ` (first ${MAX_RUNNERS})` : ""}
-              </Button>
-            )}
-          </div>
-          <ul className="relative max-h-[320px] divide-y divide-line-secondary overflow-y-auto">
-            {lookup.group.map((r) => (
-              <RunnerRow
-                key={r.registrationId}
-                r={r}
-                checked={selected.includes(r.registrationId)}
-                onToggle={toggle(r.registrationId)}
-                disabled={busy || (full && !selected.includes(r.registrationId))}
-              />
-            ))}
-          </ul>
-        </div>
+      {last && (
+        <p className="text-14 text-ink-secondary">
+          {last} took {MAX_RUNNERS} runners. These stay on the card for the next order.
+        </p>
       )}
 
-      {full && <p className="text-14 text-on-tint-orange">At most {MAX_RUNNERS} runners per order. Make a second order for the rest.</p>}
+      {visit.sections.map((s) => {
+        const ticked = s.runners.filter((r) => visit.selected.includes(r.registrationId)).length;
+        const open = s.runners.filter((r) => !held(r) && !visit.selected.includes(r.registrationId)).length;
+        const title = sectionTitle(s);
+        return (
+          <div key={s.key} className="rounded-8 border border-line-secondary px-3 pb-1 pt-2">
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-14 font-semibold text-ink">
+                  {/* Breaks only between words, never inside a booking code. */}
+                  {title.split(" ").map((w, i) => (
+                    <Fragment key={i}>
+                      {i > 0 && " "}
+                      <span className="inline-block">{w}</span>
+                    </Fragment>
+                  ))}
+                </p>
+                <p className="text-14 text-ink-tertiary">
+                  {ticked} of {s.runners.length} ticked
+                </p>
+              </div>
+              {open > 0 && s.runners.length > 1 && (
+                <Button className="h-11!" onClick={() => onChange(selectAll(visit, s.key))} disabled={busy || full}>
+                  Select all
+                </Button>
+              )}
+              <Button className="h-11! w-11! px-0!" aria-label={`Remove ${title}`} onClick={() => remove(s.key)} disabled={busy}>
+                <Icon name="close" size={18} />
+              </Button>
+            </div>
+            <ul className="relative mt-1 max-h-[320px] divide-y divide-line-secondary overflow-y-auto border-t border-line-secondary">
+              {s.runners.map((r) => {
+                const checked = visit.selected.includes(r.registrationId);
+                return (
+                  <RunnerRow
+                    key={r.registrationId}
+                    r={r}
+                    checked={checked}
+                    onToggle={(on) => onChange(toggle(visit, r.registrationId, on))}
+                    disabled={busy || (full && !checked)}
+                  />
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
 
-      <Button variant="dark" className={NOW_BUTTON} disabled={busy || selected.length === 0} onClick={() => void onCreate()}>
-        {busy ? "Creating…" : `Create order for ${selected.length} runner${selected.length === 1 ? "" : "s"}`}
+      {full && (
+        <p className="text-14 text-on-tint-orange">At most {MAX_RUNNERS} runners per order. The rest stay here for a second order.</p>
+      )}
+      {visit.sections.length > 1 && (
+        <p className="text-14 text-ink-secondary">
+          {count} of {MAX_RUNNERS} ticked · one pigeonhole for all of them
+        </p>
+      )}
+
+      <Button
+        variant="dark"
+        className={`${NOW_BUTTON} h-auto! min-h-14 whitespace-normal! py-3! leading-tight`}
+        disabled={busy || count === 0}
+        onClick={() => void onCreate()}
+      >
+        {busy ? "Creating…" : createLabel(visit)}
       </Button>
     </NowCard>
   );
@@ -799,6 +861,19 @@ export function HandoverModal({
   ];
   const prompt = steps.find((s) => s.key === step)?.label ?? "";
   const takeFrom = need > 0 ? `Give ${need} kit${need === 1 ? "" : "s"} by hand` : "No kit";
+  // A mixed order (several bookings, one pigeonhole): the runners under their booking (plan choice G).
+  const groups = bookingGroups(order.runners);
+  const runnerRow = (r: DeskOrder["runners"][number]) => (
+    <li key={`${r.name}-${r.bib}`} className="flex items-center gap-4 py-3">
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-20 font-semibold text-ink">{r.name}</span>
+        <span className="block text-14 text-ink-tertiary">
+          {[r.category, r.tshirt ? `T-shirt ${r.tshirt}` : null].filter(Boolean).join(" · ")}
+        </span>
+      </span>
+      <span className="font-mono text-24 font-semibold text-ink">{r.bib ?? "—"}</span>
+    </li>
+  );
 
   return (
     <Modal
@@ -806,7 +881,7 @@ export function HandoverModal({
       title={`Pigeonhole ${order.crate ?? "—"} · ${order.code}`}
       subtitle={
         isReady
-          ? `Check the name and BIB with the runner. ${takeFrom}.`
+          ? `${groups.length > 1 ? `${order.runners.length} runners from ${groups.length} ${groupWord(groups.length, groups.some((g) => g.poc))}. ` : ""}Check the name and BIB with the runner. ${takeFrom}.`
           : order.bibMissing.length > 0
             ? `Not ready. ${bibMissingNote(order)}.`
             : order.special
@@ -840,19 +915,18 @@ export function HandoverModal({
         </div>
       }
     >
-      <ul className="divide-y divide-line-secondary">
-        {order.runners.map((r) => (
-          <li key={`${r.name}-${r.bib}`} className="flex items-center gap-4 py-3">
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-20 font-semibold text-ink">{r.name}</span>
-              <span className="block text-14 text-ink-tertiary">
-                {[r.category, r.tshirt ? `T-shirt ${r.tshirt}` : null].filter(Boolean).join(" · ")}
-              </span>
-            </span>
-            <span className="font-mono text-24 font-semibold text-ink">{r.bib ?? "—"}</span>
-          </li>
-        ))}
-      </ul>
+      {groups.length > 1 ? (
+        groups.map((g) => (
+          <div key={g.key}>
+            <p className="mt-3 text-14 font-semibold uppercase tracking-wide text-ink-tertiary">
+              {g.title} · {g.runners.length}
+            </p>
+            <ul className="divide-y divide-line-secondary">{g.runners.map(runnerRow)}</ul>
+          </div>
+        ))
+      ) : (
+        <ul className="divide-y divide-line-secondary">{order.runners.map(runnerRow)}</ul>
+      )}
       {!isReady && (
         <div className="mt-3 flex flex-wrap gap-1">
           {order.tasks.map((t) => (

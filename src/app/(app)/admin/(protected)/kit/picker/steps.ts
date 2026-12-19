@@ -1,5 +1,5 @@
 import type { PickerBin, PickerLine, PickerTask, PickerTaskKind } from "@/lib/expo";
-import { NO_FILE } from "@/lib/codes";
+import { NO_FILE, isUnprintedBib } from "@/lib/codes";
 
 /*
  * A picker's task as single steps (docs/volunteer-assignments-design.md §4.1). The task screen
@@ -75,6 +75,7 @@ export function cameraLine(task: PickerTask, step: Step): string {
     case "take":
       return `Take ${takeWhat(task.kind, step.bin)}, then scan the label on bin ${step.bin.code}`;
     case "bib":
+      if (isUnprintedBib(step.line.bib)) return `Take a spare BIB from the 40xxx stack (${step.line.bib} wasn't printed), then scan it`;
       return step.bin.code === NO_FILE
         ? `Find BIB ${step.line.bib ?? "?"} (not in a file yet), then scan it`
         : `Take BIB ${step.line.bib ?? "?"} from file ${step.bin.code}, then scan it`;

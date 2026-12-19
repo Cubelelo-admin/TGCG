@@ -1,6 +1,6 @@
 // "Race ready" page for registered runners (/raipur/race-ready), in the order the runner does things:
 // 1 BIB number + collection, 2 prep (checklists, race tools), 3 race morning (venue, start times, when to be where),
-// 4 post-run carnival (stalls, results); then pacers and ambassadors.
+// 4 TGCG Social Street, the post-run area (stalls, results); then pacers and ambassadors.
 
 import Link from "next/link";
 import Bi from "@/site/components/Bi";
@@ -8,7 +8,16 @@ import BibSearch from "@/site/components/BibSearch";
 import BibVenue from "@/site/components/BibVenue";
 import BibClipsVideo from "@/site/components/BibClipsVideo";
 import InfoPopups, { type InfoPopup } from "@/site/components/InfoPopups";
-import { hasNotes, LeaveHomeChecklist, MorningTimeline, NotePoints, WearBring } from "@/site/components/RaceMorning";
+import Sponsors from "@/site/components/Sponsors";
+import {
+  EventTimeline,
+  hasEventTimeline,
+  hasNotes,
+  LeaveHomeChecklist,
+  MorningTimeline,
+  NotePoints,
+  WearBring,
+} from "@/site/components/RaceMorning";
 import YouTube from "@/site/components/YouTube";
 import { directionsUrl, hasVenueMap } from "@/site/components/VenueMap";
 import Image from "next/image";
@@ -313,7 +322,7 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
     { href: "#collect", label: "BIB collection", labelHi: "बिब कलेक्शन", when: when.bib },
     { href: "#prep", label: "Prep for the run", labelHi: "तैयारी", when: when.prep },
     { href: "#race-morning", label: "Race morning: when & where", labelHi: "रेस की सुबह", when: when.race },
-    { href: "#carnival", label: "Post-run carnival", labelHi: "रेस के बाद", when: when.carnival },
+    { href: "#carnival", label: "TGCG Social Street", labelHi: "रेस के बाद", when: when.carnival },
   ];
   const carnival = raceReady.carnival;
 
@@ -322,7 +331,7 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
       <PageHero
         eyebrow={`${e.shortName} ${e.edition} · ${e.dateLabel}`}
         title="You're registered. Get race-ready."
-        subtitle="Four steps, in the order you'll do them: collect your BIB, get ready, run, then stay for the carnival. बिब लेने से लेकर रेस के बाद के कार्निवल तक, क्रम से।"
+        subtitle="Four steps, in the order you'll do them: collect your BIB, get ready, run, then stay for TGCG Social Street. बिब लेने से लेकर रेस के बाद की TGCG सोशल स्ट्रीट तक, क्रम से।"
       >
         <ol className={s.journey} aria-label="Your race-ready steps">
           {steps.map((st, i) => (
@@ -342,6 +351,11 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
           ))}
         </ol>
         <nav className="jump-links" aria-label="Also on this page">
+          {e.links.raceReadyPdf && (
+            <a href={e.links.raceReadyPdf} download className="jump-pdf">
+              ⬇ Download Race ready PDF
+            </a>
+          )}
           <a href="#pacers">Pacers</a>
           {raceReady.ambassadors.length > 0 && <a href="#ambassadors">Ambassadors</a>}
         </nav>
@@ -536,25 +550,43 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
             )}
           </article>
 
-          <h3 className={s.partHead}>
-            <Bi en="When to be where" hi="कब, कहाँ पहुँचें" />
-          </h3>
-          <MorningTimeline e={e} />
-
-          {raceMorning.length > 0 && (
-            <div className={s.partPopups}>
-              <InfoPopups items={raceMorning} />
-            </div>
+          {hasEventTimeline(e) ? (
+            // The whole morning in one list (races + stage programme), with the race-morning cards beside it
+            <>
+              <h3 className={s.partHead} id="timeline">
+                <Bi en="The whole morning, in order" hi="पूरी सुबह का कार्यक्रम" />
+              </h3>
+              <div className={raceMorning.length > 0 ? s.morningGrid : undefined}>
+                <EventTimeline e={e} />
+                {raceMorning.length > 0 && (
+                  <aside className={s.morningSide}>
+                    <InfoPopups items={raceMorning} />
+                  </aside>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <h3 className={s.partHead}>
+                <Bi en="When to be where" hi="कब, कहाँ पहुँचें" />
+              </h3>
+              <MorningTimeline e={e} />
+              {raceMorning.length > 0 && (
+                <div className={s.partPopups}>
+                  <InfoPopups items={raceMorning} />
+                </div>
+              )}
+            </>
           )}
         </div>
       </section>
 
-      {/* ---------- Step 4. Post-run carnival ---------- */}
+      {/* ---------- Step 4. TGCG Social Street (post-run area; was "Post-run carnival", renamed 19 Dec 2026) ---------- */}
       <section className="section section-sand" id="carnival">
         <div className="container">
           <div className="section-head reveal">
             <p className="eyebrow">Step 4 · {when.carnival} · रेस के बाद</p>
-            <h2>Post-run carnival</h2>
+            <h2>TGCG Social Street</h2>
             <p className="muted">
               Finished? Don&apos;t head home yet. Water, medical help, physio and your bag are right outside; inside are
               food, recovery, shopping and games for the kids.{" "}
@@ -562,14 +594,14 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
             </p>
           </div>
           <div className={`${s.warn} ${s.carnivalAccess} reveal`}>
-            🎟️ The carnival area is <strong>only for BIB holders and people with a pass</strong>. Wear your BIB or carry
+            🎟️ TGCG Social Street is <strong>only for BIB holders and people with a pass</strong>. Wear your BIB or carry
             your pass to get in.
-            <span className="hi">कार्निवल क्षेत्र में केवल BIB धारक और पास वाले लोग ही प्रवेश कर सकते हैं।</span>
+            <span className="hi">TGCG सोशल स्ट्रीट में केवल BIB धारक और पास वाले लोग ही प्रवेश कर सकते हैं।</span>
             {hasRule("post-run-carnival") && (
               <>
                 {" "}
                 <Link href={`${p}/rules#post-run-carnival`} className="link">
-                  Carnival rules →
+                  Social Street rules →
                 </Link>
               </>
             )}
@@ -580,7 +612,7 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
               <a href={carnival.layoutImage} target="_blank" rel="noopener noreferrer">
                 <Image
                   src={carnival.layoutImage}
-                  alt="Post-run carnival layout: stall positions at the venue"
+                  alt="TGCG Social Street layout: stall positions at the venue"
                   width={1600}
                   height={1000}
                   sizes="(max-width: 1200px) 100vw, 1100px"
@@ -701,6 +733,8 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
           </a>
         </div>
       </section>
+
+      <Sponsors e={e} />
     </>
   );
 }

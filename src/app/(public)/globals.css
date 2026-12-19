@@ -215,6 +215,18 @@ p {
   color: var(--primary-text);
 }
 /* World Athletics measured course: badge on race cards, band on the course page */
+/* Race colours (42K yellow, 21K sky blue, 10K green, 6K red): --race-ink is the text colour ON the race colour
+   (dark on yellow and sky blue, white on green and red); --race-text is the race colour dark enough to read as text on white. */
+[style*="--race"] {
+  --race-ink: #fff;
+  --race-text: color-mix(in srgb, var(--race) 62%, black);
+}
+@supports (color: oklch(from red l c h)) {
+  [style*="--race"] {
+    --race-ink: oklch(from var(--race) calc(clamp(0, (0.7 - l) * 1000, 1) * 0.8 + 0.2) 0 0);
+    --race-text: oklch(from var(--race) min(l, 0.5) c h);
+  }
+}
 .wa-badge {
   display: inline-flex;
   align-items: center;
@@ -1031,6 +1043,15 @@ p {
 .jump-links a:hover {
   background: rgba(255, 255, 255, 0.22);
 }
+/* Race ready hero: the offline guide download stands out from the jump links */
+.jump-links a.jump-pdf {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.jump-links a.jump-pdf:hover {
+  background: color-mix(in srgb, var(--accent) 85%, white);
+}
 
 /* ---------- Scroll reveal ---------- */
 html.reveal-ready .reveal {
@@ -1101,7 +1122,7 @@ html .race-card {
   font-family: var(--font-display);
   font-weight: 900;
   font-size: 1.9rem;
-  color: var(--race);
+  color: var(--race-text);
 }
 .race-facts {
   display: grid;
@@ -1126,14 +1147,14 @@ html .race-card {
   margin: 0;
   padding: 0 var(--pad) 16px;
   font-style: italic;
-  color: color-mix(in srgb, var(--race) 80%, black);
+  color: var(--race-text);
   font-weight: 600;
 }
 .race-card-cta {
   margin: auto 0 0;
   padding: 12px var(--pad) 18px;
   font-weight: 800;
-  color: color-mix(in srgb, var(--race) 80%, black);
+  color: var(--race-text);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1521,6 +1542,19 @@ html .race-card {
 }
 
 /* ---------- Sponsors ---------- */
+.sponsors-poster {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+@media (max-width: 640px) {
+  .sponsors-poster {
+    max-width: 480px;
+    margin-inline: auto;
+  }
+}
 .sponsors-img {
   max-width: 760px;
   margin-inline: auto;
@@ -1674,7 +1708,7 @@ html .race-card {
 .schedule thead th,
 .schedule thead td {
   background: var(--race, var(--brand));
-  color: var(--white);
+  color: var(--race-ink, var(--white));
   vertical-align: bottom;
 }
 .schedule thead td {
@@ -1728,7 +1762,7 @@ html .race-card {
 }
 .schedule-card header {
   background: var(--race);
-  color: var(--white);
+  color: var(--race-ink);
   padding: 16px 18px;
 }
 .schedule-card header h3 {
@@ -1848,7 +1882,7 @@ html .race-card {
 .prize-card h3 {
   margin: 0;
   padding: 18px 20px 10px;
-  color: color-mix(in srgb, var(--race) 80%, black);
+  color: var(--race-text);
 }
 .prize-table {
   width: 100%;
@@ -2009,7 +2043,7 @@ html .race-card {
 }
 .timeline-card header {
   background: var(--race);
-  color: var(--white);
+  color: var(--race-ink);
   padding: 16px 20px;
 }
 .timeline-card header h3 {
@@ -2047,6 +2081,178 @@ html .race-card {
 }
 .timeline-start::before {
   background: var(--race) !important;
+}
+/* Whole-morning timeline: race timings and the stage programme in one list (RaceMorning.tsx → EventTimeline) */
+.event-timeline {
+  list-style: none;
+  margin: 0 auto;
+  padding: 24px 24px 10px;
+  max-width: 860px;
+  background: var(--white);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.event-timeline > li {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  align-items: baseline;
+}
+.event-timeline > li:last-child {
+  border-bottom: 0;
+}
+.event-timeline time {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 1.05rem;
+  white-space: nowrap;
+}
+.event-timeline time span {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.event-timeline-race {
+  display: inline-block;
+  min-width: 70px;
+  padding: 1px 8px;
+  margin-right: 4px;
+  border-radius: 999px;
+  background: var(--race);
+  color: var(--race-ink);
+  font-size: 0.8rem;
+  text-align: center;
+}
+.event-timeline-start {
+  font-weight: 700;
+}
+.event-timeline-start time {
+  color: var(--race-text);
+}
+.event-timeline > li.event-timeline-show {
+  align-items: start;
+}
+/* Programme rows without a picture (pooja, stage address, DJ, medals…): brand-coloured time and an icon chip */
+.event-timeline-prog time {
+  color: var(--primary-text);
+}
+.event-timeline-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--sand);
+  font-size: 0.95rem;
+  vertical-align: middle;
+}
+.event-timeline-place {
+  color: var(--muted);
+}
+.event-timeline-show time {
+  color: var(--primary-text);
+  padding-top: 14px;
+}
+.stage-show {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  margin: 4px 0;
+  padding: 14px;
+  border-radius: calc(var(--radius) - 6px);
+  background: var(--sand);
+  border-left: 4px solid var(--primary);
+}
+.stage-show-thumb {
+  position: relative;
+  display: block;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.stage-show-thumb img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 960 / 486;
+  object-fit: cover;
+  transition: transform 0.4s var(--ease);
+}
+.stage-show-thumb:hover img {
+  transform: scale(1.03);
+}
+.stage-show-play {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.72);
+  color: var(--white);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.stage-show-body h3 {
+  margin: 2px 0 4px;
+}
+.stage-show-body p {
+  margin: 0 0 6px;
+}
+.stage-show-kicker {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--primary-text);
+}
+.stage-show-tagline {
+  font-weight: 600;
+}
+.stage-show-by,
+.stage-show-support {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.stage-show-support strong {
+  color: var(--ink);
+}
+p.stage-show-support {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+.stage-show-support img {
+  height: 52px;
+  width: auto;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--white);
+}
+@media (max-width: 640px) {
+  .event-timeline {
+    padding: 16px 14px 6px;
+  }
+  .event-timeline > li {
+    grid-template-columns: 74px 1fr;
+    gap: 10px;
+  }
+  .event-timeline > li.event-timeline-show {
+    grid-template-columns: 1fr;
+  }
+  .event-timeline-show time {
+    padding-top: 0;
+  }
+  .event-timeline-show time span {
+    display: inline;
+    margin-left: 4px;
+  }
+  .stage-show {
+    grid-template-columns: 1fr;
+  }
 }
 .timeline time {
   display: block;
@@ -2123,7 +2329,7 @@ html .race-card {
 .chip-radio input:checked + span {
   background: var(--race);
   border-color: var(--race);
-  color: var(--white);
+  color: var(--race-ink);
 }
 .chip-radio input:focus-visible + span {
   outline: 3px solid var(--focus);
@@ -4003,7 +4209,7 @@ iframe {
 }
 .cq-ut {
   top: -32px;
-  background: #f5c400;
+  background: #f6c71b;
   color: #1a1a1a;
   padding: 3px 8px;
   border-radius: 999px;
@@ -4014,7 +4220,7 @@ iframe {
   left: 50%;
   bottom: -9px;
   height: 9px;
-  border-left: 2px solid #f5c400;
+  border-left: 2px solid #f6c71b;
 }
 .cq-sf {
   top: 54px;
@@ -4074,7 +4280,7 @@ iframe {
 }
 .cq-line {
   fill: none;
-  stroke: #f5c400;
+  stroke: #f6c71b;
   stroke-width: 2.5;
 }
 .cq-grid {
@@ -4315,7 +4521,7 @@ iframe {
   display: none;
 }
 .timing-table td b {
-  color: var(--race, var(--brand));
+  color: var(--race-text, var(--brand));
   font-size: 1.05rem;
 }
 
@@ -4777,7 +4983,7 @@ iframe {
 .race-price strong {
   font-family: var(--font-display);
   font-size: 1.45rem;
-  color: var(--race, var(--brand));
+  color: var(--race-text, var(--brand));
 }
 .race-price small {
   display: block;
@@ -4854,7 +5060,7 @@ iframe {
 .cp-races strong {
   font-family: var(--font-display);
   font-size: 1.1rem;
-  color: var(--race);
+  color: var(--race-text);
   min-width: 36px;
 }
 .cp-races span {
@@ -4990,7 +5196,7 @@ iframe {
   font-weight: 800;
   font-size: 0.95rem;
   line-height: 1.25;
-  color: var(--race);
+  color: var(--race-text);
   align-self: center;
 }
 .rec-cell {

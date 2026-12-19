@@ -20,6 +20,12 @@ async function fonts() {
   return [{ name: "Display", data, weight: 400 as const, style: "normal" as const }];
 }
 
+// Light race colours (42K yellow, 21K sky blue) take dark text
+const isLight = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 130;
+};
+
 const shortDist = (d: string) => d.replace(".195", "").replace(".097", "").replace(" KM", "K");
 
 type Theme = (typeof theme)[EventConfig["slug"]];
@@ -79,6 +85,7 @@ export async function renderEventOg(e: EventConfig) {
                     height: 92,
                     borderRadius: 22,
                     background: r.color,
+                    color: isLight(r.color) ? "#1d1a16" : "#fff",
                     fontSize: 54,
                     fontFamily: "Display",
                     boxShadow: "0 12px 30px rgba(0,0,0,0.35)",

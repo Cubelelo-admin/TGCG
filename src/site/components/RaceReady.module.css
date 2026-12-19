@@ -411,6 +411,35 @@
 .partPopups {
   margin-top: clamp(24px, 4vw, 36px);
 }
+/* Race morning: the whole-morning timeline on the left, its pop-up cards stacked on the right (below it on phones) */
+.morningGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+  gap: clamp(18px, 3vw, 28px);
+  align-items: start;
+}
+.morningGrid :global(.event-timeline) {
+  max-width: none;
+  margin: 0;
+}
+.morningSide {
+  position: sticky;
+  top: 96px;
+}
+.morningSide ul {
+  grid-template-columns: 1fr;
+}
+@media (max-width: 860px) {
+  .morningGrid {
+    grid-template-columns: 1fr;
+  }
+  .morningSide {
+    position: static;
+  }
+  .morningSide ul {
+    grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  }
+}
 
 /* Post-run carnival: venue layout image, then the stall groups in balanced columns */
 .layout {

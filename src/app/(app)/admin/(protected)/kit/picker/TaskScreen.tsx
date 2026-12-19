@@ -8,7 +8,7 @@ import { PretendScan, REFUSED_ALERT, ResultBanner, isTouchFirst, type Alert } fr
 import { buzz, scanRefused, scanSound } from "../sound";
 import { fromPractice, isPracticeCode, type Pretend } from "../../../../v/practice/practice-codes";
 import TaskCamera from "./TaskCamera";
-import { NO_FILE, deskOf } from "@/lib/codes";
+import { NO_FILE, deskOf, isUnprintedBib } from "@/lib/codes";
 import DeskTag from "../DeskTag";
 import { cameraLine, currentStep, progress, takeWhat, taskSteps, type Step } from "./steps";
 
@@ -324,7 +324,11 @@ function StepCard({
         {step.type === "bib" && (
           <>
             <p className="text-14 font-semibold uppercase tracking-wide text-ink-tertiary">Get it from</p>
-            {bin.code === NO_FILE ? (
+            {isUnprintedBib(step.line.bib) ? (
+              <p className="mt-0.5 text-16 font-semibold text-[#B54708]">
+                BIB {step.line.bib} wasn&apos;t printed: take a spare BIB from the 40xxx stack and scan it. Its number becomes theirs.
+              </p>
+            ) : bin.code === NO_FILE ? (
               <p className="mt-0.5 text-16 font-semibold text-[#B54708]">Not in a file yet: find it, then scan it</p>
             ) : (
               <BibPath path={bin.path} file={bin.code} />

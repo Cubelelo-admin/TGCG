@@ -174,7 +174,7 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmtKm = (m) => (m / 1000).toFixed(1);
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const isLight = (hex) => { const [r, g, b] = rgb(hex); return 0.299 * r + 0.587 * g + 0.114 * b > 170; };
+  const isLight = (hex) => { const [r, g, b] = rgb(hex); return 0.299 * r + 0.587 * g + 0.114 * b > 130; }; // 130: sky blue (21K) counts as light, green and red do not
   const shade = (hex, f) => "#" + rgb(hex).map((v) => Math.round(v * f).toString(16).padStart(2, "0")).join("");
 
   (C.places || []).forEach((pl) => {

@@ -25,6 +25,27 @@ export type Race = {
   waMeasured?: boolean; // course is World Athletics measured: shows the WA badge on race cards and the course page
 };
 
+// One item of the race-morning programme (Race day and Race ready pages, whole-morning timeline).
+// With a thumb it shows as a picture card; without, as a one-line row.
+export type ProgrammeItem = {
+  time: string; // "8:00 AM", same format as race times
+  end?: string; // "8:15 AM", or a word such as "onwards"
+  title: string;
+  titleHi?: string;
+  icon?: string; // emoji for a one-line row
+  kicker?: string; // small line above the title on a picture card
+  tagline?: string; // shown under the title, e.g. the Hindi subtitle
+  by?: string; // presenter or performer
+  place?: string; // where at the venue
+  link?: { href: string; label: string }; // href relative to the event, e.g. "/race-ready#carnival"
+  text?: string;
+  textHi?: string;
+  supportedBy?: string;
+  supportedByLogo?: string; // saved image in /public, shown small next to "Supported by"
+  thumb?: string; // saved image in /public
+  video?: string; // YouTube id, opened from the thumbnail
+};
+
 export type GalleryVideo = {
   id: string; // YouTube video id
   title: string;
@@ -125,6 +146,7 @@ export type EventConfig = {
   links: {
     register?: string; // external registration form; page shows "opening soon" when absent
     raceInfoPdf?: string;
+    raceReadyPdf?: string; // offline Race ready guide (built by docs/forms/build-race-ready-pdf.mjs), button in the Race ready hero
     hotelsMap?: string;
     bibVenueMap?: string;
     policies?: string; // terms, privacy, refund & payment policies page (linked from the footer)
@@ -179,6 +201,8 @@ export type EventConfig = {
     // "What to wear and bring" on the race-day page (#wear), one card per group
     wearBring?: { icon: string; title: string; titleHi?: string; items: { en: string; hi?: string }[] }[];
     courseVideo?: string; // YouTube id of the course guide video (Race day page, Race ready pop-ups)
+    // Event programme on race morning, merged by time with the race timings in the whole-morning timeline
+    programme?: ProgrammeItem[];
   };
   training?: {
     video?: string;
@@ -211,5 +235,6 @@ export type EventConfig = {
     medal?: string; // a photo of the finisher medal
     prizeMoney?: string; // the prize money poster
     sponsors?: string; // single sponsors poster, used when `sponsors` logos are not set
+    sponsorsPortrait?: string; // tall version of the poster for phones (and the offline PDF)
   };
 };

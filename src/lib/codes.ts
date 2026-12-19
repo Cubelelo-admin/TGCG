@@ -162,6 +162,9 @@ export const deskOf = (code: string) => /^([A-Z]{1,3})-\d+$/.exec(normCode(code)
 /** A runner's BIB in no filled file yet (0065): the line's bin, the picker scans the BIB itself. */
 export const NO_FILE = "NO-FILE";
 
+/** An Other BIB never printed (30061 on, 0085): the picker takes a spare 40xxx BIB (0086). Same as kit_bib_unprinted. */
+export const isUnprintedBib = (bib: string | null | undefined) => !!bib && /^3\d{4}$/.test(bib) && Number(bib) >= 30061;
+
 /**
  * A file of the event: FA-1 … with N files per series, series A up to the event's last (0069 file_series: tgcg-2026
  * FA–FE; 26 = any). Same as kit_bib_file_ok.
