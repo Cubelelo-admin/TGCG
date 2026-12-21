@@ -11,15 +11,18 @@ import AdminAlertsCard from "./AdminAlertsCard";
 
 type AdminEventOption = { slug: string; name: string; is_active: boolean };
 
-type NavEntry = { key: string; label: string; href: string; icon: IconName; sub?: boolean };
+/** page: the access page key that shows the item, when it isn't the item's own key (Feedback follows Registrations). */
+type NavEntry = { key: string; label: string; href: string; icon: IconName; sub?: boolean; page?: PageKey };
 
-// One item per page, no sub-items. The Desk and Handover desk stations have no item: volunteers use them in the
+// One item per page, no sub-items (Feedback is the one page of another, Registrations, with an item of its own). The Desk and Handover desk stations have no item: volunteers use them in the
 // volunteer app (/v), and admins open them from the Expo and Corporate headers. Support desk stands alone.
 // Pickers work in /v too. Configuration goes below the divider. Keys are the access page keys (src/lib/access.ts):
 // staff see only the items their level opens (0058).
 const NAV: NavEntry[] = [
   { key: "dashboard", label: "Dashboard", href: "/admin", icon: "dashboard" },
   { key: "registrations", label: "Registrations", href: "/admin/registrations", icon: "registrations" },
+  // Race feedback (0087): a page of Registrations, with its own item so it's easy to find after the race.
+  { key: "feedback", label: "Feedback", href: "/admin/registrations/feedback", icon: "message", page: "registrations" },
   { key: "inventory", label: "Inventory", href: "/admin/inventory", icon: "package" },
   { key: "corporate", label: "Corporate", href: "/admin/corporate", icon: "kit" },
   { key: "expo", label: "Expo", href: "/admin/expo", icon: "userCheck" },
@@ -151,7 +154,7 @@ export default function AdminShell({
   selectedSlug: string | null;
   children: ReactNode;
 }) {
-  const visible = (entries: NavEntry[]) => entries.filter((e) => pages.includes(e.key as PageKey));
+  const visible = (entries: NavEntry[]) => entries.filter((e) => pages.includes(e.page ?? (e.key as PageKey)));
   const nav = { top: visible(NAV), bottom: visible(BOTTOM_NAV) };
   const brandName = "TGCG Admin";
   const pathname = usePathname();

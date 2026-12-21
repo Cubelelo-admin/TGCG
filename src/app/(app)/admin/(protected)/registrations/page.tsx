@@ -129,6 +129,10 @@ export default async function AdminRegistrationsPage({
                 Export CSV
               </a>
             )}
+            <Link href="/admin/registrations/feedback" className={buttonClass()}>
+              <Icon name="message" size={16} />
+              Feedback
+            </Link>
             <Link href="/admin/registrations/deleted" className={buttonClass()}>
               <Icon name="trash" size={16} />
               Deleted

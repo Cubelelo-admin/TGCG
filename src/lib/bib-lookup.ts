@@ -7,8 +7,8 @@ import { OTP_MAX_ATTEMPTS, PHONE_REGEX, hashOtpCode } from "@/lib/otp";
 
 type Supabase = ReturnType<typeof createServiceClient>;
 
-// Public site slug (src/site/content/*) → events.slug in the database.
-const EVENT_SLUGS: Record<string, string> = {
+// Public site slug (src/site/content/*) → events.slug in the database. Also used by /api/feedback.
+export const EVENT_SLUGS: Record<string, string> = {
   raipur: "tgcg-2026",
   raigarh: "raigarh-2027",
 };

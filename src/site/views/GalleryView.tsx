@@ -1,6 +1,7 @@
 import InstagramSection from "@/site/components/InstagramSection";
 import PageHero from "@/site/components/PageHero";
 import RacePhotos from "@/site/components/RacePhotos";
+import FeedbackForm from "@/site/components/FeedbackForm";
 import RegisterCta from "@/site/components/RegisterCta";
 import ThemeCarousel from "@/site/components/ThemeCarousel";
 import YouTube from "@/site/components/YouTube";
@@ -96,6 +97,14 @@ export default function GalleryView({ e }: { e: EventConfig }) {
               <strong>Photos and videos from {e.shortName} will appear here after race day.</strong>
               <span className="hi">रेस के बाद फ़ोटो और वीडियो यहाँ देखें।</span>
             </div>
+          </div>
+        </section>
+      )}
+
+      {e.feedbackOpen && (
+        <section className="section">
+          <div className="container narrow">
+            <FeedbackForm event={e.slug} eventName={`${e.shortName} ${e.edition}`} />
           </div>
         </section>
       )}

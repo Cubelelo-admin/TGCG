@@ -41,6 +41,7 @@ export const raipur: EventConfig = {
   courseMap: "/events/raipur/course-map/index.html",
   rules: raipurRules,
   pastResults: raipurPastResults,
+  feedbackOpen: true, // race feedback form on Results and Gallery (answers: Admin → Registrations → Feedback)
   pastResultsGaps: [
     {
       label: "2020–21",

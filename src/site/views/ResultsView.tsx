@@ -4,6 +4,7 @@ import CourseRecords from "@/site/components/CourseRecords";
 import PastResults from "@/site/components/PastResults";
 import RacePhotos from "@/site/components/RacePhotos";
 import ResultsLookup from "@/site/components/ResultsLookup";
+import FeedbackForm from "@/site/components/FeedbackForm";
 import type { EventConfig } from "@/site/content/types";
 import { waLink } from "@/site/lib/event";
 
@@ -26,6 +27,7 @@ export default function ResultsView({ e }: { e: EventConfig }) {
           <nav className="jump-links" aria-label="On this page">
             <a href="#this-year">{e.edition} results</a>
             <a href="#records">Track records</a>
+            {e.feedbackOpen && <a href="#feedback">Give feedback</a>}
             {current && e.links.photos && <a href="#photos">Race photos</a>}
             {past.length > 0 && <a href="#past">Past editions &amp; certificates</a>}
           </nav>
@@ -84,6 +86,11 @@ export default function ResultsView({ e }: { e: EventConfig }) {
               >
                 Tell me when results are out
               </a>
+            </div>
+          )}
+          {e.feedbackOpen && (
+            <div className="mt">
+              <FeedbackForm event={e.slug} eventName={`${e.shortName} ${e.edition}`} />
             </div>
           )}
           {e.links.photos && (

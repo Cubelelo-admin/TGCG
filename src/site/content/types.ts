@@ -187,6 +187,8 @@ export type EventConfig = {
     clipsVideo?: string; // YouTube id of the "how to use the BIB clips" video (Race Info BIB card, Race ready page)
   };
   pastResults?: PastEdition[]; // newest first
+  // Race feedback form (0087) on the Results and Gallery pages. Needs the event in EVENT_SLUGS (src/lib/bib-lookup.ts).
+  feedbackOpen?: boolean;
   // Editions with no published results, shown as their own tab, e.g. { label: "2020–21", after: 2022, note: "..." }
   pastResultsGaps?: { label: string; after: number; note: string; noteHi?: string }[];
   // Rules & FAQ page (/rules). Omit to hide the page and its links.

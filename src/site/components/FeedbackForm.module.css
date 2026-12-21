@@ -1,0 +1,178 @@
+/* Race feedback form (FeedbackForm.tsx) on the Results and Gallery pages. */
+.card {
+  background: var(--white);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow);
+  border-top: 4px solid var(--brand-2);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.head h3 {
+  margin: 6px 0 4px;
+  font-size: 1.25rem;
+}
+.head p {
+  margin: 0;
+}
+.head :global(.hi) {
+  display: block;
+  margin-top: 4px;
+}
+.icon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.field small {
+  font-weight: 400;
+  color: var(--muted);
+}
+.field input,
+.field textarea {
+  font: inherit;
+  font-weight: 400;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  width: 100%;
+  min-width: 0;
+}
+.field textarea {
+  resize: vertical;
+}
+.field input:focus,
+.field textarea:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.races,
+.rating {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.races legend,
+.rating legend {
+  font-weight: 600;
+  font-size: 0.95rem;
+  margin-bottom: 8px;
+  padding: 0;
+}
+.rating legend :global(.hi) {
+  display: block;
+  font-weight: 400;
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+.chips,
+.scale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chips label,
+.scale label {
+  position: relative;
+  cursor: pointer;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  font-weight: 600;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.chips label {
+  padding: 8px 14px;
+}
+.scale label {
+  width: 42px;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.chips input,
+.scale input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.chips label:has(input:focus-visible),
+.scale label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.chips label:hover,
+.scale label:hover {
+  border-color: var(--brand-2);
+}
+.chips .on,
+.scale .on {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.ratings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 16px 24px;
+}
+.scaleKey {
+  margin: -6px 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fde8e8;
+  color: #9b1c1c;
+  font-weight: 600;
+}
+.card > :global(.btn) {
+  align-self: flex-start;
+}
+
+.done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  padding: 12px 0;
+}
+.done > span:first-child {
+  font-size: 2rem;
+}
+.done p {
+  margin: 4px 0;
+}
