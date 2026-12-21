@@ -58,20 +58,20 @@ export default function ChooseEvent() {
           </p>
         </header>
 
-        {/* Already registered for Raipur → race-ready guide */}
+        {/* Raipur 2026 is run → results, certificates and race photos */}
         <div className="container chooser-ready-wrap reveal">
-          <Link href="/raipur/race-ready" className="chooser-ready" data-event="raipur">
+          <Link href="/raipur/results" className="chooser-ready" data-event="raipur">
             <span className="chooser-ready-icon" aria-hidden="true">
               <Image src="/LR_profile_pic.png" alt="" width={56} height={56} />
             </span>
             <span className="chooser-ready-text">
               <strong>
-                Registered for TGCG Raipur? Get race-ready
-                <span className="hi">रायपुर के लिए पंजीकरण हो गया? रेस की तैयारी करें</span>
+                TGCG Raipur 2026: provisional results are out
+                <span className="hi">TGCG रायपुर 2026: अस्थायी परिणाम आ गए हैं</span>
               </strong>
               <span className="chooser-ready-sub">
-                Your BIB number, BIB collection, pacers, timings, course map and pace calculator.
-                <span className="hi">बिब नंबर, बिब कलेक्शन, पेसर, समय, कोर्स मैप और पेस कैलकुलेटर।</span>
+                Winners in every category and your time. Official race photos tonight; final results and certificates by 15 January.
+                <span className="hi">हर श्रेणी के विजेता और आपका समय। आधिकारिक फ़ोटो आज रात; अंतिम परिणाम और सर्टिफिकेट 15 जनवरी तक।</span>
               </span>
             </span>
             <span className="chooser-ready-go" aria-hidden="true">

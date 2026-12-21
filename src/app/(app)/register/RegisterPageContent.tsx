@@ -48,7 +48,7 @@ export default async function RegisterPageContent({
               target="_top"
               className="mt-6 inline-flex items-center justify-center rounded-lg bg-[#111827] px-5 py-3 text-sm font-bold text-white hover:bg-[#374151]"
             >
-              Race ready / रेस की तैयारी
+              Results &amp; photos / परिणाम और फ़ोटो
             </a>
           ) : null}
           <p className="mt-4 text-xs text-[#6b7280]">

@@ -15,7 +15,7 @@ import type { EventConfig } from "@/site/content/types";
 import { closedCta, raceWindow, racePrices, registrationStatus, waLink } from "@/site/lib/event";
 import CoursePreview from "@/site/components/CoursePreview";
 import EventJsonLd from "@/site/components/EventJsonLd";
-import RaceReadyTeaser from "@/site/components/RaceReadyTeaser";
+import ResultsTeaser from "@/site/components/ResultsTeaser";
 import RegistrationHaltNotice from "@/site/components/RegistrationHaltNotice";
 import RegistrationLimitNotice from "@/site/components/RegistrationLimitNotice";
 
@@ -151,7 +151,7 @@ export default function HomeView({ e }: { e: EventConfig }) {
         </section>
       )}
 
-      {e.slug === "raipur" && <RaceReadyTeaser e={e} />}
+      {e.slug === "raipur" && <ResultsTeaser e={e} />}
 
       {/* ---------- Races ---------- */}
       <section className="section">

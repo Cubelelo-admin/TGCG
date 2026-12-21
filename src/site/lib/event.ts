@@ -66,10 +66,10 @@ export function registrationStatus(e: EventConfig, now = Date.now()): Registrati
   return "open";
 }
 
-/** Where "closed" buttons point: the Race ready page where the event has one (Raipur), else the race-day guide. */
+/** Where "closed" buttons point: Raipur's race is run, so its Results page (results, certificates, photos); else the race-day guide. */
 export const closedCta = (e: EventConfig) =>
   e.slug === "raipur"
-    ? { href: `${e.basePath}/race-ready`, en: "Race ready", hi: "रेस की तैयारी" }
+    ? { href: `${e.basePath}/results`, en: "Results & photos", hi: "परिणाम और फ़ोटो" }
     : { href: `${e.basePath}/race-day`, en: "Race day guide", hi: "रेस डे गाइड" };
 
 export const isRegistrationOpen = (e: EventConfig, now = Date.now()) => registrationStatus(e, now) === "open";

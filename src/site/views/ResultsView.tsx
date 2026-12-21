@@ -9,7 +9,11 @@ import { waLink } from "@/site/lib/event";
 
 export default function ResultsView({ e }: { e: EventConfig }) {
   const template = e.links.results;
-  const past = e.pastResults ?? [];
+  // This year's results, once the timing partner publishes them, sit at the top; earlier editions go below.
+  const current = e.pastResults?.find((x) => x.year === e.edition);
+  const past = (e.pastResults ?? []).filter((x) => x !== current);
+  const allEditions = e.pastResults ?? [];
+  const finalBy = current ? e.links.finalResultsBy : undefined;
 
   return (
     <>
@@ -18,18 +22,50 @@ export default function ResultsView({ e }: { e: EventConfig }) {
         title="Results & certificates"
         subtitle={`Find your finish time and download your timing certificate, for this year and every past edition${e.links.photos ? ", and find your race-day photos" : ""}. परिणाम और सर्टिफिकेट।`}
       >
-        {past.length > 0 && (
+        {allEditions.length > 0 && (
           <nav className="jump-links" aria-label="On this page">
             <a href="#this-year">{e.edition} results</a>
             <a href="#records">Track records</a>
-            <a href="#past">Past editions &amp; certificates</a>
+            {current && e.links.photos && <a href="#photos">Race photos</a>}
+            {past.length > 0 && <a href="#past">Past editions &amp; certificates</a>}
           </nav>
         )}
       </PageHero>
 
       <section className="section" id="this-year">
-        <div className="container narrow">
-          {template ? (
+        <div className={current ? "container" : "container narrow"}>
+          {current ? (
+            <div className="reveal">
+              <div className="section-head">
+                <p className="eyebrow">{finalBy ? "Provisional results · अस्थायी परिणाम" : "Results are out · परिणाम घोषित"}</p>
+                <h2>{finalBy ? `${e.edition} winners & your time` : `${e.edition} winners & your certificate`}</h2>
+                {finalBy ? (
+                  <p className="muted">Top 3 in every category. Look up your provisional time with your BIB number below.</p>
+                ) : (
+                  <p className="muted">
+                    Top 3 in every category, and your timing certificate with your BIB number. अपने BIB नंबर से सर्टिफिकेट डाउनलोड करें।
+                  </p>
+                )}
+              </div>
+              {finalBy && (
+                <div className="provisional-note" role="note">
+                  <span className="provisional-note-icon" aria-hidden="true">
+                    ⏳
+                  </span>
+                  <div>
+                    <strong>
+                      These are provisional results: the final results come by {finalBy.en}, and timing certificates can be downloaded
+                      from then.
+                    </strong>
+                    <span className="hi">
+                      ये अस्थायी परिणाम हैं। अंतिम परिणाम {finalBy.hi} तक आएँगे, और सर्टिफिकेट तभी से डाउनलोड होंगे।
+                    </span>
+                  </div>
+                </div>
+              )}
+              <PastResults editions={[current]} certificatesFrom={finalBy?.en} />
+            </div>
+          ) : template ? (
             <div className="info-card results-card reveal">
               <h2>Look up your {e.edition} result</h2>
               <p className="muted">Enter the number printed on your BIB. Your result opens on the timing partner&apos;s site.</p>
@@ -58,15 +94,15 @@ export default function ResultsView({ e }: { e: EventConfig }) {
         </div>
       </section>
 
-      {past.length > 0 && (
+      {allEditions.length > 0 && (
         <section className="section section-navy section-texture" id="records">
           <div className="container">
             <div className="section-head reveal">
               <p className="eyebrow">TGCG track records · कोर्स रिकॉर्ड</p>
               <h2>The fastest ever at TGCG</h2>
-              <p>Can you beat them on {e.dateLabel.replace(/^\w+, /, "")}?</p>
+              <p>{current ? `Updated with the ${e.edition} results. Can you beat them next year?` : `Can you beat them on ${e.dateLabel.replace(/^\w+, /, "")}?`}</p>
             </div>
-            <CourseRecords editions={past} />
+            <CourseRecords editions={allEditions} />
           </div>
         </section>
       )}

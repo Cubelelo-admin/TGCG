@@ -34,14 +34,16 @@ function PodiumList({ p }: { p: Podium }) {
 
 type Gap = { label: string; after: number; note: string; noteHi?: string };
 
-export default function PastResults({ editions, gaps = [] }: { editions: PastEdition[]; gaps?: Gap[] }) {
+// certificatesFrom: results are provisional and certificates come later (e.g. "15 January"); the box then looks up the time only.
+export default function PastResults({ editions, gaps = [], certificatesFrom }: { editions: PastEdition[]; gaps?: Gap[]; certificatesFrom?: string }) {
   const [year, setYear] = useState(editions[0]?.year);
   const [gap, setGap] = useState<Gap | null>(null);
   const [bib, setBib] = useState("");
   const ed = editions.find((x) => x.year === year) ?? editions[0];
   if (!ed) return null;
 
-  const tabs = (
+  // A single edition with no gap tabs (this year at the top of the Results page) needs no year picker.
+  const tabs = editions.length < 2 && gaps.length === 0 ? null : (
     <div className="pr-years" role="tablist" aria-label="Edition">
       {editions.map((x) => (
         <span key={x.year} className="pr-tabgroup">
@@ -98,9 +100,10 @@ export default function PastResults({ editions, gaps = [] }: { editions: PastEdi
         }}
       >
         <div>
-          <strong>Your {ed.year} certificate</strong>
+          <strong>{certificatesFrom ? `Your ${ed.year} time (provisional)` : `Your ${ed.year} certificate`}</strong>
           <span>
             {ed.name} · results by {partner(ed)}
+            {certificatesFrom && ` · certificates from ${certificatesFrom}`}
           </span>
         </div>
         {ed.provider === "sts" ? (
@@ -114,7 +117,7 @@ export default function PastResults({ editions, gaps = [] }: { editions: PastEdi
               onChange={(ev) => setBib(ev.target.value)}
             />
             <button type="submit" className="btn btn-primary">
-              {bib.trim() ? "Get my certificate ↗" : "All results ↗"}
+              {bib.trim() ? (certificatesFrom ? "See my time ↗" : "Get my certificate ↗") : "All results ↗"}
             </button>
           </div>
         ) : (
@@ -153,7 +156,7 @@ export default function PastResults({ editions, gaps = [] }: { editions: PastEdi
         ))}
       </div>
       <p className="pr-note">
-        Chip (net) times, top 3 per category, from the official timing partner. Full results and certificates:{" "}
+        Chip (net) times, top 3 per category, from the official timing partner{certificatesFrom ? ` (provisional; final results and certificates by ${certificatesFrom})` : ""}. Full results{certificatesFrom ? "" : " and certificates"}:{" "}
         <a href={resultUrl(ed)} target="_blank" rel="noopener noreferrer" className="link">
           {ed.name} on {partner(ed)} ↗
         </a>

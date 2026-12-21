@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { RegistrationHalt } from "@/lib/registration-halt";
 
 // "Registration is paused" card with the WhatsApp waitlist button, or (closed halt) "full and closed" with the
-// Race ready (or race-day guide) button (English + Hindi). cta comes from closedCta().
+// Results & photos (or race-day guide) button (English + Hindi). cta comes from closedCta().
 export default function RegistrationHaltNotice({ halt, cta }: { halt: RegistrationHalt; cta: { href: string; en: string; hi: string } }) {
   if (halt.closed) {
     return (

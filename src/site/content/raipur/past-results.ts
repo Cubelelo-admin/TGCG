@@ -2,8 +2,566 @@ import type { PastEdition } from "../types";
 
 // Past TGCG / LetsRun Raipur results: top 3 per category, with links to each year's official results.
 // Generated from the timing partners' public results (Sports Timing Solutions for 2018+, iFinish for 2016-17)
-// on 2026-11-27. Times are chip times (net). Edit by hand if a correction is needed.
+// on 2026-11-27; 2026 added on 2026-12-21 from the provisional results (Sports Timing Solutions, event 96337).
+// Times are chip times (net). Edit by hand if a correction is needed.
 export const raipurPastResults: PastEdition[] = [
+  {
+    "year": 2026,
+    "name": "The Great Chhattisgarh Run 2026",
+    "provider": "sts",
+    "eventId": 96337,
+    "races": [
+      {
+        "label": "42K Marathon",
+        "competitive": true,
+        "source": "Marathon - Competitive",
+        "main": [
+          {
+            "name": "Men",
+            "top": [
+              {
+                "name": "Udit Pal",
+                "bib": "30023",
+                "time": "02:29:03"
+              },
+              {
+                "name": "Gulshan Dungdung",
+                "bib": "42083",
+                "time": "02:33:22"
+              },
+              {
+                "name": "Aslesh Kumar Rajwade",
+                "bib": "42085",
+                "time": "02:33:47"
+              }
+            ]
+          },
+          {
+            "name": "Women",
+            "top": [
+              {
+                "name": "Faleshwari",
+                "bib": "42086",
+                "time": "03:07:43"
+              },
+              {
+                "name": "Pragya Rajwade",
+                "bib": "42013",
+                "time": "03:24:28"
+              },
+              {
+                "name": "Nikita Shahu",
+                "bib": "42120",
+                "time": "03:26:51"
+              }
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "name": "35–45 yrs Men",
+            "top": [
+              {
+                "name": "Jitendra Patle",
+                "bib": "42048",
+                "time": "02:50:09"
+              },
+              {
+                "name": "Sahab Kumar",
+                "bib": "42122",
+                "time": "02:53:20"
+              },
+              {
+                "name": "Gopabandhu Naik",
+                "bib": "42051",
+                "time": "02:55:50"
+              }
+            ]
+          },
+          {
+            "name": "46+ yrs Men",
+            "top": [
+              {
+                "name": "Laxman Lal Sahu",
+                "bib": "42074",
+                "time": "03:21:58"
+              },
+              {
+                "name": "Chandu Bhongade",
+                "bib": "42047",
+                "time": "03:23:56"
+              },
+              {
+                "name": "Manoj Kumar Sharma",
+                "bib": "42018",
+                "time": "03:38:10"
+              }
+            ]
+          },
+          {
+            "name": "35–45 yrs Women",
+            "top": [
+              {
+                "name": "Kiran Sahu",
+                "bib": "42087",
+                "time": "03:56:52"
+              },
+              {
+                "name": "Satovisha Samajdar",
+                "bib": "42029",
+                "time": "04:30:25"
+              },
+              {
+                "name": "Deepali Rathod",
+                "bib": "42091",
+                "time": "05:16:43"
+              }
+            ]
+          },
+          {
+            "name": "46+ yrs Women",
+            "top": [
+              {
+                "name": "Renu Rajguru",
+                "bib": "42011",
+                "time": "05:16:08"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "42K Marathon",
+        "competitive": false,
+        "source": "Marathon",
+        "main": [
+          {
+            "name": "Men",
+            "top": [
+              {
+                "name": "Cosmas Kipkorir",
+                "bib": "30041",
+                "time": "02:40:00"
+              },
+              {
+                "name": "Phoolchand Pande",
+                "bib": "42038",
+                "time": "03:24:57"
+              },
+              {
+                "name": "Bedabyash Behera",
+                "bib": "42060",
+                "time": "03:55:31"
+              }
+            ]
+          }
+        ],
+        "groups": []
+      },
+      {
+        "label": "21K Half Marathon",
+        "competitive": true,
+        "source": "Half Marathon - Competitive",
+        "main": [
+          {
+            "name": "Men",
+            "top": [
+              {
+                "name": "Ashutosh Kumar Bind",
+                "bib": "21139",
+                "time": "01:10:55"
+              },
+              {
+                "name": "Bhavesh Kumar Salam",
+                "bib": "21008",
+                "time": "01:12:30"
+              },
+              {
+                "name": "Mohd Vasim",
+                "bib": "21365",
+                "time": "01:12:52"
+              }
+            ]
+          },
+          {
+            "name": "Women",
+            "top": [
+              {
+                "name": "Neeta Salame",
+                "bib": "21478",
+                "time": "01:24:02"
+              },
+              {
+                "name": "Rukhmani Sahu",
+                "bib": "21138",
+                "time": "01:29:21"
+              },
+              {
+                "name": "Pooja Mordia",
+                "bib": "21211",
+                "time": "01:48:04"
+              }
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "name": "35–45 yrs Men",
+            "top": [
+              {
+                "name": "Narottam Singh Dhruw",
+                "bib": "21316",
+                "time": "01:23:46"
+              },
+              {
+                "name": "Jerry Varghese",
+                "bib": "21177",
+                "time": "01:35:23"
+              },
+              {
+                "name": "Kundan Chandrakar",
+                "bib": "21208",
+                "time": "01:35:57"
+              }
+            ]
+          },
+          {
+            "name": "46+ yrs Men",
+            "top": [
+              {
+                "name": "Anil Kumar Ray",
+                "bib": "21242",
+                "time": "01:33:39"
+              },
+              {
+                "name": "Dattakumar G Sonawale",
+                "bib": "21105",
+                "time": "01:36:07"
+              },
+              {
+                "name": "Ram Dayal Dhruw",
+                "bib": "21061",
+                "time": "01:45:27"
+              }
+            ]
+          },
+          {
+            "name": "35–45 yrs Women",
+            "top": [
+              {
+                "name": "Swati Dubey",
+                "bib": "21050",
+                "time": "02:06:26"
+              },
+              {
+                "name": "Ankita Agrawal",
+                "bib": "21100",
+                "time": "02:10:51"
+              },
+              {
+                "name": "Hemawati Singh",
+                "bib": "21457",
+                "time": "02:11:51"
+              }
+            ]
+          },
+          {
+            "name": "46+ yrs Women",
+            "top": [
+              {
+                "name": "Balwinder Kaur",
+                "bib": "21409",
+                "time": "01:55:19"
+              },
+              {
+                "name": "Shobha Yadav",
+                "bib": "21083",
+                "time": "02:03:14"
+              },
+              {
+                "name": "Amarjeet Reyya",
+                "bib": "21535",
+                "time": "02:07:55"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "21K Half Marathon",
+        "competitive": false,
+        "source": "Half Marathon",
+        "main": [
+          {
+            "name": "Men",
+            "top": [
+              {
+                "name": "Stephen Kosgei",
+                "bib": "30047",
+                "time": "01:09:57"
+              },
+              {
+                "name": "Aditya Agrawal",
+                "bib": "21184",
+                "time": "01:32:36"
+              },
+              {
+                "name": "Harshwardhan Shukla",
+                "bib": "21102",
+                "time": "01:33:29"
+              }
+            ]
+          },
+          {
+            "name": "Women",
+            "top": [
+              {
+                "name": "Archna Vyas",
+                "bib": "21037",
+                "time": "02:12:17"
+              },
+              {
+                "name": "Samidha Agrawal",
+                "bib": "21163",
+                "time": "02:16:19"
+              },
+              {
+                "name": "Bhavna Gupta",
+                "bib": "21505",
+                "time": "02:17:54"
+              }
+            ]
+          }
+        ],
+        "groups": []
+      },
+      {
+        "label": "10K",
+        "competitive": true,
+        "source": "10 Km Run - Competitive",
+        "main": [
+          {
+            "name": "Men",
+            "top": [
+              {
+                "name": "Tarkeshwar",
+                "bib": "10121",
+                "time": "00:32:17"
+              },
+              {
+                "name": "Yudhishthir Kumar Sahu",
+                "bib": "10122",
+                "time": "00:32:43"
+              },
+              {
+                "name": "Ishwar Prasad Sinha",
+                "bib": "10673",
+                "time": "00:35:24"
+              }
+            ]
+          },
+          {
+            "name": "Women",
+            "top": [
+              {
+                "name": "Meera Sahu",
+                "bib": "21399",
+                "time": "00:42:58"
+              },
+              {
+                "name": "Roshnee Sen",
+                "bib": "10732",
+                "time": "00:52:26"
+              },
+              {
+                "name": "Bhismalata Markam",
+                "bib": "10159",
+                "time": "00:55:58"
+              }
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "name": "35–45 yrs Men",
+            "top": [
+              {
+                "name": "Nek Ram",
+                "bib": "10733",
+                "time": "00:37:10"
+              },
+              {
+                "name": "Pranab Biswas",
+                "bib": "10042",
+                "time": "00:37:12"
+              },
+              {
+                "name": "Naresh Kumar Kushwaha",
+                "bib": "10599",
+                "time": "00:38:31"
+              }
+            ]
+          },
+          {
+            "name": "46+ yrs Men",
+            "top": [
+              {
+                "name": "Subhash Rakhadu Chimankar",
+                "bib": "10533",
+                "time": "00:37:11"
+              },
+              {
+                "name": "Dillip Kumar Pradhan",
+                "bib": "10625",
+                "time": "00:42:05"
+              },
+              {
+                "name": "Dindyal Jethumal",
+                "bib": "10127",
+                "time": "00:44:08"
+              }
+            ]
+          },
+          {
+            "name": "35–45 yrs Women",
+            "top": [
+              {
+                "name": "Indravati Rajwade",
+                "bib": "10739",
+                "time": "01:02:35"
+              },
+              {
+                "name": "Swati Goel",
+                "bib": "10055",
+                "time": "01:04:52"
+              },
+              {
+                "name": "Rakhi Maheshwari",
+                "bib": "10767",
+                "time": "01:06:32"
+              }
+            ]
+          },
+          {
+            "name": "46+ yrs Women",
+            "top": [
+              {
+                "name": "Anju Yadav",
+                "bib": "10514",
+                "time": "01:06:17"
+              },
+              {
+                "name": "Manpreet Kaur",
+                "bib": "10179",
+                "time": "01:09:59"
+              },
+              {
+                "name": "Rajani Gouniyal",
+                "bib": "10598",
+                "time": "01:12:41"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "10K",
+        "competitive": false,
+        "source": "10 Km Run",
+        "main": [
+          {
+            "name": "Men",
+            "top": [
+              {
+                "name": "Budheswar Verma",
+                "bib": "10504",
+                "time": "00:45:50"
+              },
+              {
+                "name": "Kuldeep Kesharwani",
+                "bib": "10793",
+                "time": "00:45:57"
+              },
+              {
+                "name": "Pahal Mandavi",
+                "bib": "10762",
+                "time": "00:47:28"
+              }
+            ]
+          },
+          {
+            "name": "Women",
+            "top": [
+              {
+                "name": "Saraswati Singh",
+                "bib": "10415",
+                "time": "00:54:20"
+              },
+              {
+                "name": "Vivena Drolia",
+                "bib": "30052",
+                "time": "00:57:53"
+              },
+              {
+                "name": "Aishwarya Chandrakar",
+                "bib": "10741",
+                "time": "01:01:00"
+              }
+            ]
+          }
+        ],
+        "groups": []
+      },
+      {
+        "label": "6K Dream Run",
+        "competitive": false,
+        "source": "6 Km - Dream Run",
+        "main": [
+          {
+            "name": "Men",
+            "top": [
+              {
+                "name": "Shailendra",
+                "bib": "63690",
+                "time": "00:25:44"
+              },
+              {
+                "name": "Anil Kumar Kashiya",
+                "bib": "62094",
+                "time": "00:27:06"
+              },
+              {
+                "name": "Tukesh Kumar",
+                "bib": "60930",
+                "time": "00:27:58"
+              }
+            ]
+          },
+          {
+            "name": "Women",
+            "top": [
+              {
+                "name": "Poona Bai Sahu",
+                "bib": "60931",
+                "time": "00:27:59"
+              },
+              {
+                "name": "Daya Bai Nayak",
+                "bib": "60929",
+                "time": "00:31:48"
+              },
+              {
+                "name": "Akshara Thakur",
+                "bib": "61960",
+                "time": "00:33:50"
+              }
+            ]
+          }
+        ],
+        "groups": []
+      }
+    ]
+  },
   {
     "year": 2025,
     "name": "The Great Chhattisgarh Run 2025",

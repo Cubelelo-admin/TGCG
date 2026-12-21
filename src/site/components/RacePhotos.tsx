@@ -16,6 +16,12 @@ export default function RacePhotos({ e }: { e: EventConfig }) {
           📸
         </span>
         <h3>Find your race-day photos</h3>
+        {e.links.photosNote && (
+          <p className={s.note}>
+            <strong>{e.links.photosNote.en}</strong>
+            <span className="hi">{e.links.photosNote.hi}</span>
+          </p>
+        )}
         <p className="muted">
           Find your photos from LetsRun The Great Chhattisgarh Run, taken by Wedding Gatha, the official photographer. <strong>Free to download for 1 month</strong> after the
           photos are uploaded, so save yours soon.

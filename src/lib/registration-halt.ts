@@ -53,12 +53,12 @@ export const RAIPUR_FULL: RegistrationHalt = {
   title: "Registration is full and closed",
   titleHi: "पंजीकरण पूर्ण हो गया है और बंद है",
   message:
-    "Every race of TGCG Raipur 2026 is full, and registration is now closed. Thank you, Raipur! See you at the start line on Sunday, 20 December.",
+    "Every race of TGCG Raipur 2026 is full, and registration is now closed. Thank you for running with us on Sunday, 20 December, Raipur! Provisional results are out; the official photos come tonight, and final results and certificates by 15 January.",
   messageHi:
-    "TGCG रायपुर 2026 की सभी दौड़ें भर चुकी हैं, और पंजीकरण अब बंद है। धन्यवाद रायपुर! रविवार, 20 दिसम्बर को स्टार्ट लाइन पर मिलते हैं।",
+    "TGCG रायपुर 2026 की सभी दौड़ें भर चुकी हैं, और पंजीकरण अब बंद है। रविवार, 20 दिसम्बर को हमारे साथ दौड़ने के लिए धन्यवाद रायपुर! अस्थायी परिणाम आ गए हैं; आधिकारिक फ़ोटो आज रात, और अंतिम परिणाम व सर्टिफिकेट 15 जनवरी तक।",
   short: "All races are full. Thank you, Raipur!",
   shortHi: "सभी दौड़ें भर चुकी हैं। धन्यवाद रायपुर!",
-  readyHref: "/raipur/race-ready",
+  readyHref: "/raipur/results",
 };
 
 // Closed 13 Dec 2026 (the user's request): every race full, registration closed, no waitlist.

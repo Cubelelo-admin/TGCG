@@ -153,6 +153,11 @@ export type EventConfig = {
     results?: string; // results / certificate URL; "{bib}" is replaced by the runner's BIB number
     photos?: string; // runner photo gallery (official photographer): Results, Gallery and Race ready pages
     photosQr?: string; // QR code image for the photos link, in /public
+    // While this year's results are provisional: when the final results and certificates come (e.g. "15 January").
+    // Shown on the Results page, the event home page and the site home banner. Remove once final.
+    finalResultsBy?: { en: string; hi: string };
+    // A notice on the photos card while the official photos aren't downloadable yet. Remove once they are.
+    photosNote?: { en: string; hi: string };
   };
   contact: {
     whatsappNumber: string;
