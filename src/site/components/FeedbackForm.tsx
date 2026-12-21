@@ -88,9 +88,9 @@ export default function FeedbackForm({ event, eventName }: { event: string; even
         </span>
         <h3>How was the run? Tell us</h3>
         <p className="muted">
-          Thank you for being part of {eventName}. Be honest: rate each part from 1 to 5 (5 is best), so we keep what works and fix
+          Thank you for being part of {eventName}. Be honest: rate each part from 1 to 5 (1 😞 is lowest, 5 😄 is highest), so we keep what works and fix
           what didn&apos;t.
-          <span className="hi">हमें बताएँ कैसी रही दौड़। हर हिस्से को 1 से 5 में रेट करें (5 सबसे अच्छा)।</span>
+          <span className="hi">हमें बताएँ कैसी रही दौड़। हर हिस्से को 1 से 5 में रेट करें (1 😞 सबसे कम, 5 😄 सबसे अच्छा)।</span>
         </p>
       </header>
 
@@ -140,6 +140,10 @@ export default function FeedbackForm({ event, eventName }: { event: string; even
 
       {ran && (
         <>
+          <p className={s.scaleKey}>
+            <strong>1 😞 lowest · 5 😄 highest</strong>
+            <span className="hi-inline"> · 1 😞 सबसे कम · 5 😄 सबसे अच्छा</span>
+          </p>
           <div className={s.ratings}>
             {FEEDBACK_RATINGS.map((r) => (
               <RatingRow
@@ -151,7 +155,6 @@ export default function FeedbackForm({ event, eventName }: { event: string; even
               />
             ))}
           </div>
-          <p className={s.scaleKey}>1 = Not good · 5 = Excellent</p>
           <label className={s.field}>
             <span>
               The best thing about the run <span className="hi-inline">· दौड़ की सबसे अच्छी बात</span>
