@@ -107,7 +107,10 @@ export default function ResultsView({ e }: { e: EventConfig }) {
             <div className="section-head reveal">
               <p className="eyebrow">TGCG track records · कोर्स रिकॉर्ड</p>
               <h2>The fastest ever at TGCG</h2>
-              <p>{current ? `Updated with the ${e.edition} results. Can you beat them next year?` : `Can you beat them on ${e.dateLabel.replace(/^\w+, /, "")}?`}</p>
+              <p>
+                {current ? `Updated with the ${e.edition} results. ` : ""}
+                Can you beat them on {(e.nextEdition?.dateLabel ?? e.dateLabel).replace(/^\w+, /, "")}?
+              </p>
             </div>
             <CourseRecords editions={allEditions} />
           </div>

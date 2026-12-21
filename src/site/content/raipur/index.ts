@@ -41,6 +41,15 @@ export const raipur: EventConfig = {
   courseMap: "/events/raipur/course-map/index.html",
   rules: raipurRules,
   pastResults: raipurPastResults,
+  nextEdition: {
+    edition: 2027,
+    name: "The Great Chhattisgarh Run 2027",
+    date: "2027-12-19T04:00:00+05:30",
+    dateLabel: "Sunday, 19 December 2027",
+    dateLabelHi: "रविवार, 19 दिसम्बर 2027",
+    registrationOpens: "Opens in August 2027",
+    registrationOpensHi: "अगस्त 2027 में खुलेगा",
+  },
   feedbackOpen: true, // race feedback form on Results and Gallery (answers: Admin → Registrations → Feedback)
   pastResultsGaps: [
     {

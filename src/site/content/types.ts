@@ -187,6 +187,17 @@ export type EventConfig = {
     clipsVideo?: string; // YouTube id of the "how to use the BIB clips" video (Race Info BIB card, Race ready page)
   };
   pastResults?: PastEdition[]; // newest first
+  // The next edition, announced while the site still shows this one (results, race info). Used by the event's card
+  // on the site home page (date, countdown, "registration opens"). Roll the whole event over to it when its details are ready.
+  nextEdition?: {
+    edition: number;
+    name: string; // e.g. "The Great Chhattisgarh Run 2027" (title sponsor not yet confirmed)
+    date: string; // ISO, for the countdown
+    dateLabel: string;
+    dateLabelHi: string;
+    registrationOpens: string; // e.g. "Opens in August 2027"
+    registrationOpensHi: string;
+  };
   // Race feedback form (0087) on the Results and Gallery pages. Needs the event in EVENT_SLUGS (src/lib/bib-lookup.ts).
   feedbackOpen?: boolean;
   // Editions with no published results, shown as their own tab, e.g. { label: "2020–21", after: 2022, note: "..." }

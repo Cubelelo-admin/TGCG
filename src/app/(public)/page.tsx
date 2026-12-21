@@ -82,6 +82,7 @@ export default function ChooseEvent() {
 
         <div className="container chooser-grid">
           {events.map((e, i) => {
+            const next = e.nextEdition; // announced next edition: its date, and registration not open yet
             const status = registrationStatus(e);
             const canRegister = status === "open";
             return (
@@ -98,7 +99,7 @@ export default function ChooseEvent() {
                     <span className="event-card-art" data-status={status} />
                   )}
                   <span className="event-card-chip">
-                    <DaysChip to={e.date} mode="race" />
+                    <DaysChip to={next?.date ?? e.date} mode="race" />
                   </span>
                 </Link>
                 <div className="event-card-top">
@@ -110,9 +111,7 @@ export default function ChooseEvent() {
                       {e.shortName}
                     </Link>
                   </h2>
-                  <p className="event-name">
-                    {e.name} {e.edition}
-                  </p>
+                  <p className="event-name">{next ? next.name : `${e.name} ${e.edition}`}</p>
                 </div>
                 <dl className="event-facts">
                   <div>
@@ -120,7 +119,7 @@ export default function ChooseEvent() {
                       <Bi en="Date" hi="तारीख" stack />
                     </dt>
                     <dd>
-                      <Bi en={e.dateLabel} hi={e.dateLabelHi} stack />
+                      <Bi en={next?.dateLabel ?? e.dateLabel} hi={next?.dateLabelHi ?? e.dateLabelHi} stack />
                     </dd>
                   </div>
                   <div>
@@ -156,7 +155,17 @@ export default function ChooseEvent() {
                       </dd>
                     </div>
                   )}
-                  {e.registrationHalt && (
+                  {next && (
+                    <div>
+                      <dt>
+                        <Bi en="Registration" hi="पंजीकरण" stack />
+                      </dt>
+                      <dd>
+                        <Bi en={next.registrationOpens} hi={next.registrationOpensHi} stack />
+                      </dd>
+                    </div>
+                  )}
+                  {!next && e.registrationHalt && (
                     <div className="event-fact-paused">
                       <dt>
                         <Bi en="Registration" hi="पंजीकरण" stack />

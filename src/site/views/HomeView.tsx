@@ -55,9 +55,9 @@ export default function HomeView({ e }: { e: EventConfig }) {
             {e.tagline && <p className="hero-tagline">{e.tagline}</p>}
             <div className="hero-meta">
               <div>
-                <span className="meta-label">Race day</span>
-                <strong>{e.dateLabel}</strong>
-                {e.dateLabelHi && <span className="hi">{e.dateLabelHi}</span>}
+                <span className="meta-label">{e.nextEdition ? "Next race day" : "Race day"}</span>
+                <strong>{e.nextEdition?.dateLabel ?? e.dateLabel}</strong>
+                {(e.nextEdition?.dateLabelHi ?? e.dateLabelHi) && <span className="hi">{e.nextEdition?.dateLabelHi ?? e.dateLabelHi}</span>}
               </div>
               <div>
                 <span className="meta-label">Venue</span>
@@ -65,7 +65,11 @@ export default function HomeView({ e }: { e: EventConfig }) {
                 <span>{e.venue.detail}</span>
               </div>
             </div>
-            <Countdown to={e.date} end={raceEnd} resultsHref={`${e.basePath}/results`} />
+            <Countdown
+              to={e.nextEdition?.date ?? e.date}
+              end={e.nextEdition ? new Date(new Date(e.nextEdition.date).getTime() + (e.durationHours ?? 6) * 3_600_000).toISOString() : raceEnd}
+              resultsHref={`${e.basePath}/results`}
+            />
             {e.registrationHalt && (
               <p className="reg-closes">
                 <span aria-hidden="true">{e.registrationHalt.closed ? "🏁" : "⏸️"}</span>

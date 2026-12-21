@@ -57,6 +57,14 @@ export default function ResultsTeaser({ e }: { e: EventConfig }) {
         <Link href={href} className="btn btn-accent btn-lg">
           <Bi en="See results & photos" hi="परिणाम और फ़ोटो" />
         </Link>
+        {e.nextEdition && (
+          <p className="lead" style={{ marginTop: "1.25rem" }}>
+            See you on <strong>{e.nextEdition.dateLabel}</strong>. {e.nextEdition.registrationOpens.replace(/^Opens/, "Registration opens")}.
+            <span className="hi">
+              {e.nextEdition.dateLabelHi} को मिलते हैं। पंजीकरण {e.nextEdition.registrationOpensHi}।
+            </span>
+          </p>
+        )}
       </div>
     </section>
   );

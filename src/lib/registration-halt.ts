@@ -23,7 +23,7 @@ export type RegistrationHalt = {
   waitlistHref?: string;
   /** Full and closed for good: no waitlist button; the site shows its "closed" state with this notice. */
   closed?: boolean;
-  /** The closed notice's button on /register (which has no event basePath): the Race ready page. */
+  /** The closed notice's button on /register (which has no event basePath): Results & photos. */
   readyHref?: string;
 };
 
@@ -61,10 +61,25 @@ export const RAIPUR_FULL: RegistrationHalt = {
   readyHref: "/raipur/results",
 };
 
+// After the race (21 Dec 2026): the next run is announced, registration opens in August 2027. Shown on /register, the
+// Raipur home page (hero line and notice) and wherever the closed halt shows; the buttons go to Results & photos.
+export const RAIPUR_NEXT_2027: RegistrationHalt = {
+  closed: true,
+  title: "Registration for TGCG Raipur 2027 opens in August 2027",
+  titleHi: "TGCG रायपुर 2027 का पंजीकरण अगस्त 2027 में खुलेगा",
+  message:
+    "Thank you for running TGCG Raipur 2026! The next run is on Sunday, 19 December 2027, and registration opens in August 2027.",
+  messageHi:
+    "TGCG रायपुर 2026 में दौड़ने के लिए धन्यवाद! अगली दौड़ रविवार, 19 दिसम्बर 2027 को है, और पंजीकरण अगस्त 2027 में खुलेगा।",
+  short: "Next run: Sunday, 19 December 2027.",
+  shortHi: "अगली दौड़: रविवार, 19 दिसम्बर 2027।",
+  readyHref: "/raipur/results",
+};
+
 // Closed 13 Dec 2026 (the user's request): every race full, registration closed, no waitlist.
 // Before: paused 11 Dec (RAIPUR_PAUSED); reopened 12 Dec for 21K and 42K only (RAIPUR_21K_42K_ONLY below).
 // To pause with a waitlist instead, set this to RAIPUR_PAUSED; to reopen, set it to null.
-export const RAIPUR_REGISTRATION_HALT: RegistrationHalt | null = RAIPUR_FULL;
+export const RAIPUR_REGISTRATION_HALT: RegistrationHalt | null = RAIPUR_NEXT_2027; // RAIPUR_FULL until 21 Dec 2026
 
 /**
  * Registration open for some races only; every other race is full and closed. The public form shows the rest

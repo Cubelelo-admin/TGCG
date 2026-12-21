@@ -90,7 +90,18 @@ export function minFee(e: EventConfig) {
 // ---------- Calendar ----------
 const utcStamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 
-function calendarParts(e: EventConfig, siteUrl: string) {
+function calendarParts(e: EventConfig, siteUrl: string, upcoming = false) {
+  const next = upcoming ? e.nextEdition : undefined;
+  if (next) {
+    const start = new Date(next.date);
+    return {
+      start,
+      end: new Date(start.getTime() + (e.durationHours ?? 6) * 3_600_000),
+      title: `${e.shortName} ${next.edition}`,
+      location: `${e.venue.name}, ${e.venue.detail}`,
+      details: [next.name, `Registration: ${next.registrationOpens}`, `${siteUrl}${e.basePath}`].join("\n"),
+    };
+  }
   const w = raceWindow(e);
   const start = new Date(w.start);
   const end = new Date(w.end);
@@ -110,8 +121,9 @@ function calendarParts(e: EventConfig, siteUrl: string) {
   return { start, end, title, location, details: lines.join("\n") };
 }
 
-export function googleCalendarUrl(e: EventConfig, siteUrl: string) {
-  const p = calendarParts(e, siteUrl);
+/** upcoming: the announced next edition when there is one (Add to calendar buttons), else this edition. */
+export function googleCalendarUrl(e: EventConfig, siteUrl: string, upcoming = false) {
+  const p = calendarParts(e, siteUrl, upcoming);
   const q = new URLSearchParams({
     action: "TEMPLATE",
     text: p.title,
@@ -134,8 +146,9 @@ export function allDayCalendarUrl(title: string, day: string | Date, details = "
 
 const icsEscape = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
 
+/** The event's calendar.ics: the announced next edition when there is one. */
 export function buildIcs(e: EventConfig, siteUrl: string) {
-  const p = calendarParts(e, siteUrl);
+  const p = calendarParts(e, siteUrl, true);
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -143,7 +156,7 @@ export function buildIcs(e: EventConfig, siteUrl: string) {
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "BEGIN:VEVENT",
-    `UID:${e.slug}-${e.edition}@tgcg.run`,
+    `UID:${e.slug}-${e.nextEdition?.edition ?? e.edition}@tgcg.run`,
     `DTSTAMP:${utcStamp(new Date())}`,
     `DTSTART:${utcStamp(p.start)}`,
     `DTEND:${utcStamp(p.end)}`,
