@@ -16,7 +16,7 @@ export default function ContactView({ e }: { e: EventConfig }) {
       <section className="section">
         <div className="container info-grid">
           <a
-            href={waLink(e, `Hi, I have a question about ${e.shortName} ${e.edition}.`)}
+            href={waLink(e, `Hi, I have a question about ${e.shortName} ${e.edition}.`, { spot: "Contact page, WhatsApp helpline", path: "/contact" })}
             target="_blank"
             rel="noopener noreferrer"
             className="info-card contact-card contact-wa reveal"

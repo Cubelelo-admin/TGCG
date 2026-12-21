@@ -55,7 +55,7 @@ export default function RegisterCta({ e }: { e: EventConfig }) {
           </Link>
         ) : (
           <a
-            href={waLink(e, `Hi, please notify me when registration for ${e.shortName} ${e.edition} opens.`)}
+            href={waLink(e, `Hi, please notify me when registration for ${e.shortName} ${e.edition} opens.`, { spot: "Notify me band at the bottom of a page" })}
             target="_blank"
             rel="noopener noreferrer"
             className="btn btn-light btn-lg"

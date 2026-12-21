@@ -79,7 +79,7 @@ export default function ResultsView({ e }: { e: EventConfig }) {
               <strong>{e.edition} results and timing certificates will be published here after race day.</strong>
               <span className="hi">रेस के बाद परिणाम और सर्टिफिकेट यहाँ उपलब्ध होंगे।</span>
               <a
-                href={waLink(e, `Hi, I'd like to know when ${e.shortName} ${e.edition} results are out.`)}
+                href={waLink(e, `Hi, I'd like to know when ${e.shortName} ${e.edition} results are out.`, { spot: "Results page, Notify me", path: "/results" })}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-primary"

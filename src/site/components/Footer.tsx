@@ -48,7 +48,7 @@ export default function Footer({ e }: { e: EventConfig }) {
           <h4>Contact</h4>
           <ul className="footer-links">
             <li>
-              <a href={waLink(e, `Hi, I have a question about ${e.shortName}.`)} target="_blank" rel="noopener noreferrer">
+              <a href={waLink(e, `Hi, I have a question about ${e.shortName} ${e.edition}.`, { spot: "Footer, WhatsApp helpline", path: "" })} target="_blank" rel="noopener noreferrer">
                 WhatsApp helpline: {e.contact.whatsappNumber}
               </a>
             </li>

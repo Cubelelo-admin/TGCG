@@ -63,7 +63,7 @@ export default function RegisterView({ e, extraLinks = [] }: { e: EventConfig; e
                 <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-dark">
                   Form not loading? Open the registration page ↗
                 </a>
-                <a href={waLink(e, `Hi, I need help registering for ${e.shortName} ${e.edition}.`)} target="_blank" rel="noopener noreferrer" className="link">
+                <a href={waLink(e, `Hi, I need help registering for ${e.shortName} ${e.edition}.`, { spot: "Register page, Need help?", path: "/register" })} target="_blank" rel="noopener noreferrer" className="link">
                   <Bi en="Need help? WhatsApp us" hi="मदद चाहिए?" />
                 </a>
                 <Link href={`${e.basePath}/${e.rules ? "rules" : "race-info"}`} className="link">
@@ -88,7 +88,7 @@ export default function RegisterView({ e, extraLinks = [] }: { e: EventConfig; e
                 Race day guide
               </Link>
               <a
-                href={waLink(e, `Hi, I have a question about ${e.shortName} ${e.edition}.`)}
+                href={waLink(e, `Hi, I have a question about ${e.shortName} ${e.edition}.`, { spot: "Register page, registration closed", path: "/register" })}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="link"
@@ -102,7 +102,7 @@ export default function RegisterView({ e, extraLinks = [] }: { e: EventConfig; e
               <strong>Registration for {e.shortName} opens soon.</strong>
               <span className="hi">पंजीकरण जल्द ही शुरू होगा।</span>
               <a
-                href={waLink(e, `Hi, please notify me when registration for ${e.shortName} ${e.edition} opens.`)}
+                href={waLink(e, `Hi, please notify me when registration for ${e.shortName} ${e.edition} opens.`, { spot: "Register page, Notify me", path: "/register" })}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-primary"

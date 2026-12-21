@@ -202,14 +202,15 @@ export default function RaceDayView({ e }: { e: EventConfig }) {
         </div>
       </section>
 
-      {/* Help */}
+      {/* Help (not on Raipur: its race is run; the user removed it 21 Dec 2026) */}
+      {e.slug !== "raipur" && (
       <section className="section section-navy">
         <div className="container center reveal">
           <p className="eyebrow">Race-day help</p>
           <h2>Stuck? Message us.</h2>
           <p className="lead">The LetsRun team is on WhatsApp all race weekend.</p>
           <div className="hero-actions center-actions">
-            <a href={waLink(e, `Hi, I need help on race day for ${e.shortName}.`)} target="_blank" rel="noopener noreferrer" className="btn btn-accent btn-lg">
+            <a href={waLink(e, `Hi, I need help on race day for ${e.shortName} ${e.edition}.`, { spot: "Race day page, Stuck? Message us", path: "/race-day" })} target="_blank" rel="noopener noreferrer" className="btn btn-accent btn-lg">
               WhatsApp {e.contact.whatsappNumber}
             </a>
             <Link href={`${e.basePath}/pace-calculator`} className="btn btn-ghost btn-lg">
@@ -218,6 +219,7 @@ export default function RaceDayView({ e }: { e: EventConfig }) {
           </div>
         </div>
       </section>
+      )}
 
       <RegisterCta e={e} />
     </>

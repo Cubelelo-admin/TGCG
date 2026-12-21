@@ -30,7 +30,7 @@ export default function EventShell({ e, children }: { e: EventConfig; children: 
       <StickyActions
         basePath={e.basePath}
         whatsappHref={waLink(e, `Hi, I have a question about ${e.shortName} ${e.edition}.`)}
-        notifyHref={waLink(e, `Hi, please notify me when registration for ${e.shortName} ${e.edition} opens.`)}
+        notifyHref={waLink(e, `Hi, please notify me when registration for ${e.shortName} ${e.edition} opens.`, { spot: "Notify button in the phone bar" })}
         priceLabel={fee !== null ? `From ${inr(fee)}${e.fees.find((f) => f.price === fee)?.tax ? ` ${e.fees.find((f) => f.price === fee)!.tax}` : ""}` : undefined}
         dateLabel={e.dateLabel.replace(/^\w+, /, "")}
         status={status}

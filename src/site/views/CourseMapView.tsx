@@ -56,7 +56,7 @@ export default function CourseMapView({ e }: { e: EventConfig }) {
               <strong>The course map will be published once the route is finalised.</strong>
               <span className="hi">रूट तय होते ही मैप यहाँ उपलब्ध होगा।</span>
               <a
-                href={waLink(e, `Hi, please send me the ${e.shortName} route map when it's ready.`)}
+                href={waLink(e, `Hi, please send me the ${e.shortName} ${e.edition} route map when it's ready.`, { spot: "Course map page", path: "/course-map" })}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-dark mt"

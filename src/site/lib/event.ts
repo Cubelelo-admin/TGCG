@@ -2,8 +2,16 @@ import type { EventConfig, Race } from "@/site/content/types";
 
 export const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
-export function waLink(e: EventConfig, text: string) {
-  return `${e.contact.whatsappUrl}${encodeURIComponent(text)}`;
+/**
+ * WhatsApp chat with the helpline, the message already typed in. `from` names the button and the page, and
+ * is added as the last line ("— Sent from: Rules page, Still have a question? · tgcg.run/raipur/rules"),
+ * so the team can tell where a chat started. `path` is the page under the event (e.g. "/rules"; "" = home);
+ * `page` a full address instead (e.g. "tgcg.run"); neither: the spot alone (a button on many pages).
+ */
+export function waLink(e: EventConfig, text: string, from?: { spot: string; path?: string; page?: string }) {
+  const where = from?.page ?? (from?.path !== undefined ? `tgcg.run${e.basePath}${from.path}` : null);
+  const msg = from ? `${text}\n\n— Sent from: ${from.spot}${where ? ` · ${where}` : ""}` : text;
+  return `${e.contact.whatsappUrl}${encodeURIComponent(msg)}`;
 }
 
 export function raceKm(r: Race) {

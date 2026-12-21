@@ -38,6 +38,8 @@ export default function StickyActions({
 }) {
   const pathname = usePathname();
   const onRegister = pathname.startsWith(`${basePath}/register`);
+  // whatsappHref ends in the typed message, so the button and this page are added as its last line.
+  const sentFrom = (spot: string) => `${whatsappHref}${encodeURIComponent(`\n\n— Sent from: ${spot} · tgcg.run${pathname}`)}`;
   const subLabel =
     status === "paused"
       ? "Registration paused · पंजीकरण रुका"
@@ -53,7 +55,7 @@ export default function StickyActions({
 
   return (
     <>
-      <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className="wa-fab" aria-label="Chat with us on WhatsApp">
+      <a href={sentFrom("Need help? button")} target="_blank" rel="noopener noreferrer" className="wa-fab" aria-label="Chat with us on WhatsApp">
         <WhatsAppIcon />
         <span className="wa-fab-label">Need help?</span>
       </a>
@@ -64,7 +66,7 @@ export default function StickyActions({
             <strong>{status === "closed" || status === "paused" ? dateLabel : (priceLabel ?? dateLabel)}</strong>
             <span>{subLabel}</span>
           </div>
-          <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className="mobile-bar-wa" aria-label="WhatsApp helpline">
+          <a href={sentFrom("WhatsApp icon in the phone bar")} target="_blank" rel="noopener noreferrer" className="mobile-bar-wa" aria-label="WhatsApp helpline">
             <WhatsAppIcon />
           </a>
           {status === "open" ? (

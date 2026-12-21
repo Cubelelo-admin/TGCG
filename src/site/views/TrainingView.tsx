@@ -7,7 +7,7 @@ import { waLink } from "@/site/lib/event";
 
 export default function TrainingView({ e }: { e: EventConfig }) {
   const t = e.training;
-  const join = waLink(e, `Hi, I'd like to join the ${e.shortName} training program.`);
+  const join = waLink(e, `Hi, I'd like to join the ${e.shortName} ${e.edition} training program.`, { spot: "Training page, Join", path: "/training" });
 
   return (
     <>

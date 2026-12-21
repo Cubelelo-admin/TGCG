@@ -142,7 +142,7 @@ export default function RulesView({ e }: { e: EventConfig }) {
             <strong>Still have a question?</strong>
             <span className="hi">कोई और सवाल? हमें WhatsApp करें।</span>
             <div className="btn-row">
-              <a href={waLink(e, `Hi, I have a question about ${e.shortName} ${e.edition}.`)} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
+              <a href={waLink(e, `Hi, I have a question about the ${e.shortName} ${e.edition} rules.`, { spot: "Rules page, Still have a question?", path: "/rules" })} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
                 WhatsApp {e.contact.whatsappNumber}
               </a>
               {e.links.raceInfoPdf && (

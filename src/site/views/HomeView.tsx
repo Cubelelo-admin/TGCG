@@ -25,7 +25,7 @@ export default function HomeView({ e }: { e: EventConfig }) {
   const status = registrationStatus(e);
   const canRegister = status === "open";
   const raceEnd = new Date(raceWindow(e).end).toISOString();
-  const notify = waLink(e, `Hi, please notify me when registration for ${e.shortName} ${e.edition} opens.`);
+  const notify = waLink(e, `Hi, please notify me when registration for ${e.shortName} ${e.edition} opens.`, { spot: "Home page, Notify me", path: "" });
 
   return (
     <>
@@ -321,7 +321,7 @@ export default function HomeView({ e }: { e: EventConfig }) {
           </div>
           <div className="info-grid">
             <a
-              href={waLink(e, `Hi, I have a question about ${e.shortName} ${e.edition}.`)}
+              href={waLink(e, `Hi, I have a question about ${e.shortName} ${e.edition}.`, { spot: "Home page, Contacts", path: "" })}
               target="_blank"
               rel="noopener noreferrer"
               className="info-card contact-card contact-wa reveal"

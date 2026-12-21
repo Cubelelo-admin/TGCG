@@ -26,7 +26,6 @@ import RacePhotos from "@/site/components/RacePhotos";
 import { raceReady, type Pacer } from "@/site/content/raipur/race-ready";
 import type { EventConfig } from "@/site/content/types";
 import { organiser } from "@/site/content/organiser";
-import { waLink } from "@/site/lib/event";
 import s from "@/site/components/RaceReady.module.css";
 
 const RACE_KM: Record<Pacer["race"], number> = { "42K": 42.195, "21K": 21.0975, "10K": 10 };
@@ -402,14 +401,6 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
               <p className="hi">
                 {raceReady.bibMessageDay} को आपका बिब नंबर ईमेल / SMS से आएगा। बिब लेने के लिए यह संदेश दिखाना ज़रूरी है।
               </p>
-              <a
-                href={waLink(e, `Hi, I registered for ${e.shortName} ${e.edition} but haven't received my confirmation.`)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="link"
-              >
-                No confirmation? Message us on WhatsApp ↗
-              </a>
             </article>
             <BibSearch event={e.slug} corporateViaHr={bib?.corporateViaHr} />
           </div>
@@ -712,25 +703,6 @@ export default function RaceReadyView({ e }: { e: EventConfig }) {
               </ul>
             </div>
           )}
-        </div>
-      </section>
-
-      {/* ---------- Help ---------- */}
-      <section className="section section-sand">
-        <div className="container narrow center reveal">
-          <h2>Still have a question?</h2>
-          <p className="lead">
-            The LetsRun team is on WhatsApp at <strong>{e.contact.whatsappNumber}</strong>.
-            <span className="hi">कोई सवाल हो तो WhatsApp करें।</span>
-          </p>
-          <a
-            href={waLink(e, `Hi, I've registered for ${e.shortName} ${e.edition} and have a question.`)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-primary btn-lg"
-          >
-            Chat on WhatsApp
-          </a>
         </div>
       </section>
 

@@ -194,7 +194,7 @@ export default function ChooseEvent() {
                     </Link>
                   ) : (
                     <a
-                      href={waLink(e, `Hi, please notify me when registration for ${e.shortName} ${e.edition} opens.`)}
+                      href={waLink(e, `Hi, please notify me when registration for ${e.shortName} ${e.edition} opens.`, { spot: "Main page, Notify me", page: "tgcg.run" })}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn btn-primary"
