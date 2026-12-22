@@ -36,7 +36,6 @@ export default function NotFound() {
       </main>
       <footer className="chooser-foot container">
         <Bi en={`Organised by ${organiser.name}`} hi="आयोजक: लेट्सरन टीम" /> ·{" "}
-        <a href={organiser.whatsappUrl}>WhatsApp {organiser.whatsappNumber}</a> ·{" "}
         <a href={`mailto:${organiser.email}`}>{organiser.email}</a>
       </footer>
     </div>

@@ -12,7 +12,7 @@ import StatNumber from "@/site/components/StatNumber";
 import Testimonials from "@/site/components/Testimonials";
 import YouTube from "@/site/components/YouTube";
 import type { EventConfig } from "@/site/content/types";
-import { closedCta, raceWindow, racePrices, registrationStatus, waLink } from "@/site/lib/event";
+import { closedCta, raceWindow, racePrices, registrationStatus } from "@/site/lib/event";
 import CoursePreview from "@/site/components/CoursePreview";
 import EventJsonLd from "@/site/components/EventJsonLd";
 import ResultsTeaser from "@/site/components/ResultsTeaser";
@@ -25,7 +25,6 @@ export default function HomeView({ e }: { e: EventConfig }) {
   const status = registrationStatus(e);
   const canRegister = status === "open";
   const raceEnd = new Date(raceWindow(e).end).toISOString();
-  const notify = waLink(e, `Hi, please notify me when registration for ${e.shortName} ${e.edition} opens.`, { spot: "Home page, Notify me", path: "" });
 
   return (
     <>
@@ -111,18 +110,14 @@ export default function HomeView({ e }: { e: EventConfig }) {
                 <Link href={`${e.basePath}/register`} className="btn btn-primary btn-lg">
                   {e.registrationLimit ? <Bi en="Register for 21K / 42K" hi="पंजीकरण" /> : <Bi en="Register now" hi="पंजीकरण" />}
                 </Link>
-              ) : status === "paused" && e.registrationHalt ? (
-                <a href={e.registrationHalt.waitlistHref} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-lg">
-                  <Bi en="Join the waitlist" hi="वेटलिस्ट से जुड़ें" />
-                </a>
               ) : status === "closed" ? (
                 <Link href={closedCta(e).href} className="btn btn-primary btn-lg">
                   <Bi en={closedCta(e).en} hi={closedCta(e).hi} />
                 </Link>
               ) : (
-                <a href={notify} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-lg">
-                  <Bi en="Notify me on WhatsApp" hi="सूचना पाएँ" />
-                </a>
+                <Link href={`${e.basePath}/contact`} className="btn btn-primary btn-lg">
+                  <Bi en="Contact us" hi="संपर्क करें" />
+                </Link>
               )}
               <Link href={`${e.basePath}/race-info`} className="btn btn-ghost btn-lg">
                 <Bi en="Race information" hi="जानकारी" />
@@ -291,21 +286,19 @@ export default function HomeView({ e }: { e: EventConfig }) {
 
       <Testimonials items={e.testimonials} />
 
-      {/* ---------- Coming soon: notify ---------- */}
+      {/* ---------- Coming soon ---------- */}
       {status === "soon" && (
         <section className="section section-sand">
           <div className="container narrow center reveal">
             <p className="eyebrow">Be the first to know</p>
             <h2>Registration for {e.city} opens soon</h2>
             <p className="lead">
-              {e.races.length
-                ? "Get a WhatsApp message the moment registration opens."
-                : "Get a WhatsApp message the moment registration opens, along with race categories, route and fees."}
-              <span className="hi">पंजीकरण शुरू होते ही WhatsApp पर सूचना पाएँ।</span>
+              Questions before then? Contact the LetsRun team.
+              <span className="hi">पंजीकरण जल्द ही शुरू होगा। सवाल हो तो हमसे संपर्क करें।</span>
             </p>
-            <a href={notify} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-lg">
-              Notify me on WhatsApp
-            </a>
+            <Link href={`${e.basePath}/contact`} className="btn btn-primary btn-lg">
+              Contact us
+            </Link>
           </div>
         </section>
       )}
@@ -320,16 +313,11 @@ export default function HomeView({ e }: { e: EventConfig }) {
             <h2>Questions? Talk to the LetsRun team</h2>
           </div>
           <div className="info-grid">
-            <a
-              href={waLink(e, `Hi, I have a question about ${e.shortName} ${e.edition}.`, { spot: "Home page, Contacts", path: "" })}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="info-card contact-card contact-wa reveal"
-            >
-              <h3>WhatsApp helpline</h3>
-              <p className="big">{e.contact.whatsappNumber}</p>
-              <span className="link">Chat now ↗</span>
-            </a>
+            <Link href={`${e.basePath}/contact`} className="info-card contact-card reveal">
+              <h3>Contact us</h3>
+              <p className="big">Helpline, email and social</p>
+              <span className="link">Open the contact page →</span>
+            </Link>
             <a href={`mailto:${e.contact.email}`} className="info-card contact-card reveal">
               <h3>Email</h3>
               <p className="big">{e.contact.email}</p>

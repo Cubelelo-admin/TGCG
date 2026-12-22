@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { EventConfig } from "@/site/content/types";
-import { closedCta, registrationStatus, waLink } from "@/site/lib/event";
+import { closedCta, registrationStatus } from "@/site/lib/event";
 import Bi from "./Bi";
 
 export default function RegisterCta({ e }: { e: EventConfig }) {
@@ -45,23 +45,14 @@ export default function RegisterCta({ e }: { e: EventConfig }) {
           <Link href={`${e.basePath}/register`} className="btn btn-light btn-lg">
             {e.registrationLimit ? <Bi en="Register for 21K / 42K" hi="पंजीकरण" /> : <Bi en="Register now" hi="पंजीकरण" />}
           </Link>
-        ) : status === "paused" && e.registrationHalt ? (
-          <a href={e.registrationHalt.waitlistHref} target="_blank" rel="noopener noreferrer" className="btn btn-light btn-lg">
-            <Bi en="Join the waitlist" hi="वेटलिस्ट से जुड़ें" />
-          </a>
         ) : status === "closed" ? (
           <Link href={closedCta(e).href} className="btn btn-light btn-lg">
             <Bi en={closedCta(e).en} hi={closedCta(e).hi} />
           </Link>
         ) : (
-          <a
-            href={waLink(e, `Hi, please notify me when registration for ${e.shortName} ${e.edition} opens.`, { spot: "Notify me band at the bottom of a page" })}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-light btn-lg"
-          >
-            <Bi en="Notify me" hi="सूचना पाएँ" />
-          </a>
+          <Link href={`${e.basePath}/contact`} className="btn btn-light btn-lg">
+            <Bi en="Contact us" hi="संपर्क करें" />
+          </Link>
         )}
       </div>
     </section>

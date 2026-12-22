@@ -82,7 +82,15 @@ export type Testimonial = { quote: string; name: string; detail?: string; photo?
 export type Sponsor = { name: string; logo: string; url?: string; tier?: string };
 
 export type PrizeTable = {
+  // Races where every runner can win, with no competitive entry (Raigarh 6 KM). Leave out: competitive entries only.
+  // who: who can win, on the Races page; short: the one-line version on Race Info and Rules.
+  openToAll?: { raceSlugs: string[]; who: string; whoHi: string; short: string; shortHi: string };
   columns: string[]; // age categories, e.g. ["Open", "35–45", "46+"]
+  // Who each column is for, shown under its heading (Raigarh: Open is any gender, Women separate). With these the
+  // "Men & Women · each" tag is left out; without them every column is men and women each (Raipur).
+  columnNotes?: string[];
+  highlightColumn?: number; // index of the column to highlight (Raigarh: Women)
+  banner?: { title: string; text: string; textHi: string }; // replaces the "Same prize money for men and women" banner
   // ranks[rankIndex][columnIndex] in ₹. Leave ranks out while amounts are not announced yet.
   races: { name: string; color?: string; ranks?: number[][] }[];
   note?: string;

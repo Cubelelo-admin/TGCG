@@ -16,7 +16,6 @@ import {
   WearBring,
 } from "@/site/components/RaceMorning";
 import type { EventConfig } from "@/site/content/types";
-import { waLink } from "@/site/lib/event";
 
 export default function RaceDayView({ e }: { e: EventConfig }) {
   const hasMap = hasVenueMap(e);
@@ -207,12 +206,12 @@ export default function RaceDayView({ e }: { e: EventConfig }) {
       <section className="section section-navy">
         <div className="container center reveal">
           <p className="eyebrow">Race-day help</p>
-          <h2>Stuck? Message us.</h2>
-          <p className="lead">The LetsRun team is on WhatsApp all race weekend.</p>
+          <h2>Stuck? Contact us.</h2>
+          <p className="lead">The LetsRun team is here to help all race weekend.</p>
           <div className="hero-actions center-actions">
-            <a href={waLink(e, `Hi, I need help on race day for ${e.shortName} ${e.edition}.`, { spot: "Race day page, Stuck? Message us", path: "/race-day" })} target="_blank" rel="noopener noreferrer" className="btn btn-accent btn-lg">
-              WhatsApp {e.contact.whatsappNumber}
-            </a>
+            <Link href={`${e.basePath}/contact`} className="btn btn-accent btn-lg">
+              Contact us
+            </Link>
             <Link href={`${e.basePath}/pace-calculator`} className="btn btn-ghost btn-lg">
               Plan your pace
             </Link>

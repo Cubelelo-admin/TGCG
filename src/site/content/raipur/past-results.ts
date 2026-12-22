@@ -2,7 +2,8 @@ import type { PastEdition } from "../types";
 
 // Past TGCG / LetsRun Raipur results: top 3 per category, with links to each year's official results.
 // Generated from the timing partners' public results (Sports Timing Solutions for 2018+, iFinish for 2016-17)
-// on 2026-11-27; 2026 added on 2026-12-21 from the provisional results (Sports Timing Solutions, event 96337).
+// on 2026-11-27; 2026 added on 2026-12-21 from the provisional results (Sports Timing Solutions, event 96337);
+// checked again on 2026-12-22, when certificates went live: podiums unchanged.
 // Times are chip times (net). Edit by hand if a correction is needed.
 export const raipurPastResults: PastEdition[] = [
   {

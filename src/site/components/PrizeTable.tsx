@@ -18,24 +18,35 @@ const Woman = (
 );
 
 export default function PrizeTable({ prizes }: { prizes: Prizes }) {
+  const hl = (i: number) => (i === prizes.highlightColumn ? "prize-hl" : undefined);
   return (
     <>
       <div className="prize-equal reveal">
         <span className="prize-equal-icons">
-          {Man}={Woman}
+          {prizes.banner ? Woman : <>{Man}={Woman}</>}
         </span>
         <p>
-          <strong>Same prize money for men and women</strong>
-          Men and women have separate winners in every category, and each winner gets the full amount
-          {prizes.races.some((r) => r.ranks) ? " shown below." : "."}
-          <span className="hi">पुरुष और महिला वर्ग के विजेता अलग-अलग हैं, दोनों को समान पुरस्कार राशि मिलेगी।</span>
+          {prizes.banner ? (
+            <>
+              <strong>{prizes.banner.title}</strong>
+              {prizes.banner.text}
+              <span className="hi">{prizes.banner.textHi}</span>
+            </>
+          ) : (
+            <>
+              <strong>Same prize money for men and women</strong>
+              Men and women have separate winners in every category, and each winner gets the full amount
+              {prizes.races.some((r) => r.ranks) ? " shown below." : "."}
+              <span className="hi">पुरुष और महिला वर्ग के विजेता अलग-अलग हैं, दोनों को समान पुरस्कार राशि मिलेगी।</span>
+            </>
+          )}
         </p>
       </div>
       <div className="prize-grid">
         {prizes.races.map((r) => (
           <div key={r.name} className="prize-card reveal" style={{ "--race": r.color ?? "var(--brand)" } as React.CSSProperties}>
             <h3>{r.name}</h3>
-            <span className="prize-tag">Men &amp; Women · each / पुरुष व महिला · प्रत्येक</span>
+            {!prizes.columnNotes && <span className="prize-tag">Men &amp; Women · each / पुरुष व महिला · प्रत्येक</span>}
             {!r.ranks ? (
               <div className="prize-tba">
                 <p>
@@ -56,9 +67,10 @@ export default function PrizeTable({ prizes }: { prizes: Prizes }) {
               <thead>
                 <tr>
                   <th scope="col">Rank</th>
-                  {prizes.columns.map((c) => (
-                    <th key={c} scope="col">
+                  {prizes.columns.map((c, i) => (
+                    <th key={c} scope="col" className={hl(i)}>
                       {c}
+                      {prizes.columnNotes?.[i] && <small className="prize-col-note">{prizes.columnNotes[i]}</small>}
                     </th>
                   ))}
                 </tr>
@@ -68,7 +80,9 @@ export default function PrizeTable({ prizes }: { prizes: Prizes }) {
                   <tr key={i}>
                     <th scope="row">{RANKS[i] ?? `${i + 1}th`}</th>
                     {row.map((amt, j) => (
-                      <td key={j}>{inr(amt)}</td>
+                      <td key={j} className={hl(j)}>
+                        {inr(amt)}
+                      </td>
                     ))}
                   </tr>
                 ))}

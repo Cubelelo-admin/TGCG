@@ -3,14 +3,12 @@ import type { EventConfig, Race } from "@/site/content/types";
 export const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
 /**
- * WhatsApp chat with the helpline, the message already typed in. `from` names the button and the page, and
- * is added as the last line ("— Sent from: Rules page, Still have a question? · tgcg.run/raipur/rules"),
- * so the team can tell where a chat started. `path` is the page under the event (e.g. "/rules"; "" = home);
- * `page` a full address instead (e.g. "tgcg.run"); neither: the spot alone (a button on many pages).
+ * WhatsApp chat with the helpline, the message already typed in. Only the Contact page has a WhatsApp button
+ * (the user removed the rest, 22 Dec 2026); other pages link to /contact. `from` names the button and the page, and
+ * is added as the last line ("— Sent from: Contact page, WhatsApp helpline · tgcg.run/raipur/contact").
  */
-export function waLink(e: EventConfig, text: string, from?: { spot: string; path?: string; page?: string }) {
-  const where = from?.page ?? (from?.path !== undefined ? `tgcg.run${e.basePath}${from.path}` : null);
-  const msg = from ? `${text}\n\n— Sent from: ${from.spot}${where ? ` · ${where}` : ""}` : text;
+export function waLink(e: EventConfig, text: string, from: { spot: string; path: string }) {
+  const msg = `${text}\n\n— Sent from: ${from.spot} · tgcg.run${e.basePath}${from.path}`;
   return `${e.contact.whatsappUrl}${encodeURIComponent(msg)}`;
 }
 
@@ -46,23 +44,25 @@ export function clockToMin(t?: string) {
 // Price per race, from the fee tables: lowest price, plus the competitive price if that race has one.
 // Matches fee categories like "42 KM Marathon" to races by whole km.
 export function racePrices(e: EventConfig) {
-  // noPrizes: the race has no competitive entry at all (only the non-competitive fee lists it)
-  const out: Record<string, { from: number; competitive?: number; tax?: string; noPrizes?: boolean }> = {};
+  // noPrizes: the race has no competitive entry at all (only the non-competitive fee lists it) and no prizes
+  // prizesForAll: every runner in the race can win a prize (prizes.openToAll)
+  const out: Record<string, { from: number; competitive?: number; tax?: string; noPrizes?: boolean; prizesForAll?: boolean }> = {};
   for (const r of e.races) {
     const key = `${Math.floor(raceKm(r))} KM`;
     const fees = e.fees.filter((f) => f.categories.some((c) => c.startsWith(key)));
     if (!fees.length) continue;
     const comp = fees.find((f) => /^competitive/i.test(f.title));
     const from = Math.min(...fees.map((f) => f.price));
-    out[r.slug] = { from, competitive: comp && fees.length > 1 ? comp.price : undefined, tax: fees.find((f) => f.price === from)?.tax, noPrizes: !comp };
+    const prizesForAll = !!e.prizes?.openToAll?.raceSlugs.includes(r.slug);
+    out[r.slug] = { from, competitive: comp && fees.length > 1 ? comp.price : undefined, tax: fees.find((f) => f.price === from)?.tax, noPrizes: !comp && !prizesForAll, prizesForAll };
   }
   return out;
 }
 
 // ---------- Registration status ----------
-// "soon":   no registration form yet  → "Notify me" buttons
+// "soon":   no registration form yet  → "Contact us" buttons
 // "open":   form exists and the deadline (if any) hasn't passed
-// "paused": registrationHalt is set   → halt notice and "Join the waitlist" WhatsApp buttons
+// "paused": registrationHalt is set   → halt notice and "Contact us" buttons
 // "closed": the deadline has passed, or a closed halt (full) → no register buttons, no embedded form
 // Pages are re-rendered hourly (revalidate in app/layout.tsx), so this flips within an hour of the deadline.
 export type RegistrationStatus = "soon" | "open" | "paused" | "closed";

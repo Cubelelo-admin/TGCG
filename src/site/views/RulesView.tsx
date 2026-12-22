@@ -2,7 +2,6 @@ import Link from "next/link";
 import PageHero from "@/site/components/PageHero";
 import RegisterCta from "@/site/components/RegisterCta";
 import type { EventConfig } from "@/site/content/types";
-import { waLink } from "@/site/lib/event";
 
 // The rules that cause the most trouble on race day, shown first as a quick summary.
 const keyPoints: { icon: string; en: string; hi: string; needs?: string }[] = [
@@ -18,6 +17,10 @@ export default function RulesView({ e }: { e: EventConfig }) {
   const rules = e.rules;
   if (!rules) return null;
   const href = (h: string) => (h.startsWith("http") ? h : `${e.basePath}${h}`);
+  const openToAll = e.prizes?.openToAll;
+  const points = keyPoints
+    .filter((k) => !k.needs || rules.sections.some((s) => s.id === k.needs))
+    .map((k) => (k.needs === "prize-money" && openToAll ? { ...k, en: `${openToAll.short}, min. 10 finishers`, hi: openToAll.shortHi } : k));
   const faqLd = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
@@ -47,7 +50,7 @@ export default function RulesView({ e }: { e: EventConfig }) {
       <section className="section section-tight-top">
         <div className="container">
           <ul className="rules-key reveal">
-            {keyPoints.filter((k) => !k.needs || rules.sections.some((s) => s.id === k.needs)).map((k) => (
+            {points.map((k) => (
               <li key={k.en}>
                 <span aria-hidden="true">{k.icon}</span>
                 <div>
@@ -140,11 +143,11 @@ export default function RulesView({ e }: { e: EventConfig }) {
 
           <div className="faq-more reveal">
             <strong>Still have a question?</strong>
-            <span className="hi">कोई और सवाल? हमें WhatsApp करें।</span>
+            <span className="hi">कोई और सवाल? हमसे संपर्क करें।</span>
             <div className="btn-row">
-              <a href={waLink(e, `Hi, I have a question about the ${e.shortName} ${e.edition} rules.`, { spot: "Rules page, Still have a question?", path: "/rules" })} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
-                WhatsApp {e.contact.whatsappNumber}
-              </a>
+              <Link href={`${e.basePath}/contact`} className="btn btn-primary">
+                Contact us
+              </Link>
               {e.links.raceInfoPdf && (
                 <a href={e.links.raceInfoPdf} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
                   Download PDF

@@ -68,12 +68,6 @@ export const raipur: EventConfig = {
     bibVenueMap: "https://maps.app.goo.gl/yWgNTQfqKScXoh917",
     photos: "https://wedding-gatha.samaro.ai/tgcg/gallery/media/my-photos",
     photosQr: "/events/raipur/photos-qr.png",
-    // Remove both once the final results (15 Jan) and the downloadable photos (21 Dec night) are out.
-    finalResultsBy: { en: "15 January", hi: "15 जनवरी" },
-    photosNote: {
-      en: "The official photos will be ready to download tonight, Monday 21 December.",
-      hi: "आधिकारिक फ़ोटो आज रात, सोमवार 21 दिसम्बर, डाउनलोड के लिए उपलब्ध होंगी।",
-    },
     // results: "https://<timing-partner>/results?bib={bib}",  // add when the timing partner shares the link
   },
   contact: {

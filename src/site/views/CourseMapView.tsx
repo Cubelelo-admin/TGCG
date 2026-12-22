@@ -5,7 +5,6 @@ import RegisterCta from "@/site/components/RegisterCta";
 import { WaMeasuredBand } from "@/site/components/WaMeasured";
 import { directionsUrl, hasVenueMap } from "@/site/components/VenueMap";
 import type { EventConfig } from "@/site/content/types";
-import { waLink } from "@/site/lib/event";
 import { stationPasses } from "@/site/lib/gpx";
 
 export default function CourseMapView({ e }: { e: EventConfig }) {
@@ -55,14 +54,6 @@ export default function CourseMapView({ e }: { e: EventConfig }) {
               <span className="coming-soon-icon" aria-hidden="true">🗺️</span>
               <strong>The course map will be published once the route is finalised.</strong>
               <span className="hi">रूट तय होते ही मैप यहाँ उपलब्ध होगा।</span>
-              <a
-                href={waLink(e, `Hi, please send me the ${e.shortName} ${e.edition} route map when it's ready.`, { spot: "Course map page", path: "/course-map" })}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-dark mt"
-              >
-                Get it on WhatsApp
-              </a>
             </div>
           )}
         </div>

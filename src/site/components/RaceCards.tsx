@@ -4,7 +4,7 @@ import { WaBadge } from "@/site/components/WaMeasured";
 
 type Prices = Record<
   string,
-  { from: number; competitive?: number; tax?: string; noPrizes?: boolean }
+  { from: number; competitive?: number; tax?: string; noPrizes?: boolean; prizesForAll?: boolean }
 >;
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
@@ -27,6 +27,8 @@ function RacePrice({ p }: { p: Prices[string] }) {
             ? `Competitive ${inr(p.competitive)} · cash prizes`
             : "Competitive entries race for cash prizes"}
         </small>
+      ) : p.prizesForAll ? (
+        <small>Every runner can win a cash prize</small>
       ) : (
         p.noPrizes && <small>Non-competitive · no cash prizes</small>
       )}

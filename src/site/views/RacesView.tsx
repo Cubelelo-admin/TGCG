@@ -177,7 +177,14 @@ export default function RacesView({ e }: { e: EventConfig }) {
               <p className="eyebrow">Prize money · नकद पुरस्कार</p>
               <h2>Run fast, win big</h2>
               <p className="muted">
-                Prize money is for runners registered in the competitive category. Same amount for men and women.
+                {e.prizes.openToAll ? (
+                  <>
+                    {e.prizes.openToAll.who}
+                    <span className="hi">{e.prizes.openToAll.whoHi}</span>
+                  </>
+                ) : (
+                  "Prize money is for runners registered in the competitive category. Same amount for men and women."
+                )}
               </p>
             </div>
             <PrizeTable prizes={e.prizes} />

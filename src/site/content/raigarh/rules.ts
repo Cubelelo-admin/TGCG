@@ -3,7 +3,7 @@ import type { EventRules } from "../types";
 
 // Rules, regulations and FAQ for TGCG Raigarh 2027.
 // Copied from TGCG Raipur (src/content/raipur/rules.ts) and adapted to Raigarh: 21/10/6 KM, ₹500,
-// competitive 21 & 10 KM (prize amounts to be announced), BIB collection at Srijan Sabhakaksh, 6:00 / 6:45 / 7:30 AM starts.
+// prizes for competitive 21 & 10 KM and every 6 KM runner (amounts in index.ts), BIB collection at Srijan Sabhakaksh, 6:00 / 6:45 / 7:30 AM starts.
 // Not included (Raipur-only until confirmed for Raigarh): late registration window.
 export const raigarhRules: EventRules = {
   sections: [
@@ -11,11 +11,10 @@ export const raigarhRules: EventRules = {
       id: "prize-money",
       title: "Cash prize money",
       titleHi: "नकद पुरस्कार",
-      intro: "Prize amounts will be announced soon.",
       items: [
-        "Valid only for the competitive 21 KM and 10 KM.",
-        "Prizes are for the Open fastest men and fastest women, 35–45 years men and women, and 46+ years men and women.",
-        "All competitive runners (21 KM and 10 KM) must cross the start line within 5 minutes of the gun for their race. A competitive runner who starts later loses any prize and rank.",
+        "Valid for the competitive 21 KM and 10 KM, and for all 6 KM runners. The 6 KM has no separate competitive entry.",
+        "Prizes are for the top 3 in each of these: Open (any gender), Women, 45 years and above men, and 45 years and above women.",
+        "All competitive runners (21 KM and 10 KM), and 6 KM runners who want to be ranked for a prize, must cross the start line within 5 minutes of the gun for their race. A runner who starts later loses any prize and rank.",
         "Prize ranks are decided by gun time (from the start gun to your finish). All other finish times are chip time.",
         "Prizes are declared only if a minimum of 10 runners finish the race in the respective category.",
       ],
@@ -33,7 +32,7 @@ export const raigarhRules: EventRules = {
         "The organisers reserve the right to refuse or cancel applications, including duplicate applications, or to alter the date of the event, the course route or the distance.",
         "The organisers, sponsors, charities, suppliers and/or their agents are not liable for any injury, loss or expense arising from your participation in this event.",
         "All runners must complete the personal, contact and health details on the back of their race number.",
-        "All competitive runners (21 KM and 10 KM) must cross the start line within 5 minutes of the gun for their race. A competitive runner who starts later loses any prize and rank.",
+        "All competitive runners (21 KM and 10 KM), and 6 KM runners who want to be ranked for a prize, must cross the start line within 5 minutes of the gun for their race. A runner who starts later loses any prize and rank.",
         "Competitive runners must line up in the competitive zone at the front of the start area.",
         "No wheeled vehicles (prams, buggies etc.), dogs or following cycles are allowed anywhere on the track. If anyone is found assisting a runner, the runner will be disqualified.",
         "We strongly recommend that you do not race wearing headphones. You need to be fully aware of your surroundings.",
@@ -75,9 +74,11 @@ export const raigarhRules: EventRules = {
       items: [
         "Prize winners are eligible to receive only one prize.",
         "Each participant can win in only 1 category; qualification in other categories is then void. The prize is given for the higher category.",
+        "A woman who finishes in the Open top 3 takes the Open prize, and the Women's prizes go to the next women finishers.",
         "In case of a result dispute, or 2 or more winners with the same timing, the prize will be shared between them.",
-        "Prizes are given only to runners registered in the competitive category (21 KM and 10 KM). The non-competitive category may have prizes for motivation only (subject to availability).",
+        "Prizes are given to runners registered in the competitive category (21 KM and 10 KM) and to all 6 KM runners. The non-competitive 21 KM and 10 KM may have prizes for motivation only (subject to availability).",
         "Competitive runners must submit all documents online / offline before and after the run as needed; failing to do so may lead to disqualification.",
+        "6 KM winners must submit their photo ID, proof of age and bank details after the race. The prize is paid only after these are verified.",
         "Any runner debarred or disqualified for using banned substances (drugs / doping) loses their result and any prize. The prize goes to the next finisher in that category, and the runners below move up one place. A prize already paid must be returned.",
         "Competitive runners may be picked for a drug test on race day. Refusing the test, or not turning up for it, counts as a positive test.",
         "Runners currently banned by NADA, World Athletics or the Athletics Federation of India cannot run in the competitive category.",
@@ -190,7 +191,7 @@ export const raigarhRules: EventRules = {
           a: [
             "₹500 for every race, competitive or non-competitive. सभी दौड़ों के लिए ₹500।",
             "Competitive (cash prizes): 21 KM and 10 KM.",
-            "Non-competitive: 21 KM, 10 KM and 6 KM.",
+            "Non-competitive: 21 KM, 10 KM and 6 KM. Every 6 KM runner can win a cash prize.",
           ],
           link: { href: "/races#fees", label: "Fees" },
         },
@@ -242,7 +243,7 @@ export const raigarhRules: EventRules = {
       items: [
         {
           q: "Is there prize money for winners?",
-          a: "Yes, for runners in the competitive 21 KM and 10 KM. Prize amounts will be announced soon. Non-competitive runners may get some gifts.",
+          a: "Yes, for runners in the competitive 21 KM and 10 KM, and for all 6 KM runners. The top 3 win in Open (any gender), in Women, and in 45+ (men and women each). Non-competitive 21 KM and 10 KM runners may get some gifts.",
           link: { href: "/races#prizes", label: "Prize money" },
         },
         {

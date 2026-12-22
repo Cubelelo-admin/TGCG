@@ -166,6 +166,7 @@ export const raigarh: EventConfig = {
     ],
   },
   // ₹500 flat for every race (no tax line). Competitive (prize money): 21 & 10 KM. Non-competitive: 21, 10 & 6 KM.
+  // Every 6 KM runner can win a cash prize without a competitive entry (user, 22 Dec 2026).
   fees: [
     {
       title: "Competitive",
@@ -173,24 +174,64 @@ export const raigarh: EventConfig = {
       badge: "Cash prizes",
       price: 500,
       categories: ["21 KM Half Marathon", "10 KM Beginners Delight"],
-      note: "Register in this category if you are running for prize money. Prize amounts to be announced.",
+      note: "Register in this category if you are running for prize money.",
       featured: true,
     },
     {
       title: "Non-competitive",
-      titleHi: "सामान्य पंजीकरण (बिना इनाम के)",
-      badge: "No prizes",
+      titleHi: "सामान्य पंजीकरण (इनाम केवल 6 KM में)",
+      badge: "Cash prizes in 6 KM only",
       price: 500,
       categories: ["21 KM Half Marathon", "10 KM Beginners Delight", "6 KM Dream Run"],
-      note: "Same race, timed, without prize money.",
+      note: "Same race, timed. No prize money in 21 KM and 10 KM; every 6 KM runner can win a cash prize.",
     },
   ],
-  // Competitive 21 & 10 KM. Age categories as in Raipur; amounts to be announced (add `ranks` like Raipur when ready).
+  // From the organiser's prize sheet (22 Dec 2026). Open is the top 3 of any gender; Women is a separate
+  // top 3 with the same amounts; 45+ is men and women each.
   prizes: {
-    columns: ["Open", "35 to 45 yrs", "46 & above"],
+    openToAll: {
+      raceSlugs: ["6k"],
+      who: "For 21 KM and 10 KM prize money, register in the competitive category. In the 6 KM, every runner can win.",
+      whoHi: "21 KM और 10 KM की इनामी राशि के लिए कॉम्पिटिटिव श्रेणी में पंजीकरण करें। 6 KM में हर धावक इनाम जीत सकता है।",
+      short: "Prizes: competitive 21 & 10 KM, and all 6 KM runners",
+      shortHi: "पुरस्कार: कॉम्पिटिटिव 21 और 10 KM, और 6 KM के सभी धावक",
+    },
+    columns: ["Open", "Women", "45+"],
+    columnNotes: ["Top 3, any gender", "Top 3 women", "Top 3 men, top 3 women"],
+    highlightColumn: 1,
+    banner: {
+      title: "Separate prizes for women, same amounts as Open",
+      text: "Open is for the top 3 finishers of any gender. Women have their own top 3. In 45+, men and women each have a top 3.",
+      textHi: "ओपन में किसी भी जेंडर के टॉप 3 धावक जीतेंगे। महिलाओं के लिए अलग से टॉप 3 पुरस्कार हैं, राशि ओपन के बराबर। 45+ में पुरुष और महिला, दोनों के अलग-अलग टॉप 3 होंगे।",
+    },
     races: [
-      { name: "21 KM Half Marathon", color: "#02bff1" },
-      { name: "10 KM", color: "#00914c" },
+      {
+        name: "21 KM Half Marathon",
+        color: "#02bff1",
+        ranks: [
+          [20000, 20000, 11000],
+          [12000, 12000, 9000],
+          [10000, 10000, 7000],
+        ],
+      },
+      {
+        name: "10 KM Beginners Delight",
+        color: "#00914c",
+        ranks: [
+          [11000, 11000, 9000],
+          [10000, 10000, 7000],
+          [8000, 8000, 5000],
+        ],
+      },
+      {
+        name: "6 KM Dream Run",
+        color: "#eb1e24",
+        ranks: [
+          [8000, 8000, 6000],
+          [6000, 6000, 5000],
+          [5000, 5000, 4000],
+        ],
+      },
     ],
   },
   stats: [],

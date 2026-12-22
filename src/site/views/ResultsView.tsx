@@ -6,7 +6,6 @@ import RacePhotos from "@/site/components/RacePhotos";
 import ResultsLookup from "@/site/components/ResultsLookup";
 import FeedbackForm from "@/site/components/FeedbackForm";
 import type { EventConfig } from "@/site/content/types";
-import { waLink } from "@/site/lib/event";
 
 export default function ResultsView({ e }: { e: EventConfig }) {
   const template = e.links.results;
@@ -78,14 +77,6 @@ export default function ResultsView({ e }: { e: EventConfig }) {
               <span className="coming-soon-icon" aria-hidden="true">⏱️</span>
               <strong>{e.edition} results and timing certificates will be published here after race day.</strong>
               <span className="hi">रेस के बाद परिणाम और सर्टिफिकेट यहाँ उपलब्ध होंगे।</span>
-              <a
-                href={waLink(e, `Hi, I'd like to know when ${e.shortName} ${e.edition} results are out.`, { spot: "Results page, Notify me", path: "/results" })}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-primary"
-              >
-                Tell me when results are out
-              </a>
             </div>
           )}
           {e.feedbackOpen && (

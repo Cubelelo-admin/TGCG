@@ -254,8 +254,10 @@ export default function RaceInfoView({ e }: { e: EventConfig }) {
               </li>
               {e.prizes && (
                 <li>
-                  Running for prize money? Register in the competitive category.
-                  <span className="hi">इनामी राशि के लिए दौड़ रहे हैं? कॉम्पिटिटिव श्रेणी में पंजीकरण करें।</span>
+                  {e.prizes.openToAll?.who ?? "Running for prize money? Register in the competitive category."}
+                  <span className="hi">
+                    {e.prizes.openToAll?.whoHi ?? "इनामी राशि के लिए दौड़ रहे हैं? कॉम्पिटिटिव श्रेणी में पंजीकरण करें।"}
+                  </span>
                 </li>
               )}
               <li>
@@ -290,7 +292,7 @@ export default function RaceInfoView({ e }: { e: EventConfig }) {
                 <ul className="rules-teaser-list">
                   <li>Entries are non-refundable and non-transferable</li>
                   <li>BIB on the front, timing chip never folded: no chip, no timing</li>
-                  {e.rules.sections.some((s) => s.id === "prize-money") && <li>Prize money for the competitive category only</li>}
+                  {e.rules.sections.some((s) => s.id === "prize-money") && <li>{e.prizes?.openToAll?.short ?? "Prize money for the competitive category only"}</li>}
                   <li>Protests within 30 minutes of results, ₹1,000 fee</li>
                 </ul>
               </div>

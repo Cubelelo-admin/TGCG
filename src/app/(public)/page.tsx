@@ -5,7 +5,7 @@ import DaysChip from "@/site/components/DaysChip";
 import RevealObserver from "@/site/components/RevealObserver";
 import { events } from "@/site/content/events";
 import { organiser } from "@/site/content/organiser";
-import { closedCta, registrationStatus, SITE_URL, waLink } from "@/site/lib/event";
+import { closedCta, registrationStatus, SITE_URL } from "@/site/lib/event";
 
 // Event chooser — the first thing runners see. Each card leads into a fully separate event section.
 // All text is shown in English and Hindi together.
@@ -66,12 +66,12 @@ export default function ChooseEvent() {
             </span>
             <span className="chooser-ready-text">
               <strong>
-                TGCG Raipur 2026: provisional results are out
-                <span className="hi">TGCG रायपुर 2026: अस्थायी परिणाम आ गए हैं</span>
+                TGCG Raipur 2026: results, certificates and photos are out
+                <span className="hi">TGCG रायपुर 2026: परिणाम, सर्टिफिकेट और फ़ोटो आ गए हैं</span>
               </strong>
               <span className="chooser-ready-sub">
-                Winners in every category and your time. Official race photos tonight; final results and certificates by 15 January.
-                <span className="hi">हर श्रेणी के विजेता और आपका समय। आधिकारिक फ़ोटो आज रात; अंतिम परिणाम और सर्टिफिकेट 15 जनवरी तक।</span>
+                Winners in every category, your timing certificate and your official race photos.
+                <span className="hi">हर श्रेणी के विजेता, आपका टाइमिंग सर्टिफिकेट और आधिकारिक रेस फ़ोटो।</span>
               </span>
             </span>
             <span className="chooser-ready-go" aria-hidden="true">
@@ -184,23 +184,14 @@ export default function ChooseEvent() {
                     <Link href={`${e.basePath}/register`} className="btn btn-primary">
                       <Bi en={e.registrationLimit ? "Register for 21K / 42K" : `Register for ${e.city}`} hi="पंजीकरण करें" stack />
                     </Link>
-                  ) : status === "paused" && e.registrationHalt ? (
-                    <a href={e.registrationHalt.waitlistHref} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
-                      <Bi en="Paused · Join the waitlist" hi="पंजीकरण रुका · वेटलिस्ट से जुड़ें" stack />
-                    </a>
                   ) : status === "closed" ? (
                     <Link href={closedCta(e).href} className="btn btn-primary">
                       <Bi en={closedCta(e).en} hi={closedCta(e).hi} stack />
                     </Link>
                   ) : (
-                    <a
-                      href={waLink(e, `Hi, please notify me when registration for ${e.shortName} ${e.edition} opens.`, { spot: "Main page, Notify me", page: "tgcg.run" })}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn btn-primary"
-                    >
-                      <Bi en="Notify me" hi="सूचना पाएँ" stack />
-                    </a>
+                    <Link href={`${e.basePath}/contact`} className="btn btn-primary">
+                      <Bi en="Contact us" hi="संपर्क करें" stack />
+                    </Link>
                   )}
                   <Link href={e.basePath} className="btn btn-ghost">
                     <Bi en="Explore event →" hi="इवेंट देखें" stack />
@@ -214,7 +205,6 @@ export default function ChooseEvent() {
 
       <footer className="chooser-foot container">
         <Bi en={`Organised by ${organiser.name}`} hi="आयोजक: लेट्सरन टीम" /> ·{" "}
-        <a href={organiser.whatsappUrl}>WhatsApp {organiser.whatsappNumber}</a> ·{" "}
         <a href={`mailto:${organiser.email}`}>{organiser.email}</a> ·{" "}
         <Link href="/policies">
           <Bi en="Terms, privacy & refunds" hi="नियम व नीतियाँ" />

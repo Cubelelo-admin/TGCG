@@ -1891,7 +1891,7 @@ html .race-card {
 }
 .prize-table th,
 .prize-table td {
-  padding: 10px 12px;
+  padding: 10px 8px;
   text-align: right;
   border-top: 1px solid var(--line);
   white-space: nowrap;
@@ -1921,6 +1921,26 @@ html .race-card {
 .prize-table td {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+.prize-col-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* The highlighted column (Raigarh: Women) */
+.prize-table .prize-hl {
+  background: #fde7f0;
+  color: #9d1757;
+}
+.prize-table thead .prize-hl {
+  background: #b01e63;
+  color: #fff;
+}
+.prize-table tbody tr:first-child td.prize-hl {
+  color: #9d1757;
 }
 .prize-note {
   max-width: 720px;
@@ -2784,47 +2804,16 @@ p.stage-show-support {
   }
 }
 
-/* ---------- WhatsApp button + mobile bar ---------- */
-.wa-fab {
-  position: fixed;
-  right: 22px;
-  bottom: 22px;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--wa);
-  color: #fff;
-  text-decoration: none;
-  font-weight: 700;
-  padding: 12px;
-  border-radius: 999px;
-  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.45);
-  transition: transform 0.2s var(--ease), padding 0.2s ease;
-}
-.wa-fab-label {
-  max-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  transition: max-width 0.3s var(--ease);
-}
-.wa-fab:hover {
-  transform: translateY(-3px);
-  padding-right: 18px;
-}
-.wa-fab:hover .wa-fab-label,
-.wa-fab:focus-visible .wa-fab-label {
-  max-width: 120px;
-}
+/* ---------- Mobile bar ---------- */
 .mobile-bar {
   display: none;
 }
 
-/* Back to top: sits above the WhatsApp button (desktop) or the sticky register bar (phones) */
+/* Back to top: bottom corner (desktop), above the sticky register bar (phones) */
 .back-to-top {
   position: fixed;
   right: 26px;
-  bottom: 92px;
+  bottom: 26px;
   z-index: 59;
   display: inline-flex;
   align-items: center;
@@ -2863,9 +2852,6 @@ p.stage-show-support {
 }
 
 @media (max-width: 760px) {
-  .wa-fab {
-    display: none;
-  }
   .event-shell {
     padding-bottom: calc(76px + env(safe-area-inset-bottom));
   }
@@ -2903,16 +2889,6 @@ p.stage-show-support {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  .mobile-bar-wa {
-    width: 46px;
-    height: 46px;
-    flex-shrink: 0;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    background: var(--wa);
-    color: #fff;
   }
   .mobile-bar .btn {
     padding: 12px 22px;

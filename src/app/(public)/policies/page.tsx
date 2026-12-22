@@ -243,10 +243,7 @@ export default function PoliciesPage() {
                 Email: <a href={`mailto:${organiser.email}`} className="link">{organiser.email}</a>
               </li>
               <li>
-                WhatsApp:{" "}
-                <a href={organiser.whatsappUrl} target="_blank" rel="noopener noreferrer" className="link">
-                  {organiser.whatsappNumber}
-                </a>
+                WhatsApp: {organiser.whatsappNumber}
               </li>
               <li>Registration and event website: tgcg.run</li>
             </ul>

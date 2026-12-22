@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { organiser } from "@/site/content/organiser";
 import type { EventConfig } from "@/site/content/types";
-import { waLink } from "@/site/lib/event";
 
 export default function Footer({ e }: { e: EventConfig }) {
   return (
@@ -48,9 +47,7 @@ export default function Footer({ e }: { e: EventConfig }) {
           <h4>Contact</h4>
           <ul className="footer-links">
             <li>
-              <a href={waLink(e, `Hi, I have a question about ${e.shortName} ${e.edition}.`, { spot: "Footer, WhatsApp helpline", path: "" })} target="_blank" rel="noopener noreferrer">
-                WhatsApp helpline: {e.contact.whatsappNumber}
-              </a>
+              <Link href={`${e.basePath}/contact`}>Contact us</Link>
             </li>
             <li>
               <a href={`mailto:${e.contact.email}`}>{e.contact.email}</a>
