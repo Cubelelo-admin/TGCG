@@ -109,6 +109,7 @@ export default async function RegisterPageContent({
           eventShortName={getEventProfile(event.slug).shortName}
           gstPercent={getEventProfile(event.slug).gstPercent}
           priceNote={getEventProfile(event.slug).priceNote}
+          nonCompetitiveLabel={getEventProfile(event.slug).nonCompetitiveLabel}
           initialCategoryId={initialCategoryId}
         />
       </div>

@@ -69,6 +69,8 @@ export type EventProfile = {
   gstPercent: number;
   /** Small print under the checkout total when no GST is added; null shows nothing. */
   priceNote: string | null;
+  /** The registration form's heading over the non_competitive tickets. */
+  nonCompetitiveLabel: string;
   /** Registration paused (src/lib/registration-halt.ts): the form shows this notice and /api/register refuses bookings. null = open. */
   registrationHalt: RegistrationHalt | null;
   /** Open for some races only (src/lib/registration-halt.ts): the rest show "Not available" and /api/register refuses them. null = all races. */
@@ -113,6 +115,7 @@ const PROFILES: Record<string, EventProfile> = {
     ],
     gstPercent: 0, // live pricing (₹1,750 / ₹1,450) is charged as-is — don't change without the organiser's say-so
     priceNote: "Prices are excluding GST and Booking Fees",
+    nonCompetitiveLabel: "All Non Competitive Tickets",
     registrationHalt: RAIPUR_REGISTRATION_HALT,
     registrationLimit: RAIPUR_REGISTRATION_LIMIT,
   },
@@ -141,6 +144,7 @@ const PROFILES: Record<string, EventProfile> = {
     ],
     gstPercent: 0, // flat ₹500 per race, no tax line (organiser, 2 Dec 2026)
     priceNote: null,
+    nonCompetitiveLabel: "Non Competitive & 6 KM Dream Run", // every 6 KM runner can win a cash prize (0088)
     registrationHalt: null,
     registrationLimit: null,
   },

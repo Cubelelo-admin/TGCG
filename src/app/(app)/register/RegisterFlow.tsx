@@ -85,6 +85,7 @@ export default function RegisterFlow({
   eventShortName,
   gstPercent,
   priceNote,
+  nonCompetitiveLabel,
   initialCategoryId,
 }: {
   categories: TicketCategory[];
@@ -96,6 +97,8 @@ export default function RegisterFlow({
   gstPercent: number;
   /** Small print under the checkout total when no GST is added (null = none). */
   priceNote: string | null;
+  /** Heading over the non_competitive tickets (per event). */
+  nonCompetitiveLabel: string;
   initialCategoryId?: string;
 }) {
   const router = useRouter();
@@ -685,6 +688,7 @@ export default function RegisterFlow({
         draftCategory={draftCategory}
         categoryError={categoryError}
         lockedGroup={lockedGroup}
+        nonCompetitiveLabel={nonCompetitiveLabel}
         openGroups={openGroups}
         onToggleGroup={toggleGroup}
         onSelectCategory={(id) => {
@@ -777,6 +781,7 @@ function AttendeeStep({
   draftCategory,
   categoryError,
   lockedGroup,
+  nonCompetitiveLabel,
   openGroups,
   onToggleGroup,
   onSelectCategory,
@@ -839,6 +844,7 @@ function AttendeeStep({
   draftCategory: TicketCategory | null;
   categoryError: string | null;
   lockedGroup: TicketGroup | null;
+  nonCompetitiveLabel: string;
   openGroups: Record<string, boolean>;
   onToggleGroup: (key: string) => void;
   onSelectCategory: (id: string | null) => void;
@@ -1020,6 +1026,7 @@ function AttendeeStep({
             categories={categories}
             categoryId={draftCategoryId}
             lockedGroup={lockedGroup}
+            nonCompetitiveLabel={nonCompetitiveLabel}
             openGroups={openGroups}
             onToggleGroup={onToggleGroup}
             onSelectCategory={onSelectCategory}
@@ -1735,6 +1742,7 @@ function TicketAccordion({
   categories,
   categoryId,
   lockedGroup,
+  nonCompetitiveLabel,
   openGroups,
   onToggleGroup,
   onSelectCategory,
@@ -1742,13 +1750,14 @@ function TicketAccordion({
   categories: TicketCategory[];
   categoryId: string | null;
   lockedGroup: TicketGroup | null;
+  nonCompetitiveLabel: string;
   openGroups: Record<string, boolean>;
   onToggleGroup: (key: string) => void;
   onSelectCategory: (id: string | null) => void;
 }) {
   const allGroups: { key: TicketGroup; label: string }[] = [
     { key: "competitive", label: "All Competitive Tickets (नकद पुरस्कार श्रेणी)" },
-    { key: "non_competitive", label: "All Non Competitive Tickets" },
+    { key: "non_competitive", label: nonCompetitiveLabel },
   ];
   const groups = lockedGroup ? allGroups.filter((g) => g.key === lockedGroup) : allGroups;
 
