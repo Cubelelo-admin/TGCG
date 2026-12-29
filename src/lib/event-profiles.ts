@@ -137,7 +137,7 @@ const PROFILES: Record<string, EventProfile> = {
       ],
       venue: "Srijan Sabhakaksh (Srijan Kaksh)",
       address: "District Collectorate campus, Raigarh, Chhattisgarh",
-      mapsUrl: null, // TODO: Google Maps link once the organiser confirms it
+      mapsUrl: "https://maps.app.goo.gl/EvmARBQWDdKudD1g8",
     },
     raceBookletHref: "/api/assets/raigarh-race-information", // the race-info page until its PDF is uploaded
     raceReadyHref: null, // no race-ready page for Raigarh yet: the ticket page shows the BIB collection popup

@@ -37,6 +37,7 @@ export const raigarh: EventConfig = {
   rules: raigarhRules,
   links: {
     register: "https://tgcg.run/register/raigarh-2027", // the registration app's Raigarh form (events.slug raigarh-2027)
+    bibVenueMap: "https://maps.app.goo.gl/EvmARBQWDdKudD1g8", // Srijan Sabhakaksh
     // results: "https://<timing-partner>/results?bib={bib}",
   },
   contact: {
@@ -129,7 +130,6 @@ export const raigarh: EventConfig = {
   ],
   bibCollection: {
     venue: "Srijan Sabhakaksh (Srijan Kaksh), District Collectorate campus, Raigarh CG",
-    // TODO: add links.bibVenueMap (Google Maps link) when confirmed
     slots: [
       { day: "5 February 2027", time: "3 PM – 7 PM" },
       { day: "6 February 2027", time: "11 AM – 5 PM" },
