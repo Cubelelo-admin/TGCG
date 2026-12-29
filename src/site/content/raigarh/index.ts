@@ -237,6 +237,21 @@ export const raigarh: EventConfig = {
   sponsors: [],
   galleryImages: [],
   videos: { gallery: [] },
+  // Same list as Raipur (organiser, 29 Dec 2026); icons are picked from the English names (FacilityIcon)
+  facilities: [
+    { en: "Finisher medal", hi: "मेडल" },
+    { en: "Chest number with timing chip", hi: "चेस्ट नंबर (चिप वाला)" },
+    { en: "Dry-fit sports T-shirt", hi: "ड्राईफिट टी-शर्ट" },
+    { en: "Bag", hi: "बेग" },
+    { en: "Bottle", hi: "बोतल" },
+    { en: "Napkin", hi: "नेपकिन" },
+    { en: "Bib clips", hi: "बिब क्लिप" },
+    { en: "Globally recognised online timing certificate", hi: "विश्व मान्यता प्राप्त टाइमिंग सर्टिफिकेट" },
+    { en: "Beautiful open running track", hi: "सुंदर खुला दौड़ ट्रैक" },
+    { en: "Warm-up Zumba", hi: "वार्मअप ज़ुम्बा" },
+    { en: "Hot breakfast after the run", hi: "रन के बाद गरम नाश्ता" },
+    { en: "Physio, games & more goodies", hi: "फिजियो, गेम्स और अन्य सुविधा" },
+  ],
   images: {
     // hero: img("hero.jpg"),
     card: img("card.jpg"),
