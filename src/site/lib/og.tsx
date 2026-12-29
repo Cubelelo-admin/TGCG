@@ -10,7 +10,7 @@ import { registrationStatus } from "@/site/lib/event";
 // Keep colours in sync with the [data-event] blocks in globals.css.
 const theme: Record<EventConfig["slug"], { brand: string; brand2: string; primary: string; accent: string }> = {
   raipur: { brand: "#093556", brand2: "#0d4a74", primary: "#e31e24", accent: "#f9b44e" },
-  raigarh: { brand: "#13402f", brand2: "#1d5a43", primary: "#b4500b", accent: "#f2c14e" },
+  raigarh: { brand: "#4e3d89", brand2: "#6350a6", primary: "#c9db3b", accent: "#c9db3b" },
 };
 
 const size = { width: 1200, height: 630 };
@@ -27,6 +27,9 @@ const isLight = (hex: string) => {
 };
 
 const shortDist = (d: string) => d.replace(".195", "").replace(".097", "").replace(" KM", "K");
+
+// Text on the primary colour: white, but dark on a light one (Raigarh's lime)
+const inkOn = (hex: string) => (isLight(hex) ? "#2b1f57" : "#fff");
 
 type Theme = (typeof theme)[EventConfig["slug"]];
 
@@ -66,7 +69,7 @@ export async function renderEventOg(e: EventConfig) {
             <div style={{ display: "flex", fontSize: 38, marginTop: 26 }}>{e.dateLabel}</div>
             <div style={{ display: "flex", fontSize: 28, opacity: 0.85, marginTop: 6 }}>{e.venue.name}</div>
             <div style={{ display: "flex", marginTop: 34 }}>
-              <div style={{ display: "flex", background: t.primary, padding: "14px 30px", borderRadius: 999, fontSize: 30, fontFamily: "Display" }}>
+              <div style={{ display: "flex", background: t.primary, color: inkOn(t.primary), padding: "14px 30px", borderRadius: 999, fontSize: 30, fontFamily: "Display" }}>
                 {{ open: "REGISTER AT TGCG.RUN", soon: "COMING SOON · TGCG.RUN", paused: "JOIN THE WAITLIST · TGCG.RUN", closed: "SEE YOU ON RACE DAY · TGCG.RUN" }[registrationStatus(e)]}
               </div>
             </div>

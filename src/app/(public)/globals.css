@@ -34,13 +34,31 @@
 }
 
 [data-event="raigarh"] {
-  --brand: #13402f;
-  --brand-2: #1d5a43;
-  --primary: #b4500b;
-  --primary-text: #b4500b;
-  --accent: #f2c14e;
+  /* purple and lime of the 2027 logo; lime never carries white text, nor is it text on a light background */
+  --brand: #4e3d89;
+  --brand-2: #6350a6;
+  --primary: #c9db3b;
+  --primary-text: #4e3d89;
+  --primary-ink: #2b1f57;
+  --accent: #c9db3b;
   --bg: #f6f4fb; /* very light tint of the poster purple #4e3d89 */
   --sand: #ebe7f5;
+}
+
+[data-event="raigarh"] .badge:not(.badge-muted),
+[data-event="raigarh"] .days-chip-urgent {
+  color: var(--primary-ink);
+}
+[data-event="raigarh"] .cta-band {
+  background:
+    repeating-linear-gradient(-24deg, transparent 0 46px, rgba(255, 255, 255, 0.06) 46px 48px),
+    linear-gradient(120deg, var(--brand), var(--brand-2));
+}
+[data-event="raigarh"] .bib-search-bib {
+  color: var(--brand);
+}
+[data-event="raigarh"] .bib-search-error {
+  color: #c8161c;
 }
 
 /* ---------- Base ---------- */
@@ -2905,7 +2923,7 @@ p.stage-show-support {
   min-height: 100vh;
   background:
     radial-gradient(900px 500px at 10% 0%, rgba(249, 180, 78, 0.35), transparent 60%),
-    radial-gradient(900px 500px at 100% 100%, rgba(19, 64, 47, 0.18), transparent 60%),
+    radial-gradient(900px 500px at 100% 100%, rgba(78, 61, 137, 0.18), transparent 60%),
     #fbf7ef;
   padding: 20px 0 32px;
 }

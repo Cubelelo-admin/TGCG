@@ -231,9 +231,11 @@ export default function RaceInfoView({ e }: { e: EventConfig }) {
                 </ul>
                 <BibVenue bib={e.bibCollection} />
                 {e.links.bibVenueMap && (
-                  <a href={e.links.bibVenueMap} target="_blank" rel="noopener noreferrer" className="link">
-                    Open in Google Maps ↗
-                  </a>
+                  <p>
+                    <a href={e.links.bibVenueMap} target="_blank" rel="noopener noreferrer" className="link">
+                      Open in Google Maps ↗
+                    </a>
+                  </p>
                 )}
                 {e.bibCollection.note && (
                   <p className="note">
