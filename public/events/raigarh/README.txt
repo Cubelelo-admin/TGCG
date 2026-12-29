@@ -3,7 +3,7 @@ Raigarh is a separate event: never use Raipur photos or files here.
 
   logo-tgcg-raigarh-purple.png  Raigarh logo on the poster purple (#4e3d89): top of the Raigarh home page and the ticket
   logo-tgcg-raigarh.png         older black logo for white backgrounds
-                                (also copied to course-map\assets\logo-black.png)
+                                (the course map uses its own copy of the purple logo: course-map\assets\logo-purple.png)
   gallery\                      race photos (01.jpg, 02.jpg, ...)
   sponsors\                     sponsor logos / sponsor poster
   testimonials\                 runner photos for quotes

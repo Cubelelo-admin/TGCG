@@ -366,7 +366,7 @@
       ["Climb", "+" + Math.round(r.climb) + " m"],
     ].filter(([, v]) => v);
     const sched = [["Assemble", race.assemble], ["Zumba warm-up", race.warmup], ["Flag-off", race.start], ["Course closes", race.endBy]].filter(([, v]) => v);
-    const catNote = { "Competitive": "Prize money", "Non-competitive": "No prize money" };
+    const catNote = { "Competitive": "Prize money", "Non-competitive": "No prize money", "All runners": "Can win prize money" };
     const badges = (race.track ? `<span class="badge track">${esc(race.track)}</span>` : "") +
       (race.categories || []).map((c) => `<span class="badge ${/^non/i.test(c) ? "nc" : "comp"}">${/^non/i.test(c) ? "" : "🏆 "}${esc(c)}<small>${esc(catNote[c] || "")}</small></span>`).join("");
     $("stats").innerHTML = (badges ? `<div class="badges">${badges}</div>` : "") + cards.map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${esc(v)}</div></div>`).join("") +

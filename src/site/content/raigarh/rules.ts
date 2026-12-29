@@ -202,7 +202,7 @@ export const raigarhRules: EventRules = {
             "Offline: corporates and big groups can register via Excel and pay by cash or any other method.",
           ],
         },
-        { q: "What is the last date for registration?", a: "The last date will be announced soon on this website and WhatsApp." },
+        { q: "What is the last date for registration?", a: "31 January 2027. अंतिम पंजीकरण तिथि: 31 जनवरी 2027।" },
         { q: "Can I change my race category once my application is accepted?", a: "No, that won't be possible." },
         { q: "Can I cancel my registration and get a refund?", a: "No, we don't issue refunds for cancellation." },
         {

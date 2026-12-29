@@ -1,9 +1,11 @@
 :root {
-  --bg: #f5f4f0;
+  --brand: #4e3d89; /* purple and lime of the 2027 logo */
+  --lime: #c9db3b;
+  --bg: #f6f4fb;
   --card: #ffffff;
   --text: #1b1d21;
   --muted: #6b7078;
-  --line: #e3e1db;
+  --line: #e1dcee;
   --accent: #e4572e;
   --water: #1f8fd6;
   --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.05);
@@ -28,7 +30,9 @@ body {
 .wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
 
 /* Header */
-.top { padding: 28px 0 8px; }
+.top { padding: 24px 0; background: var(--brand); color: #fff; }
+.top .eyebrow { color: var(--lime); }
+.top .meta { color: rgba(255,255,255,.85); }
 .top .wrap { position: relative; }
 .eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: 12px; color: var(--accent-text, var(--accent)); font-weight: 600; }
 h1 { margin: 4px 0 6px; font-size: clamp(28px, 5vw, 44px); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
@@ -63,7 +67,7 @@ h1.with-logo { font-size: clamp(20px, 3vw, 26px); }
 .badges { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
 .badge { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; border: 1.5px solid var(--line); background: var(--card); }
 .badge small { font-weight: 400; color: var(--muted); }
-.badge.track { background: var(--text); color: var(--bg); border-color: var(--text); letter-spacing: .03em; }
+.badge.track { background: var(--brand); color: #fff; border-color: var(--brand); letter-spacing: .03em; }
 .badge.comp { border-color: #d9a400; background: color-mix(in srgb, #f2c230 18%, var(--card)); }
 .schedule { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--card); border-radius: 12px; padding: 10px 14px; box-shadow: var(--shadow); font-size: 13px; color: var(--muted); }
 .schedule span { display: inline-flex; gap: 6px; align-items: baseline; }
@@ -79,7 +83,8 @@ h1.with-logo { font-size: clamp(20px, 3vw, 26px); }
 .card { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 14px; margin-bottom: 14px; }
 .card-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 h2 { margin: 0; font-size: 17px; }
-.ghost { margin-left: auto; border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+.map-toolbar input { accent-color: var(--brand); }
+.ghost { margin-left: auto; border: 1px solid var(--brand); background: transparent; color: var(--brand); font-weight: 600; border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
 
 /* Map */
 .map-toolbar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin-bottom: 10px; font-size: 14px; }

@@ -45,6 +45,10 @@
   --sand: #ebe7f5;
 }
 
+/* The page behind the shell (seen when a phone scrolls past the top or end) */
+body:has(.event-shell[data-event="raigarh"]) {
+  background: #f6f4fb;
+}
 [data-event="raigarh"] .badge:not(.badge-muted),
 [data-event="raigarh"] .days-chip-urgent {
   color: var(--primary-ink);

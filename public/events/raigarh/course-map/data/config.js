@@ -5,7 +5,7 @@
 window.CONFIG = {
   event: {
     name: "Singhal The Great Chhattisgarh Run",
-    logo: "assets/logo-black.png",
+    logo: "assets/logo-purple.png",
     logoDark: "",
     tagline: "Course guide",
     date: "SUN 7 FEB 2027",
@@ -27,7 +27,7 @@ window.CONFIG = {
       categories: ["Competitive", "Non-competitive"],
       assemble: "6:15 AM", warmup: "6:25 AM", start: "6:45 AM", cutoff: "2:00 hrs", endBy: "8:45 AM" },
     { id: "6k",  label: "6K",  name: "Dream Run",         gpx: "6KM Dream Run.gpx",          distance: "6 km",       color: "#eb1e24",
-      categories: ["Non-competitive"],
+      categories: ["All runners"], // every 6 KM runner can win a cash prize
       assemble: "6:30 AM", warmup: "6:40 AM", start: "7:30 AM", cutoff: "1:30 hrs", endBy: "9:00 AM" },
   ],
 
