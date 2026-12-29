@@ -12,7 +12,7 @@ import StatNumber from "@/site/components/StatNumber";
 import Testimonials from "@/site/components/Testimonials";
 import YouTube from "@/site/components/YouTube";
 import type { EventConfig } from "@/site/content/types";
-import { closedCta, raceWindow, racePrices, registrationStatus } from "@/site/lib/event";
+import { closedCta, raceWindow, racePrices, racesHref, registrationStatus } from "@/site/lib/event";
 import CoursePreview from "@/site/components/CoursePreview";
 import EventJsonLd from "@/site/components/EventJsonLd";
 import ResultsTeaser from "@/site/components/ResultsTeaser";
@@ -166,10 +166,10 @@ export default function HomeView({ e }: { e: EventConfig }) {
               </p>
             )}
           </div>
-          <RaceCards races={e.races} basePath={e.basePath} canRegister={canRegister} prices={racePrices(e)} openRaceSlugs={e.registrationLimit?.openRaceSlugs} allFull={!!e.registrationHalt?.closed} />
+          <RaceCards races={e.races} basePath={e.basePath} detailsHref={racesHref(e)} canRegister={canRegister} prices={racePrices(e)} openRaceSlugs={e.registrationLimit?.openRaceSlugs} allFull={!!e.registrationHalt?.closed} />
           {e.races.length > 0 && (
             <div className="center mt">
-              <Link href={`${e.basePath}/races`} className="btn btn-dark">
+              <Link href={racesHref(e)} className="btn btn-dark">
                 Schedule, fees{e.prizes ? ", prizes" : ""} &amp; routes →
               </Link>
             </div>

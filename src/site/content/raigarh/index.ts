@@ -14,7 +14,7 @@ export const raigarh: EventConfig = {
   shortName: "TGCG Raigarh",
   city: "Raigarh",
   cityHi: "रायगढ़",
-  logo: { src: img("logo-tgcg-raigarh.png"), width: 3678, height: 1801 },
+  logo: { src: img("logo-tgcg-raigarh-purple.png"), width: 2000, height: 1066 },
   edition: 2027,
   date: "2027-02-07T06:00:00+05:30", // first race start (21 KM, 6:00 AM)
   durationHours: 3.5, // until the last course closes (9:30 AM)
@@ -58,14 +58,12 @@ export const raigarh: EventConfig = {
     // feedUrl: "https://feeds.behold.so/XXXXXXXX",
   },
   nav: [
-    // Order: the first six show in the header bar; the rest sit under "More".
-    { href: "/race-info", label: "Race Info", labelHi: "जानकारी" },
+    // Order: the first five show in the header bar; the rest sit under "More".
+    { href: "/race-info", label: "Race Info & Fees", labelHi: "जानकारी और शुल्क" },
     { href: "/course-map", label: "Course Map", labelHi: "रूट मैप" },
-    { href: "/races", label: "Races & Fees", labelHi: "दौड़" },
     { href: "/race-day", label: "Race Day", labelHi: "रेस डे" },
     { href: "/pace-calculator", label: "Pace Calculator", labelHi: "पेस कैलकुलेटर" },
     { href: "/gallery", label: "Gallery", labelHi: "गैलरी" },
-    { href: "/training", label: "Training", labelHi: "ट्रेनिंग", more: true },
     { href: "/rules", label: "Rules & FAQ", labelHi: "नियम", more: true },
     { href: "/results", label: "Results & Certificates", labelHi: "परिणाम", more: true },
     { href: "/contact", label: "Contact", labelHi: "संपर्क", more: true },
@@ -131,10 +129,10 @@ export const raigarh: EventConfig = {
   ],
   bibCollection: {
     venue: "Srijan Sabhakaksh (Srijan Kaksh), District Collectorate campus, Raigarh CG",
-    // TODO: add links.bibVenueMap (Google Maps link) and the slot times when confirmed
+    // TODO: add links.bibVenueMap (Google Maps link) when confirmed
     slots: [
-      { day: "5 February 2027", time: "Time to be announced" },
-      { day: "6 February 2027", time: "Time to be announced" },
+      { day: "5 February 2027", time: "3 PM – 7 PM" },
+      { day: "6 February 2027", time: "11 AM – 5 PM" },
     ],
   },
   raceDay: {

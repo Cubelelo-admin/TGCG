@@ -2,6 +2,7 @@ import Link from "next/link";
 import PageHero from "@/site/components/PageHero";
 import RegisterCta from "@/site/components/RegisterCta";
 import type { EventConfig } from "@/site/content/types";
+import { racesHref } from "@/site/lib/event";
 
 // The rules that cause the most trouble on race day, shown first as a quick summary.
 const keyPoints: { icon: string; en: string; hi: string; needs?: string }[] = [
@@ -80,7 +81,7 @@ export default function RulesView({ e }: { e: EventConfig }) {
                 ))}
               </ol>
               {s.id === "prize-money" && e.prizes && (
-                <Link href={`${e.basePath}/races#prizes`} className="link">
+                <Link href={`${racesHref(e)}#prizes`} className="link">
                   See the prize amounts →
                 </Link>
               )}

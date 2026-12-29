@@ -100,7 +100,7 @@ export const raigarhRules: EventRules = {
       title: "BIB collection",
       titleHi: "बिब कलेक्शन",
       items: [
-        "All confirmed participants must collect their running number BIB at Srijan Sabhakaksh (Srijan Kaksh), District Collectorate campus, Raigarh, on 5 or 6 February 2027. BIBs are not posted to any address and are not given out on race day.",
+        "All confirmed participants must collect their running number BIB at Srijan Sabhakaksh (Srijan Kaksh), District Collectorate campus, Raigarh, on 5 February 2027 (3 PM to 7 PM) or 6 February 2027 (11 AM to 5 PM). BIBs are not posted to any address and are not given out on race day.",
         "Collect your BIB in person. If you can't, an authorised representative may collect it for you, carrying (a) a soft copy of your confirmation email / SMS with your BIB number and (b) a soft copy of your photo ID (Aadhaar, PAN or passport).",
         "A maximum of two race kits are issued to one person: a registered participant can collect for themselves and one more person ONLY.",
         "Race kits are issued only on showing the confirmation email / SMS with BIB details.",
@@ -151,7 +151,7 @@ export const raigarhRules: EventRules = {
         {
           q: "What are the race categories?",
           a: ["21 KM Half Marathon", "10 KM Beginners Delight", "6 KM Dream Run"],
-          link: { href: "/races", label: "Schedule & fees" },
+          link: { href: "/race-info#timings", label: "Schedule & fees" },
         },
         {
           q: "Is there an age limit for each race?",
@@ -193,7 +193,7 @@ export const raigarhRules: EventRules = {
             "Competitive (cash prizes): 21 KM and 10 KM.",
             "Non-competitive: 21 KM, 10 KM and 6 KM. Every 6 KM runner can win a cash prize.",
           ],
-          link: { href: "/races#fees", label: "Fees" },
+          link: { href: "/race-info#fees", label: "Fees" },
         },
         {
           q: "What are the modes of payment?",
@@ -230,7 +230,7 @@ export const raigarhRules: EventRules = {
           q: "Where and when is race kit and BIB collection?",
           a: [
             "Venue: Srijan Sabhakaksh (Srijan Kaksh), District Collectorate campus, Raigarh.",
-            "Dates: 5 & 6 February 2027. Timings will be announced.",
+            "5 February 2027, 3 PM to 7 PM, and 6 February 2027, 11 AM to 5 PM.",
             "This is your only opportunity to collect your BIB; no requests will be entertained later.",
           ],
           link: { href: "/race-info#bib", label: "BIB collection details" },
@@ -244,7 +244,7 @@ export const raigarhRules: EventRules = {
         {
           q: "Is there prize money for winners?",
           a: "Yes, for runners in the competitive 21 KM and 10 KM, and for all 6 KM runners. The top 3 win in Open (any gender), in Women, and in 45+ (men and women each). Non-competitive 21 KM and 10 KM runners may get some gifts.",
-          link: { href: "/races#prizes", label: "Prize money" },
+          link: { href: "/race-info#prizes", label: "Prize money" },
         },
         {
           q: "When will I get my finisher certificate?",

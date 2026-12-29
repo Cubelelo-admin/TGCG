@@ -128,9 +128,17 @@ const PROFILES: Record<string, EventProfile> = {
     fullName: "LetsRun TGCG Raigarh 2027",
     venueShort: "Mini Stadium, Raigarh",
     dateTimeLine: "7 Feb 2027, 6:00 AM IST",
-    ticketLogo: { src: "/events/raigarh/logo-tgcg-raigarh.png", alt: "Singhal The Great Run Chhattisgarh, Raigarh", width: 3678, height: 1801 },
+    ticketLogo: { src: "/events/raigarh/logo-tgcg-raigarh-purple.png", alt: "Singhal The Great Run Chhattisgarh, Raigarh", width: 2000, height: 1066 },
     ticketDate: { day: "07", month: "FEB", year: "2027", weekday: "SUNDAY" },
-    bibCollection: null, // TODO: schedule + venue + maps link once the organiser confirms them
+    bibCollection: {
+      schedule: [
+        { date: "5 Feb 2027", time: "3 PM – 7 PM" },
+        { date: "6 Feb 2027", time: "11 AM – 5 PM" },
+      ],
+      venue: "Srijan Sabhakaksh (Srijan Kaksh)",
+      address: "District Collectorate campus, Raigarh, Chhattisgarh",
+      mapsUrl: null, // TODO: Google Maps link once the organiser confirms it
+    },
     raceBookletHref: "/api/assets/raigarh-race-information", // the race-info page until its PDF is uploaded
     raceReadyHref: null, // no race-ready page for Raigarh yet: the ticket page shows the BIB collection popup
     showWaGroups: false,

@@ -37,6 +37,10 @@ const nextConfig: NextConfig = {
       { source: "/race-information", destination: "/raipur/race-info", permanent: false },
       { source: "/gallery", destination: "/raipur/gallery", permanent: false },
       { source: "/faq", destination: "/raipur/rules#faq", permanent: false },
+      // Raigarh's races, fees and prizes were merged into Race Info (the browser keeps #fees / #prizes).
+      { source: "/raigarh/races", destination: "/raigarh/race-info", permanent: false },
+      // Raigarh has no training program; its old page may still be linked or indexed.
+      { source: "/raigarh/training", destination: "/raigarh", permanent: false },
       // A short link already shared with runners: the Raipur course map (16 Dec).
       { source: "/p/108811b", destination: "/raipur/course-map", permanent: false },
     ];

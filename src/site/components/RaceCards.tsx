@@ -39,6 +39,7 @@ function RacePrice({ p }: { p: Prices[string] }) {
 export default function RaceCards({
   races,
   basePath,
+  detailsHref = `${basePath}/races`,
   canRegister = true,
   prices,
   openRaceSlugs,
@@ -46,6 +47,8 @@ export default function RaceCards({
 }: {
   races: Race[];
   basePath: string;
+  /** Where a card goes when it cannot register: the page with schedule and fees. */
+  detailsHref?: string;
   canRegister?: boolean;
   prices?: Prices;
   /** Registration open for these races only (registrationLimit); the others show "Full" and link to the races page. */
@@ -77,7 +80,7 @@ export default function RaceCards({
         return (
           <Link
             key={r.slug}
-            href={register ? `${basePath}/register` : `${basePath}/races`}
+            href={register ? `${basePath}/register` : detailsHref}
             className="race-card reveal"
             style={
               {

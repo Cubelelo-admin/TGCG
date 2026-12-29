@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import PageHero from "@/site/components/PageHero";
+import { FeesSection, PrizesSection, RaceSchedule } from "@/site/components/RaceSections";
 import RegisterCta from "@/site/components/RegisterCta";
 import Sponsors from "@/site/components/Sponsors";
 import FacilityIcon from "@/site/components/FacilityIcon";
@@ -9,10 +10,11 @@ import BibSearch from "@/site/components/BibSearch";
 import BibVenue from "@/site/components/BibVenue";
 import BibClipsVideo from "@/site/components/BibClipsVideo";
 import type { EventConfig } from "@/site/content/types";
-import { allDayCalendarUrl, googleCalendarUrl, isPlaceholderTime, SITE_URL } from "@/site/lib/event";
+import { allDayCalendarUrl, googleCalendarUrl, isPlaceholderTime, racesMerged, SITE_URL } from "@/site/lib/event";
 
 export default function RaceInfoView({ e }: { e: EventConfig }) {
   const hasMap = hasVenueMap(e);
+  const merged = racesMerged(e); // schedule, fees and prizes live here instead of on a Races page
   const routes = e.races.filter((r) => r.routeUrl);
   const timed = e.races.filter((r) => r.start);
   const where = `${e.venue.name}, ${e.venue.detail}`;
@@ -41,6 +43,8 @@ export default function RaceInfoView({ e }: { e: EventConfig }) {
 
   const jump = [
     ["#dates", "Key dates"],
+    ...(merged ? [["#fees", "Fees"]] : []),
+    ...(merged && e.prizes ? [["#prizes", "Prize money"]] : []),
     ...(timed.length ? [["#timings", "Timings"]] : []),
     ["#bib", "BIB collection"],
     ["#find-bib", "Find your BIB"],
@@ -55,8 +59,8 @@ export default function RaceInfoView({ e }: { e: EventConfig }) {
     <>
       <PageHero
         eyebrow={e.dateLabel}
-        title="Race information"
-        subtitle="Timings, rules, FAQ and everything you need on race weekend. दौड़ की सभी जानकारी।"
+        title={merged ? "Race information & fees" : "Race information"}
+        subtitle={`Timings, ${merged ? `fees, ${e.prizes ? "prizes, " : ""}` : ""}rules, FAQ and everything you need on race weekend. दौड़ की सभी जानकारी।`}
       >
         <nav className="jump-links" aria-label="On this page">
           {jump.map(([h, l]) => (
@@ -83,7 +87,7 @@ export default function RaceInfoView({ e }: { e: EventConfig }) {
       </PageHero>
 
       {/* Key dates */}
-      <section className="section section-tight-top" id="dates">
+      <section className="section section-tight-top" id="dates" style={merged ? { paddingBottom: 56 } : undefined}>
         <div className="container">
           <ol className="key-dates reveal">
             {keyDates.map((k) => (
@@ -104,6 +108,13 @@ export default function RaceInfoView({ e }: { e: EventConfig }) {
         </div>
       </section>
 
+      {merged && (
+        <>
+          <FeesSection e={e} />
+          <PrizesSection e={e} />
+        </>
+      )}
+
       {/* Timings */}
       {timed.length > 0 && (
         <section className="section section-tight" id="timings">
@@ -113,35 +124,39 @@ export default function RaceInfoView({ e }: { e: EventConfig }) {
               <h2>When each race runs</h2>
               <p className="muted">All runs start on the dot, even with one person on the start line.</p>
             </div>
-            <div className="table-wrap reveal">
-              <table className="timing-table">
-                <thead>
-                  <tr>
-                    <th>Race</th>
-                    <th>Assemble</th>
-                    <th>Flag-off</th>
-                    <th>Cut-off</th>
-                    <th className="tt-closes">Course closes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {timed.map((r) => (
-                    <tr key={r.slug} style={{ "--race": r.color } as React.CSSProperties}>
-                      <td>
-                        <span className="race-dot" aria-hidden="true" />
-                        <strong>{r.distance.replace(/\.\d+/, "").replace(" KM", " K")}</strong> <span className="muted tt-name">{r.name}</span>
-                      </td>
-                      <td>{r.assemble ?? "–"}</td>
-                      <td>
-                        <b>{r.start}</b>
-                      </td>
-                      <td>{r.cutoff ?? "–"}</td>
-                      <td className="tt-closes">{r.endBy ?? "–"}</td>
+            {merged ? (
+              <RaceSchedule e={e} />
+            ) : (
+              <div className="table-wrap reveal">
+                <table className="timing-table">
+                  <thead>
+                    <tr>
+                      <th>Race</th>
+                      <th>Assemble</th>
+                      <th>Flag-off</th>
+                      <th>Cut-off</th>
+                      <th className="tt-closes">Course closes</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {timed.map((r) => (
+                      <tr key={r.slug} style={{ "--race": r.color } as React.CSSProperties}>
+                        <td>
+                          <span className="race-dot" aria-hidden="true" />
+                          <strong>{r.distance.replace(/\.\d+/, "").replace(" KM", " K")}</strong> <span className="muted tt-name">{r.name}</span>
+                        </td>
+                        <td>{r.assemble ?? "–"}</td>
+                        <td>
+                          <b>{r.start}</b>
+                        </td>
+                        <td>{r.cutoff ?? "–"}</td>
+                        <td className="tt-closes">{r.endBy ?? "–"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
             <div className="course-strip reveal" id="course">
               <div>
                 <h3>Interactive course map</h3>

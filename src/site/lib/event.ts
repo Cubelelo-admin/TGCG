@@ -26,6 +26,12 @@ export function cutoffMinutes(cutoff?: string) {
   return Number(m[1]) * 60 + Number(m[2] ?? 0);
 }
 
+/** No Races page in the menu: its schedule, fees and prizes are on Race Info (Raigarh). */
+export const racesMerged = (e: EventConfig) => !e.nav.some((n) => n.href === "/races");
+
+/** The page with an event's schedule, fees and prizes (add "#fees" or "#prizes"). */
+export const racesHref = (e: EventConfig) => `${e.basePath}${racesMerged(e) ? "/race-info" : "/races"}`;
+
 // Where a race's "route map" link goes: the event's own interactive course map if it has one,
 // otherwise the external route link (if any).
 export function routeLink(e: EventConfig, r: Race): { href: string; external: boolean } | null {

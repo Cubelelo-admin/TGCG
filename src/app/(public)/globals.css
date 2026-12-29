@@ -39,8 +39,8 @@
   --primary: #b4500b;
   --primary-text: #b4500b;
   --accent: #f2c14e;
-  --bg: #f5f3ea;
-  --sand: #e8e5d3;
+  --bg: #f6f4fb; /* very light tint of the poster purple #4e3d89 */
+  --sand: #ebe7f5;
 }
 
 /* ---------- Base ---------- */

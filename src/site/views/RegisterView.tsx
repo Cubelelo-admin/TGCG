@@ -6,7 +6,7 @@ import RegisterFrame from "@/site/components/RegisterFrame";
 import RegistrationHaltNotice from "@/site/components/RegistrationHaltNotice";
 import RegistrationLimitNotice from "@/site/components/RegistrationLimitNotice";
 import type { EventConfig } from "@/site/content/types";
-import { closedCta, inr, registrationStatus } from "@/site/lib/event";
+import { closedCta, inr, racesHref, registrationStatus } from "@/site/lib/event";
 
 export default function RegisterView({ e, extraLinks = [] }: { e: EventConfig; extraLinks?: { href: string; label: string }[] }) {
   const status = registrationStatus(e);
@@ -53,7 +53,7 @@ export default function RegisterView({ e, extraLinks = [] }: { e: EventConfig; e
                       <span className="small">{f.badge}</span>
                     </div>
                   ))}
-                  <Link href={`${e.basePath}/races#fees`} className="link">
+                  <Link href={`${racesHref(e)}#fees`} className="link">
                     Compare categories
                   </Link>
                 </div>
