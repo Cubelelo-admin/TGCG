@@ -3,8 +3,11 @@ Never put Raigarh files here.
 
   logo-tgcg-raipur.png  Raipur logo: top of the Raipur home page and the ticket
                         (also copied to course-map\assets\logo-black.png)
-  card.jpg              photo on the Raipur card on the first page
-  gallery\              race photos (01.jpg, 02.jpg, ...)
+  hero-2026.jpg         wide photo behind the Raipur home page top section
+  card-2026.jpg         photo on the Raipur card on the first page
+  card.jpg              older photo, still used by the PDF guide scripts
+  gallery\              01-08 theme slides, 10-30 older photos (some only used by the PDF guide scripts)
+  gallery\2026\         2026 race photos
   sponsors\             sponsor logos / sponsor poster
   testimonials\         runner photos for quotes
   (other files)         posters: schedule, age eligibility, facilities, prize money, Comrades
