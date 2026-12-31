@@ -20,6 +20,9 @@
 # production
 /build
 
+# full-size photo originals; the web-size copies are in public/events/
+/Web/
+
 # misc
 .DS_Store
 *.pem

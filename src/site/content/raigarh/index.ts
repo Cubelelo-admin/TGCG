@@ -2,7 +2,8 @@ import { organiser } from "../organiser";
 import type { EventConfig } from "../types";
 import { raigarhRules } from "./rules";
 
-// TGCG Raigarh — a fully separate event. Never link to Raipur pages or reuse Raipur photos here.
+// TGCG Raigarh — a fully separate event. Never link to Raipur pages.
+// Photos are from TGCG Raipur 2026 until Raigarh has its own (user, 31 Dec 2026): labelled as such, no large HIRA branding.
 // Fill in races, fees, venue, links.register, photos etc. as they are finalised.
 // Every page already exists; empty sections show "announcing soon" instead of breaking.
 const img = (p: string) => `/events/raigarh/${p}`; // put Raigarh photos in public/events/raigarh/
@@ -235,8 +236,21 @@ export const raigarh: EventConfig = {
   stats: [],
   testimonials: [],
   sponsors: [],
-  galleryImages: [],
-  videos: { gallery: [] },
+  galleryImages: Array.from({ length: 8 }, (_, i) => img(`gallery/${String(i + 1).padStart(2, "0")}.jpg`)),
+  // Remove once these are Raigarh's own photos
+  galleryFrom: { en: "Photos from TGCG Raipur 2026, by the same LetsRun team", hi: "TGCG रायपुर 2026 की फ़ोटो, उसी लेट्सरन टीम की दौड़" },
+  videos: {
+    // Raipur's 2026 trailer, labelled as such (user, 31 Dec 2026)
+    trailer: {
+      id: "FCqwqHUlR28",
+      eyebrow: "From TGCG Raipur 2026 · TGCG रायपुर 2026 से",
+      title: "See what a TGCG race day feels like",
+      titleHi: "देखिए TGCG की रेस डे कैसी होती है",
+      note: "This video is from TGCG Raipur 2026, by the same LetsRun team.",
+      noteHi: "यह वीडियो TGCG रायपुर 2026 का है, उसी लेट्सरन टीम की दौड़।",
+    },
+    gallery: [],
+  },
   // Same list as Raipur (organiser, 29 Dec 2026); icons are picked from the English names (FacilityIcon)
   facilities: [
     { en: "Finisher medal", hi: "मेडल" },
@@ -253,8 +267,9 @@ export const raigarh: EventConfig = {
     { en: "Physio, games & more goodies", hi: "फिजियो, गेम्स और अन्य सुविधा" },
   ],
   images: {
-    // hero: img("hero.jpg"),
-    card: img("card.jpg"),
+    hero: img("hero.jpg"),
+    card: img("card-2027.jpg"),
+    facilitiesPhoto: img("gallery/04.jpg"),
   },
 };
 

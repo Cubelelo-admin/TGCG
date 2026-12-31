@@ -242,8 +242,14 @@ export type EventConfig = {
   testimonials?: Testimonial[];
   sponsors?: Sponsor[];
   // Gallery videos: newest first; the first one is shown large as the featured film.
-  videos?: { hero?: string; gallery?: GalleryVideo[] };
+  videos?: {
+    hero?: string; // vertical, beside the home hero
+    // Wide (16:9) film in its own section under the home hero
+    trailer?: { id: string; eyebrow: string; title: string; titleHi: string; note?: string; noteHi?: string };
+    gallery?: GalleryVideo[];
+  };
   galleryImages?: string[];
+  galleryFrom?: { en: string; hi: string }; // set when the photos come from another event: shown as their caption
   // Edition theme: shown as a carousel on the gallery page (#theme) and linked from Race Info
   theme?: {
     title: string;
@@ -255,7 +261,8 @@ export type EventConfig = {
   images?: {
     hero?: string; // wide photo behind the home hero
     card?: string; // photo on the event chooser card
-    facilities?: string;
+    facilities?: string; // facilities poster
+    facilitiesPhoto?: string; // 3:2 photo beside the home facilities text, when there is no poster
     schedule?: string;
     ageEligibility?: string;
     medal?: string; // a photo of the finisher medal

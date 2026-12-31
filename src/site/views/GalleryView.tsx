@@ -15,9 +15,9 @@ export default function GalleryView({ e }: { e: EventConfig }) {
   return (
     <>
       <PageHero
-        eyebrow={images.length ? `${images.length} photos · ${videos.length} videos` : "Gallery"}
+        eyebrow={images.length ? `${images.length} photos${videos.length ? ` · ${videos.length} videos` : ""}` : "Gallery"}
         title="Gallery"
-        subtitle={`Runners and roads of ${e.city}.`}
+        subtitle={e.galleryFrom ? `${e.galleryFrom.en}. ${e.shortName} photos will be added after race day.` : `Runners and roads of ${e.city}.`}
       />
 
       {e.theme && e.theme.images.length > 0 && (
@@ -45,7 +45,7 @@ export default function GalleryView({ e }: { e: EventConfig }) {
                 <h2>On the road</h2>
               </div>
             )}
-            <ThemeCarousel images={images} title={`${e.shortName} on the road`} variant="photo" />
+            <ThemeCarousel images={images} title={e.galleryFrom ? e.galleryFrom.en : `${e.shortName} on the road`} variant="photo" />
           </div>
         </section>
       )}

@@ -39,6 +39,8 @@ Any section that's empty shows "announcing soon" (or hides) automatically. Optio
 | `links.results` | BIB lookup on the Results page, e.g. `https://timing.example/results?bib={bib}` |
 | `instagram.posts` | Embeds those Instagram posts/reels (paste post URLs) |
 | `images.hero` / `images.card` | Photo behind the home hero / on the chooser card |
+| `galleryImages` / `galleryFrom` | Gallery photos, and their caption when they come from another event |
+| `images.facilitiesPhoto` | Photo beside the home facilities text (when there is no poster) |
 | `images.medal` | Medal showcase on the home page (needs a real medal photo) |
 | `stats` | Count-up numbers on the home page (e.g. total finishers) |
 | `testimonials` | Runner quotes on the home page |

@@ -439,7 +439,7 @@ export const raipur: EventConfig = {
   // { name: "Hira", logo: img("sponsors/hira.png"), url: "https://...", tier: "Title partner" }
   sponsors: [],
   videos: {
-    hero: "CvWD1hgjuMk",
+    trailer: { id: "FCqwqHUlR28", eyebrow: "Official trailer · ट्रेलर", title: "TGCG Raipur 2026 in 26 seconds", titleHi: "TGCG रायपुर 2026, 26 सेकंड में" },
     // Edition films, newest first (titles from the LetsRun YouTube channel)
     gallery: [
       { id: "W-ekY87Mds8", title: "TGCG.run 2025", year: 2025, note: "Official film of the latest edition" },
@@ -453,8 +453,11 @@ export const raipur: EventConfig = {
       { id: "pLgFAWAAV6Y", title: "LetsRun 2017", year: 2017, note: "Where it all began · flagship event" },
     ],
   },
-  // Photos 09–30 (01–08 are the 2026 theme slides, shown separately below)
-  galleryImages: Array.from({ length: 22 }, (_, i) => img(`gallery/${String(i + 9).padStart(2, "0")}.jpg`)),
+  // 2026 race-day photos first, then a few from earlier editions (gallery/01–08 are the 2026 theme slides, shown separately below)
+  galleryImages: [
+    ...Array.from({ length: 16 }, (_, i) => img(`gallery/2026/${String(i + 1).padStart(2, "0")}.jpg`)),
+    ...["10", "12", "13", "18", "19", "22", "26", "28"].map((n) => img(`gallery/${n}.jpg`)),
+  ],
   theme: {
     title: "Rivers of Chhattisgarh",
     titleHi: "छत्तीसगढ़ की नदियाँ",
@@ -464,8 +467,8 @@ export const raipur: EventConfig = {
     images: Array.from({ length: 8 }, (_, i) => img(`gallery/${String(i + 1).padStart(2, "0")}.jpg`)),
   },
   images: {
-    hero: img("gallery/23.jpg"),
-    card: img("card.jpg"),
+    hero: img("hero-2026.jpg"),
+    card: img("card-2026.jpg"),
     facilities: img("facilities.webp"),
     schedule: img("race-schedule.png"),
     ageEligibility: img("age-eligibility.png"),

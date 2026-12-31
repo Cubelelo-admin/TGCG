@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 // Shows a thumbnail first and loads the YouTube player only when tapped (saves data, faster pages).
-export default function YouTube({ id, title, vertical = false }: { id: string; title: string; vertical?: boolean }) {
+export default function YouTube({ id, title, vertical = false, hd = false }: { id: string; title: string; vertical?: boolean; hd?: boolean }) {
   const [play, setPlay] = useState(false);
 
   return (
@@ -19,9 +19,9 @@ export default function YouTube({ id, title, vertical = false }: { id: string; t
         <button type="button" className="video-poster" onClick={() => setPlay(true)} aria-label={`Play video: ${title}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {/* Vertical videos use YouTube's portrait thumbnail (oardefault) so the poster isn't a cropped landscape image;
-              falls back to the normal thumbnail if a video has none. */}
+              falls back to the normal thumbnail if a video has none. `hd`: the 1280px thumbnail, for a large player. */}
           <img
-            src={`https://i.ytimg.com/vi/${id}/${vertical ? "oardefault" : "hqdefault"}.jpg`}
+            src={`https://i.ytimg.com/vi/${id}/${vertical ? "oardefault" : hd ? "maxresdefault" : "hqdefault"}.jpg`}
             onError={(ev) => {
               const img = ev.currentTarget;
               if (!img.src.includes("hqdefault")) img.src = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;

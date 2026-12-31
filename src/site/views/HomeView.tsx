@@ -134,6 +134,29 @@ export default function HomeView({ e }: { e: EventConfig }) {
         <div className="waves waves-bottom" aria-hidden="true" />
       </section>
 
+      {/* ---------- Trailer ---------- */}
+      {e.videos?.trailer && (
+        <section className="section trailer-section">
+          <div className="container">
+            <div className="section-head reveal">
+              <p className="eyebrow">{e.videos.trailer.eyebrow}</p>
+              <h2>{e.videos.trailer.title}</h2>
+              <span className="hi">{e.videos.trailer.titleHi}</span>
+            </div>
+            <figure className="video-feature reveal">
+              <YouTube id={e.videos.trailer.id} title={e.videos.trailer.title} hd />
+              {e.videos.trailer.note && (
+                <figcaption>
+                  <span className="muted">
+                    <Bi en={e.videos.trailer.note} hi={e.videos.trailer.noteHi} stack />
+                  </span>
+                </figcaption>
+              )}
+            </figure>
+          </div>
+        </section>
+      )}
+
       {e.registrationHalt && (
         <section className="section section-sand">
           <div className="container narrow center">
@@ -235,7 +258,8 @@ export default function HomeView({ e }: { e: EventConfig }) {
 
       {/* "Previous editions / Memories from the road" photo strip removed on request; the gallery page is still in the menu. */}
 
-      <InstagramSection e={e} photos={gallery} />
+      {/* Photos from another event must not look like this account's posts */}
+      <InstagramSection e={e} photos={e.galleryFrom ? [] : gallery} />
 
       {/* ---------- Medal (real medal photo) ---------- */}
       {e.images?.medal && (
@@ -259,16 +283,34 @@ export default function HomeView({ e }: { e: EventConfig }) {
       )}
 
       {/* ---------- Facilities ---------- */}
-      {e.images?.facilities && (
+      {(e.images?.facilities || e.images?.facilitiesPhoto) && (
         <section className="section">
           <div className="container split">
-            <Image
-              src={e.images.facilities}
-              alt="Facilities for all participants"
-              width={768}
-              height={1152}
-              className="rounded shadow reveal"
-            />
+            {e.images.facilities ? (
+              <Image
+                src={e.images.facilities}
+                alt="Facilities for all participants"
+                width={768}
+                height={1152}
+                className="rounded shadow reveal"
+              />
+            ) : (
+              <figure className="photo-figure reveal">
+                <Image
+                  src={e.images.facilitiesPhoto!}
+                  alt="Runners celebrating with their finisher medals"
+                  width={1600}
+                  height={1067}
+                  sizes="(max-width: 900px) 100vw, 560px"
+                  className="rounded shadow"
+                />
+                {e.galleryFrom && (
+                  <figcaption className="muted">
+                    <Bi en={e.galleryFrom.en} hi={e.galleryFrom.hi} stack />
+                  </figcaption>
+                )}
+              </figure>
+            )}
             <div className="reveal">
               <p className="eyebrow">Every runner gets</p>
               <h2>Medal, chip timing, dry&#8209;fit tee &amp; hot breakfast</h2>
