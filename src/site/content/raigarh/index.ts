@@ -240,6 +240,7 @@ export const raigarh: EventConfig = {
   // Remove once these are Raigarh's own photos
   galleryFrom: { en: "Photos from TGCG Raipur 2026, by the same LetsRun team", hi: "TGCG रायपुर 2026 की फ़ोटो, उसी लेट्सरन टीम की दौड़" },
   videos: {
+    heroWide: { id: "3dhtVrIQtno", title: "TGCG Raigarh launch video", titleHi: "TGCG रायगढ़ लॉन्च वीडियो" },
     // Raipur's 2026 trailer, labelled as such (user, 31 Dec 2026)
     trailer: {
       id: "FCqwqHUlR28",

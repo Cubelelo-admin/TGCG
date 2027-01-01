@@ -244,6 +244,7 @@ export type EventConfig = {
   // Gallery videos: newest first; the first one is shown large as the featured film.
   videos?: {
     hero?: string; // vertical, beside the home hero
+    heroWide?: { id: string; title: string; titleHi: string }; // wide (16:9), beside the home hero; used when there is no `hero`
     // Wide (16:9) film in its own section under the home hero
     trailer?: { id: string; eyebrow: string; title: string; titleHi: string; note?: string; noteHi?: string };
     gallery?: GalleryVideo[];

@@ -34,7 +34,7 @@ export default function HomeView({ e }: { e: EventConfig }) {
         {heroPhoto && (
           <Image src={heroPhoto} alt="" fill priority sizes="100vw" className="hero-bg" />
         )}
-        <div className={`container hero-grid ${e.videos?.hero ? "" : "hero-single"}`}>
+        <div className={`container hero-grid ${e.videos?.hero ? "" : e.videos?.heroWide ? "hero-wide" : "hero-single"}`}>
           <div className="hero-copy">
             <p className="eyebrow hero-eyebrow">
               Edition {e.edition}
@@ -129,6 +129,14 @@ export default function HomeView({ e }: { e: EventConfig }) {
             <div className="hero-video">
               <YouTube id={e.videos.hero} title={e.shortName} vertical />
             </div>
+          )}
+          {!e.videos?.hero && e.videos?.heroWide && (
+            <figure className="hero-video">
+              <YouTube id={e.videos.heroWide.id} title={e.videos.heroWide.title} hd />
+              <figcaption>
+                <Bi en={e.videos.heroWide.title} hi={e.videos.heroWide.titleHi} />
+              </figcaption>
+            </figure>
           )}
         </div>
         <div className="waves waves-bottom" aria-hidden="true" />

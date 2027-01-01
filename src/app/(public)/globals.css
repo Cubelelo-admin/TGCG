@@ -857,6 +857,26 @@ p {
   box-shadow: var(--shadow-lg);
   border: 4px solid var(--white);
 }
+/* Wide (16:9) video beside the hero: near-equal columns */
+.hero-wide {
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+}
+.hero-wide .hero-video {
+  max-width: none;
+  margin: 26px 0 0; /* level with the logo, which sits under the edition line */
+}
+.hero-video figcaption {
+  width: fit-content;
+  margin: 12px auto 0;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--white) 88%, transparent);
+  color: var(--brand);
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-align: center;
+}
 .hero-chip {
   margin-top: 14px;
 }
@@ -1019,6 +1039,13 @@ p {
   .hero-video {
     justify-self: center;
     max-width: 240px;
+  }
+  .hero-wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero-wide .hero-video {
+    max-width: 560px;
+    margin-top: 0;
   }
   .hero-photo::after {
     background: linear-gradient(
