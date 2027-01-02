@@ -3892,17 +3892,16 @@ iframe {
 }
 .facility-icon {
   flex: none;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
+  width: 68px;
+  height: 68px;
+  border-radius: 16px;
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--accent) 28%, var(--white));
-  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 9%, var(--white));
 }
 .facility-icon svg {
-  width: 26px;
-  height: 26px;
+  width: 44px;
+  height: 44px;
 }
 .facility-grid.with-icons li > div {
   display: flex;
