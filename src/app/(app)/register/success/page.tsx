@@ -1,9 +1,27 @@
+import { cache } from "react";
+import type { Metadata } from "next";
 import QRCode from "qrcode";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getWaGroupLinks } from "@/lib/app-settings";
-import { getEventProfile, type EventProfile } from "@/lib/event-profiles";
+import { DEFAULT_EVENT_SLUG, getEventProfile, type EventProfile } from "@/lib/event-profiles";
 import TicketView, { type TicketData } from "./TicketView";
 import ActionButtons from "./ActionButtons";
+
+/**
+ * The booking's own event in the title and description; the (app) layout's are TGCG 2026's, which that event keeps
+ * (as does a link with no booking behind it). Worded for every state of the page: paid, processing or cancelled.
+ */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ group?: string }> }): Promise<Metadata> {
+  const { group: groupId } = await searchParams;
+  const slug = groupId ? (await getGroupSummary(groupId))?.event_slug : null;
+  if (!slug || slug === DEFAULT_EVENT_SLUG) return {};
+
+  const { fullName, dateTimeLine, venueShort } = getEventProfile(slug);
+  return {
+    title: `Your booking | ${fullName}`,
+    description: `Your booking for ${fullName}: ${dateTimeLine}, ${venueShort}.`,
+  };
+}
 
 export default async function RegisterSuccessPage({
   searchParams,
@@ -160,7 +178,8 @@ type GroupSummary = {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function getGroupSummary(groupParam: string): Promise<GroupSummary | null> {
+/** cache(): generateMetadata and the page share one lookup per request. */
+const getGroupSummary = cache(async (groupParam: string): Promise<GroupSummary | null> => {
   const supabase = createServiceClient();
 
   // The link in this URL comes from two sources: the browser redirects here
@@ -201,7 +220,7 @@ async function getGroupSummary(groupParam: string): Promise<GroupSummary | null>
     // An unpaid booking has no booking code yet, so also match the group id kept in the snapshot.
     deleted: await findDeleted({ groupId: group.id, bookingCode: group.booking_code }),
   };
-}
+});
 
 /** Deleted attendees (registrations_deleted, 0036) of one booking, matched by booking code and/or group id. */
 async function findDeleted({ groupId, bookingCode }: { groupId?: string; bookingCode?: string | null }): Promise<CancelledAttendee[]> {
