@@ -28,7 +28,7 @@ function RacePrice({ p }: { p: Prices[string] }) {
             : "Competitive entries race for cash prizes"}
         </small>
       ) : p.prizesForAll ? (
-        <small>Every runner can win a cash prize</small>
+        <small>Cash prizes for the top 3 in each category</small>
       ) : (
         p.noPrizes && <small>Non-competitive · no cash prizes</small>
       )}

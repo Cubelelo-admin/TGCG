@@ -152,7 +152,7 @@ const PROFILES: Record<string, EventProfile> = {
     ],
     gstPercent: 0, // flat ₹500 per race, no tax line (organiser, 2 Dec 2026)
     priceNote: null,
-    nonCompetitiveLabel: "Non Competitive & 6 KM Dream Run", // every 6 KM runner can win a cash prize (0088)
+    nonCompetitiveLabel: "Non Competitive & 6 KM Dream Run", // the 6 KM has cash prizes with no competitive entry (0088)
     registrationHalt: null,
     registrationLimit: null,
   },

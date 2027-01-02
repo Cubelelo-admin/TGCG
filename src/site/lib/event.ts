@@ -51,7 +51,7 @@ export function clockToMin(t?: string) {
 // Matches fee categories like "42 KM Marathon" to races by whole km.
 export function racePrices(e: EventConfig) {
   // noPrizes: the race has no competitive entry at all (only the non-competitive fee lists it) and no prizes
-  // prizesForAll: every runner in the race can win a prize (prizes.openToAll)
+  // prizesForAll: the race has cash prizes with no competitive entry (prizes.openToAll)
   const out: Record<string, { from: number; competitive?: number; tax?: string; noPrizes?: boolean; prizesForAll?: boolean }> = {};
   for (const r of e.races) {
     const key = `${Math.floor(raceKm(r))} KM`;

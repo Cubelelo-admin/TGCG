@@ -165,7 +165,8 @@ export const raigarh: EventConfig = {
     ],
   },
   // ₹500 flat for every race (no tax line). Competitive (prize money): 21 & 10 KM. Non-competitive: 21, 10 & 6 KM.
-  // Every 6 KM runner can win a cash prize without a competitive entry (user, 22 Dec 2026).
+  // The 6 KM pays the top 3 in each category, with no competitive entry (user, 22 Dec 2026). Never write "every runner
+  // can win": it reads as if everyone gets money (user, 2 Jan 2027).
   fees: [
     {
       title: "Competitive",
@@ -182,7 +183,7 @@ export const raigarh: EventConfig = {
       badge: "Cash prizes in 6 KM only",
       price: 500,
       categories: ["21 KM Half Marathon", "10 KM Beginners Delight", "6 KM Dream Run"],
-      note: "Same race, timed. No prize money in 21 KM and 10 KM; every 6 KM runner can win a cash prize.",
+      note: "Same race, timed. No prize money in 21 KM and 10 KM. In the 6 KM, the top 3 in each category win cash prizes.",
     },
   ],
   // From the organiser's prize sheet (22 Dec 2026). Open is the top 3 of any gender; Women is a separate
@@ -190,10 +191,10 @@ export const raigarh: EventConfig = {
   prizes: {
     openToAll: {
       raceSlugs: ["6k"],
-      who: "For 21 KM and 10 KM prize money, register in the competitive category. In the 6 KM, every runner can win.",
-      whoHi: "21 KM और 10 KM की इनामी राशि के लिए कॉम्पिटिटिव श्रेणी में पंजीकरण करें। 6 KM में हर धावक इनाम जीत सकता है।",
-      short: "Prizes: competitive 21 & 10 KM, and all 6 KM runners",
-      shortHi: "पुरस्कार: कॉम्पिटिटिव 21 और 10 KM, और 6 KM के सभी धावक",
+      who: "For 21 KM and 10 KM prize money, register in the competitive category. In the 6 KM, the top 3 in each category win, with no competitive entry needed.",
+      whoHi: "21 KM और 10 KM की इनामी राशि के लिए कॉम्पिटिटिव श्रेणी में पंजीकरण करें। 6 KM में हर श्रेणी के टॉप 3 धावक जीतेंगे, कॉम्पिटिटिव पंजीकरण ज़रूरी नहीं।",
+      short: "Prizes: competitive 21 & 10 KM, and top 3 in 6 KM categories",
+      shortHi: "पुरस्कार: कॉम्पिटिटिव 21 और 10 KM, और 6 KM की हर श्रेणी के टॉप 3",
     },
     columns: ["Open", "Women", "45+"],
     columnNotes: ["Top 3, any gender", "Top 3 women", "Top 3 men, top 3 women"],
