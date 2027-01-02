@@ -682,6 +682,7 @@ export default function RegisterFlow({
   return (
     <div className="mt-6">
       <AttendeeStep
+        eventName={eventName}
         categories={categories}
         addons={addons}
         draftCategoryId={draftCategoryId}
@@ -775,6 +776,7 @@ export default function RegisterFlow({
 }
 
 function AttendeeStep({
+  eventName,
   categories,
   addons,
   draftCategoryId,
@@ -838,6 +840,7 @@ function AttendeeStep({
   onSaveChildRunner,
   onCancelChildForm,
 }: {
+  eventName: string;
   categories: TicketCategory[];
   addons: Addon[];
   draftCategoryId: string | null;
@@ -918,6 +921,9 @@ function AttendeeStep({
       */}
       <form className="mx-auto max-w-xl space-y-6" onSubmit={(e) => e.preventDefault()}>
         <div ref={formTopRef} className="scroll-mt-6" />
+
+        {/* First step only: a link straight to this form (no event site around it) otherwise never says which event it is. */}
+        {currentStep === 1 && <h1 className="text-balance text-center text-xl font-bold text-[#111827]">{eventName}</h1>}
 
         <StepIndicator current={currentStep} />
 
